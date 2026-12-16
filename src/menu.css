@@ -988,19 +988,25 @@ nav,
   isolation: isolate;
   margin-right: 2.6cqw;
   margin-bottom: 2cqh;
+  transition: opacity .32s ease, scale .42s var(--ease), transform .24s var(--ease);
+}
+#lobby.dressing #hanger {
+  opacity: 0;
+  scale: .84;
+  pointer-events: none;
 }
 #lobby #hanger::before {
   content: '';
   position: absolute;
   inset: -9%;
   z-index: -1;
-  background: #414145;
+  background: #29292d;
   mask: url('./burst.svg') center / contain no-repeat;
   animation: wardrobeSpin 22s linear infinite;
   transition: background-color .2s;
 }
 #lobby #hanger:hover::before {
-  background: #515156;
+  background: #353539;
 }
 @keyframes wardrobeSpin {
   to { transform: rotate(1turn); }

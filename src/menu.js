@@ -140,7 +140,7 @@ async function navigate(next) {
   const dressing = next === 'wardrobe'
   $('#closet').hidden = !dressing
   catalog.hidden = dressing
-  $('#hanger').hidden = dressing
+  $('#hanger').inert = dressing
   lobby.classList.toggle('dressing', dressing)
   if (
     !dressing &&
