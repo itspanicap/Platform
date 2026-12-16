@@ -124,26 +124,18 @@
   #tools button {
     width: max(40px, 1.04em);
     aspect-ratio: 1;
-    background: rgb(0 0 0 / 48%);
-    border-radius: 0.23em;
+    background: #202024;
+    border-radius: 40%;
+    corner-shape: squircle;
     display: grid;
     place-items: center;
   }
-  .stat i,
-  #mute i {
+  .stat i {
     display: block;
     width: 1.12em;
     height: 1.12em;
     background: var(--icons) no-repeat;
     background-size: 300% 300%;
-  }
-  #mute i {
-    width: 88%;
-    height: 88%;
-    background-position: 50% 100%;
-  }
-  #mute[aria-pressed='true'] i {
-    background-position: 100% 100%;
   }
   #stats {
     position: absolute;
@@ -281,12 +273,6 @@
   .star,
   #score i {
     translate: 2.34% -4.69%;
-  }
-  #mute i {
-    translate: 1.82% 0.26%;
-  }
-  #mute[aria-pressed='true'] i {
-    translate: 3.65% 0.26%;
   }
   .stat i,
   .p0 {
@@ -546,31 +532,6 @@
   .p3 {
     background-position: 0 100%;
   }
-  #fullscreen span {
-    width: 56%;
-    height: 56%;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 18%;
-  }
-  #fullscreen i {
-    border: solid white;
-    border-width: max(3px, 0.075em) 0 0 max(3px, 0.075em);
-    border-radius: 15% 0 0;
-    transition: transform 0.18s;
-  }
-  #fullscreen i:nth-child(2) {
-    rotate: 90deg;
-  }
-  #fullscreen i:nth-child(3) {
-    rotate: -90deg;
-  }
-  #fullscreen i:last-child {
-    rotate: 180deg;
-  }
-  #fullscreen[aria-pressed='true'] i {
-    transform: rotate(180deg);
-  }
   .tile::before {
     content: '';
     position: absolute;
@@ -741,4 +702,21 @@
       transition: none !important;
     }
   }
+}
+#game #tools button {
+  width: clamp(42px, 6.5vmin, 62px);
+  box-shadow: 0 4px 14px #0002;
+}
+#mute svg {
+  width: 49%;
+  height: 49%;
+  stroke: white;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+#mute[aria-pressed='true'] .sound,
+#mute[aria-pressed='false'] .mute {
+  display: none;
 }

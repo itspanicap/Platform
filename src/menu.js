@@ -10,10 +10,6 @@ const paths = {
   sound:
     'M6 8Q1.7 7.7 2 12T6 16L10 19Q13 21 13 17V7Q13 3 10 5ZM16 9Q18.7 12 16 15M19.5 6Q25 12 19.5 18',
   mute: 'M6 8Q1.7 7.7 2 12T6 16L10 19Q13 21 13 17V7Q13 3 10 5ZM17 10L21 14M17 14L21 10',
-  expand:
-    'M4 9V7Q4 4 7 4H9M15 4H17Q20 4 20 7V9M20 15V17Q20 20 17 20H15M9 20H7Q4 20 4 17V15',
-  shrink:
-    'M9 4V6Q9 9 6 9H4M15 4V6Q15 9 18 9H20M4 15H6Q9 15 9 18V20M15 20V18Q15 15 18 15H20',
   hanger:
     'M9.5 6.4C9.5 2.6 15 2.8 14.6 6.5 14.4 8.6 12 8.2 12 10.5V11M12 11L3.6 16C1 17.6 1.7 20 4.7 20H19.3C22.3 20 23 17.6 20.4 16Z',
   edit: 'M3 15L13.4 4.6l6 6L9 21l-5.2 1A1.5 1.5 0 0 1 2 20.2ZM14.8 3.2l1-1q2.1-2.1 4.3 0l1.7 1.7q2.1 2.2 0 4.3l-1 1Z',
@@ -30,11 +26,7 @@ document
   .querySelectorAll('[data-icon]')
   .forEach((b) => b.insertAdjacentHTML('afterbegin', icon(b.dataset.icon)))
 setupDisplay()
-document.addEventListener('fullscreenchange', () => {
-  $('#expand').innerHTML = icon(
-    document.fullscreenElement ? 'shrink' : 'expand',
-  )
-})
+$('#mute').innerHTML = icon('sound') + icon('mute')
 const games = [
   ['Throw Treats', 1248],
   ['Neon Drift', 856],
@@ -267,13 +259,15 @@ for (const [key, title, min, max] of [
   ['legs', 'Длина ног', 75, 135],
   ['armAngle', 'Развод рук', -12, 40],
   ['legAngle', 'Развод ног', -4, 24],
+  ['armOffset', 'Сдвиг рук', -25, 45],
+  ['legOffset', 'Сдвиг ног', -15, 45],
   ['armWidth', 'Толщина рук', 75, 130],
   ['legWidth', 'Толщина ног', 75, 115],
   ['torso', 'Высота торса', 80, 120],
   ['head', 'Голова', 80, 115],
 ]) {
-  const angle = min < 0
-  defaults[key] = angle ? 0 : 100
+  const angle = key.endsWith('Angle')
+  defaults[key] = min < 0 ? 0 : 100
   const label = document.createElement('label')
   label.innerHTML =
     title +

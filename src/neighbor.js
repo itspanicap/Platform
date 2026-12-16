@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { createRig } from './hero.js'
+import { createChibiRig } from './chibi.js'
 import { Sculpt, cos, sin, disk, matte, vec, smooth } from './mesh.js'
 
 export const neighborSite = { x: -2.02, z: -1.46, r: 0.69 }
@@ -70,7 +70,18 @@ function outfit(head) {
       6,
       0xb1663a,
     )
-    cap.organic(s * 0.489, 0.16, 0.187, 0.052, 0.051, 0.035, 0xfbbb44, 8, 5, 0.012)
+    cap.organic(
+      s * 0.489,
+      0.16,
+      0.187,
+      0.052,
+      0.051,
+      0.035,
+      0xfbbb44,
+      8,
+      5,
+      0.012,
+    )
     // Tufts of beard taper along the cheeks, then curve into a split moustache.
     for (let j = 0; j < 4; j++) {
       const alpha = 0.19 + j * 0.311
@@ -106,11 +117,20 @@ function outfit(head) {
   head.add(cap.mesh(matte), beard.mesh(matte))
 }
 
-export function neighbor(scene, bytes) {
-  const { body, spine, head, sides } = createRig(bytes, true)
+export function neighbor(scene) {
+  const { body, spine, head, sides, parts } = createChibiRig()
+  for (const [name, part] of Object.entries(parts)) {
+    part.material = matte
+    const colors = part.geometry.attributes.color
+    const tint = new T.Color(name.startsWith('Arm') ? 0xff5140 : 0x20cce1)
+    for (let i = 0; i < colors.count; i++) {
+      const v = colors.getX(i)
+      colors.setXYZ(i, tint.r * v, tint.g * v, tint.b * v)
+    }
+  }
   const { x, z } = neighborSite
   body.name = 'Neighbor'
-  body.scale.setScalar(1.106)
+  body.scale.setScalar(1.04)
   body.position.set(x, 0.002, z)
   outfit(head)
   scene.add(body)
@@ -138,16 +158,27 @@ export function neighbor(scene, bytes) {
     const turn = offset - clamp(offset, -0.62, 0.62)
     const step = (1 - attention) * wrap(restYaw - facing) + attention * turn
     facing += clamp(damp(0, step, 5.2, dt), -2.85 * dt, 2.85 * dt)
-    const target = facing + attention * clamp(wrap(bearing - facing), -1.07, 1.07)
+    const target =
+      facing + attention * clamp(wrap(bearing - facing), -1.07, 1.07)
     gaze += damp(0, wrap(target - gaze), 10, dt)
     const look = clamp(wrap(gaze - facing), -1.1, 1.1)
     // Eyes are 1.87 units above the pavement. Follow the player's face
     // even when their feet sink below the surface of the pond.
-    pitch = damp(pitch, attention * clamp(Math.atan2(1.87 - (py + 1.755), distance), -0.18, 0.32), 8, dt)
+    pitch = damp(
+      pitch,
+      attention * clamp(Math.atan2(1.87 - (py + 1.755), distance), -0.18, 0.32),
+      8,
+      dt,
+    )
     body.rotation.y = facing
     spine.rotation.set(0, 0.22 * look, 0)
     spine.scale.y = 1 + 0.009 * sin(t * 2.34)
-    head.rotation.set(pitch + 0.009 * sin(t * 2.34), 0.78 * look, -0.018 + 0.014 * sin(t * 1.76), 'YXZ')
+    head.rotation.set(
+      pitch + 0.009 * sin(t * 2.34),
+      0.78 * look,
+      -0.018 + 0.014 * sin(t * 1.76),
+      'YXZ',
+    )
 
     // A short greeting on approach, followed by a long quiet interval.
     // Separate entry/exit radii avoid repeated waves near the boundary.
@@ -159,20 +190,31 @@ export function neighbor(scene, bytes) {
     const raise = smooth(0, 0.5, age) * (1 - smooth(1.93, 2.51, age))
     const fold = smooth(0.11, 0.57, age) * (1 - smooth(1.82, 2.31, age))
     const arc = clamp((age - 0.46) / 1.54, 0, 1)
-    const swing = sin(arc * 4 * Math.PI) * smooth(0, 0.16, arc) * (1 - smooth(0.84, 1, arc))
+    const swing =
+      sin(arc * 4 * Math.PI) * smooth(0, 0.16, arc) * (1 - smooth(0.84, 1, arc))
     for (const { s, arm, elbow } of sides) {
       // Keep the shoulder steady through both arcs. Lead with the upper
       // arm on the way up and let the forearm unfold first on the way down.
       const lift = s < 0 ? raise : 0
-      arm.rotation.set(-0.11 + 0.1 * lift, 0.5 * lift, s * (-0.396 + 1.392 * lift), 'YXZ')
-      elbow.rotation.set(-0.127 + 0.17 * lift, 0, s < 0 ? -(0.91 * fold + 0.37 * swing) : 0, 'ZYX')
+      arm.rotation.set(
+        -0.11 + 0.1 * lift,
+        0.5 * lift,
+        s * (-0.396 + 1.392 * lift),
+        'YXZ',
+      )
+      elbow.rotation.set(
+        -0.127 + 0.17 * lift,
+        0,
+        s < 0 ? -(0.91 * fold + 0.37 * swing) : 0,
+        'ZYX',
+      )
     }
     visibility = clamp(visibility + (nearby ? dt / 0.26 : -dt / 0.19), 0, 1)
     return visibility
   }
   function project(camera) {
     // A fixed point above the hat keeps the bubble steady during head turns.
-    return anchor.set(x, 2.72, z).project(camera)
+    return anchor.set(x, 2.91, z).project(camera)
   }
   return { body, animate, project }
 }

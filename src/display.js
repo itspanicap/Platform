@@ -13,9 +13,6 @@ export function gamePoint(event, view) {
 
 export function setupDisplay() {
   const root = document.documentElement
-  const buttons = ['expand', 'fullscreen'].map((id) =>
-    document.getElementById(id),
-  )
   function orient() {
     root.classList.toggle('sideways', innerHeight > innerWidth)
   }
@@ -33,25 +30,10 @@ export function setupDisplay() {
       /* CSS also handles browsers without fullscreen or orientation lock. */
     }
   }
-  function update() {
-    const active = !!document.fullscreenElement
-    for (const b of buttons) {
-      b.hidden = !document.fullscreenEnabled
-      b.ariaPressed = active
-      b.setAttribute(
-        'aria-label',
-        active ? 'Выйти из полноэкранного режима' : 'На весь экран',
-      )
-    }
-    if (!active) screen.orientation?.unlock?.()
-  }
-  for (const b of buttons)
-    b.onclick = () =>
-      document.fullscreenElement ? document.exitFullscreen() : enter()
-  document.addEventListener('fullscreenchange', update)
-  update()
+  document.addEventListener('fullscreenchange', () => {
+    if (!document.fullscreenElement) screen.orientation?.unlock?.()
+  })
   addEventListener('pointerup', (e) => {
-    if (!attempted && !e.target.closest('#nick,#profile,#expand,#fullscreen'))
-      enter()
+    if (!attempted && !e.target.closest('#nick,#profile')) enter()
   })
 }

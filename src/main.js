@@ -1,6 +1,5 @@
 import { hud, greeting } from './hud.js'
 import { neighbor, neighborSite } from './neighbor.js'
-import binary from './body.bin?url&inline'
 import { sound } from './sound.js'
 import { sunTracker } from './shadows.js'
 import { crates } from './crates.js'
@@ -51,9 +50,6 @@ scene.add(
   ground(),
 )
 const fadeTrees = decorate(scene)
-const bytes = Uint8Array.from(atob(binary.split(',')[1]), (s) =>
-  s.charCodeAt(0),
-).buffer
 const hero = createChibi()
 const carriedScale = 0.78
 const capacity = 5
@@ -65,7 +61,7 @@ const gifts = packages(scene),
   fx = effects(scene),
   depot = pad(scene),
   input = controls(canvas)
-const friend = neighbor(scene, bytes)
+const friend = neighbor(scene)
 const obstacles = trees.map(([x, z, s]) => [x, z, 0.52 * s + 0.24])
 obstacles.push(
   [neighborSite.x, neighborSite.z, neighborSite.r],

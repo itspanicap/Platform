@@ -835,7 +835,7 @@ nav,
   width: min(406px, 88%);
   padding: min(32px, 6cqh);
   border-radius: 38px;
-  background: linear-gradient(145deg, #303034, #202024);
+  background: #202024;
   box-shadow: 0 24px 80px #0007;
   animation: panelIn 0.31s var(--ease) both;
 }
@@ -925,6 +925,58 @@ nav,
     width: 36px;
   }
 }
-#sliders, #sliders label, #sliders input { min-width: 0; }
-#lobby .editbar button { padding: .55em .95em; background: #ffffff12; }
-#lobby #editor { padding-left: max(3.5cqw,var(--l)); }
+#sliders,
+#sliders label,
+#sliders input {
+  min-width: 0;
+}
+#lobby .editbar button {
+  padding: 0.55em 0.95em;
+  background: #ffffff12;
+}
+#lobby #editor {
+  padding-left: max(3.5cqw, var(--l));
+}
+@container (max-height:480px) {
+  #lobby #editor {
+    padding-block: 0;
+  }
+  #lobby .editbar button {
+    padding: 0.27em 0.8em;
+  }
+  #sliders label {
+    padding: 0.55cqh 1.2cqw;
+  }
+  #lobby #sliders input {
+    height: clamp(18px, 5.7cqh, 25px);
+  }
+}
+#lobby #editor {
+  padding-block: 0;
+  min-height: 0;
+}
+#sliders {
+  gap: 1.25cqh 1.2cqw;
+  margin-top: 1.25cqh;
+}
+#sliders label {
+  padding: 1.1cqh 1.2cqw;
+}
+@container (max-height:540px) {
+  #sliders label {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    gap: 5px;
+    padding: 1.2cqh 1cqw;
+    font-size: clamp(10px, 1.42cqw, 14px);
+  }
+  #sliders output {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  #lobby #sliders input {
+    grid-column: 2;
+    grid-row: 1;
+    height: 7.4cqh;
+  }
+}

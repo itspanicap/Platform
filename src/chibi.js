@@ -106,7 +106,7 @@ function limb(parent, hinge, name, geometry, material, angle) {
   return part
 }
 
-export function createChibi() {
+export function createChibiRig() {
   const material = paint({
     rim: 0.35,
     gloss: 0.16,
@@ -164,6 +164,10 @@ export function createChibi() {
     )
     return { s, arm, elbow, thigh, knee, foot }
   })
+  return { body, hips, spine, head, sides, parts }
+}
+export function createChibi() {
+  const { body, hips, spine, head, sides, parts } = createChibiRig()
   const hero = animateRig({ body, hips, spine, head, sides })
 
   // Temporary wardrobe edits only change the preview meshes.
@@ -218,6 +222,8 @@ export function createChibi() {
       legWidth = 100,
       armAngle = 0,
       legAngle = 0,
+      armOffset = 0,
+      legOffset = 0,
       head: headSize = 100,
       torso = 100,
     } = options
@@ -240,7 +246,7 @@ export function createChibi() {
         armWidth / 100,
       )
       resize(parts['Leg' + id], 0, legs / 100, legWidth / 100)
-      thigh.position.x = (s * 0.176 * legWidth) / 100
+      thigh.position.x = (s * 0.176 * (legWidth + legOffset)) / 100
       const step = Math.max(0, -s * groove) ** 2
       const bend = 0.34 * emote * cos(beat) ** 2
       thigh.rotation.z = s * spread - 0.14 * groove + s * 0.22 * step
@@ -248,7 +254,8 @@ export function createChibi() {
       knee.rotation.x = 0.045 + 2 * bend + 1.06 * step
       thigh.position.y = 0.074 * step
       arm.position.y = 0.14 + 0.0014 * (torso - 100)
-      arm.position.x = s * (0.34 + 0.0013 * (armWidth - 100))
+      arm.position.x =
+        s * (0.34 + 0.0034 * armOffset + 0.0013 * (armWidth - 100))
       const lift = emote * (0.5 + 0.5 * s * sin(beat - 0.48))
       arm.rotation.z =
         s *
