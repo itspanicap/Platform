@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#101013" />
+    <link rel="icon" href="./logo.svg" />
+    <title>Playdeck</title>
+    <script type="module" crossorigin src="./assets/index-DYm0uNsD.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-B5Qt9EMX.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-5mV-Eq0x.css">
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg viewBox="0 0 44 40" fill="currentColor" stroke="none">
+          <path
+            d="M9 6Q10 3 14 3H19L10 34Q9 37 5 37H0ZM24 3Q25 1 28 3L43 17Q46 20 42 23L18 37Q14 39 15 34Z"
+          /></svg
+        >Playdeck
+      </div>
+      <nav>
+        <button id="all" data-icon="games" aria-pressed="true">Игры</button
+        ><button id="fav" data-icon="heart" aria-pressed="false">
+          Избранное
+        </button>
+      </nav>
+      <div class="actions">
+        <button id="sound" aria-label="Звук игры"></button
+        ><button
+          id="settings"
+          data-icon="settings"
+          aria-label="Настройки"
+        ></button>
+      </div>
+    </header>
+    <main>
+      <section id="catalog">
+        <h1>Все игры</h1>
+        <div id="grid"></div>
+      </section>
+      <section hidden id="closet">
+        <button id="back" data-icon="back">Назад</button>
+        <h1>Гардероб</h1>
+        <div class="categories">
+          <button data-icon="hat">Головные уборы</button
+          ><button data-icon="shirt">Одежда</button
+          ><button data-icon="glasses">Аксессуары</button>
+        </div>
+        <div id="shelf"></div>
+        <button id="dance" data-icon="music">Танцевать</button>
+      </section>
+      <section id="stage" aria-label="Персонаж">
+        <button id="nick" aria-label="Изменить никнейм">
+          <span></span><i data-icon="edit"></i>
+        </button>
+        <canvas aria-label="Перетащите, чтобы повернуть героя"></canvas>
+      </section>
+    </main>
+    <button
+      id="hanger"
+      data-icon="hanger"
+      title="Гардероб"
+      aria-label="Гардероб"
+    ></button>
+    <dialog>
+      <form>
+        <h2>Настройки</h2>
+        <label
+          >Никнейм<input
+            required
+            maxlength="16"
+            pattern=".*\S.*"
+            autocomplete="off"
+        /></label>
+        <label class="check"
+          ><input type="checkbox" id="motion" />Автоматические танцы</label
+        >
+        <div>
+          <button type="button" id="cancel">Отмена</button
+          ><button class="save">Сохранить</button>
+        </div>
+      </form>
+    </dialog>
+    <div id="load" role="status" aria-label="Загрузка игры"></div>
+  </body>
+</html>
