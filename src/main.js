@@ -284,11 +284,16 @@ function render() {
 let prev = performance.now(),
   samples = 0,
   elapsed = 0
+let confirmingExit = false
+export function confirmExit() {
+  canvas.dispatchEvent(new Event("suspendinput"))
+  confirmingExit = true
+}
 function loop(now) {
   const dt = Math.max(0, Math.min(0.06, (now - prev) * 0.001))
   prev = now
   if (!document.hidden && !sdk.suspended) {
-    if (ui.open) {
+    if (ui.open || confirmingExit) {
       // Resizing the drawing buffer clears it, even while the scene is paused.
       if (resized) render()
       requestAnimationFrame(loop)
@@ -316,6 +321,7 @@ gifts.forEach((b) => (b.timer = 1))
 frame(0)
 sdk.ready()
 export function setPlaying(active) {
+  confirmingExit = false
   canvas.dispatchEvent(new Event('suspendinput'))
   audio.restorePreference()
   sdk.pause(!active)

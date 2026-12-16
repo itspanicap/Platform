@@ -263,7 +263,7 @@ function showPanel(exit) {
   panel.hidden = false
   lobby.inert = game.inert = true
   if (exit) {
-    moduleGame.setPlaying(false)
+    moduleGame.confirmExit()
     $('#stay').focus()
   } else {
     input.value = name.textContent
