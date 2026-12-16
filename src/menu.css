@@ -929,6 +929,9 @@ nav,
   background-blend-mode: multiply;
   mask: var(--item) center/contain no-repeat;
 }
+#shelf button.snow:before {
+  filter: brightness(1.22);
+}
 #palette {
   margin: 2.1cqh 0 auto;
 }

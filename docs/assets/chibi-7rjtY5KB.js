@@ -4236,7 +4236,7 @@ void main() {
       #include <opaque_fragment>`)},o}const Jr=(i="diffuse")=>`
   if (min(${i}.r,min(${i}.g,${i}.b)) > .999) {
     float light = dot(outgoingLight,vec3(.25,.6,.15));
-    outgoingLight = vec3(.25 + .48*light) + vec3(-.035,-.014,.025)*max(0.,1.35-light);
+    outgoingLight = vec3(.53 + .58*light);
   }
 `,zd=Ft({rim:.22,gloss:.105}),Hd=Ft({rim:.085,gloss:.015}),Vd=Ft({rim:.13,gloss:.02,vertex:`
   transformed.x+=.058*sin(time*1.52+pos.z*1.67+pos.x)*smoothstep(.3,3.,pos.y);

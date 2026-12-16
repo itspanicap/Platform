@@ -182,7 +182,7 @@ export function paint({
 export const snow = (base = 'diffuse') => `
   if (min(${base}.r,min(${base}.g,${base}.b)) > .999) {
     float light = dot(outgoingLight,vec3(.25,.6,.15));
-    outgoingLight = vec3(.25 + .48*light) + vec3(-.035,-.014,.025)*max(0.,1.35-light);
+    outgoingLight = vec3(.53 + .58*light);
   }
 `
 export const enamel = paint({ rim: 0.22, gloss: 0.105 })
