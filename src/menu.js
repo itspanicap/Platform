@@ -217,10 +217,28 @@ shop.watch(() => {
 $('#buy').onclick = shop.buy
 $('#cancel-fit').onclick = shop.cancel
 
+let dismissFit
 function syncShelf() {
   const { fitting, outfit } = shop
-  $('#nick').hidden = !!fitting
-  $('#fitting').hidden = !fitting
+  const bar = $('#fitting')
+  if (fitting) {
+    dismissFit?.cancel()
+    dismissFit = null
+    bar.inert = false
+    $('#nick').hidden = true
+    bar.hidden = false
+  } else if (!bar.hidden && !dismissFit) {
+    bar.inert = true
+    dismissFit = bar.animate(
+      [{ opacity: 1 }, { opacity: 0, transform: 'translateY(-6px) scale(.94)' }],
+      matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180,
+    )
+    dismissFit.onfinish = () => {
+      bar.hidden = true
+      $('#nick').hidden = false
+      dismissFit = null
+    }
+  }
   if (fitting) {
     $('#buy .coins').textContent = fitting.price
     $('#buy').setAttribute(
@@ -311,7 +329,7 @@ function offer(status = 'idle') {
     cancelled: 'Просмотр прерван. Попробовать ещё?',
     failed: 'Реклама пока недоступна. Попробуй позже.',
   }[status]
-  $('.prize small').textContent = earned ? 'Получено' : 'Получить'
+  $('.prize small').textContent = earned ? 'Получено' : 'Получишь'
   $('.prize strong').textContent = '+' + coins + ' Meow Coins'
   $('#watch').hidden = playing || earned
   $('#skip').textContent = earned
