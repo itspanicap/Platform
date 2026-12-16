@@ -46,6 +46,7 @@ const catalog = $('#catalog'),
 const resetCatalog = scrollPane(catalog)
 const closet = $('#closet')
 const resetCloset = scrollPane(closet)
+grid.addEventListener('contextmenu', (event) => event.preventDefault())
 function render(favorites) {
   resetCatalog()
   $('#all').ariaPressed = !favorites
@@ -58,8 +59,16 @@ function render(favorites) {
     if (favorites && !liked.has(i)) return
     const card = document.createElement('article')
     card.style.setProperty('--delay', grid.childElementCount * 55 + 'ms')
-    card.innerHTML = `<button class="game"><div class="cover"><img alt="" draggable="false" src="./${i}.webp">${icon('play')}</div><strong>${title}</strong><small>${n.toLocaleString('ru-RU')} онлайн</small></button><button class="like" aria-label="В избранное — ${title}" aria-pressed="${liked.has(i)}">${icon('heart')}</button>`
-    card.firstChild.onclick = () => go('play')
+    card.innerHTML = `<button class="game"><div class="cover"><span class="art" style="background-image:url(./${i}.webp)"></span>${icon('play')}</div><strong>${title}</strong><small>${n.toLocaleString('ru-RU')} онлайн</small></button><button class="like" aria-label="В избранное — ${title}" aria-pressed="${liked.has(i)}">${icon('heart')}</button>`
+    const button = card.firstElementChild
+    let pressedAt = null
+    button.onpointerdown = (e) => {
+      pressedAt = e.pointerType === 'touch' ? e.timeStamp : null
+    }
+    button.onclick = (e) => {
+      if (e.detail && pressedAt !== null && e.timeStamp - pressedAt >= 500) return
+      go('play')
+    }
     card.lastChild.onclick = (e) => {
       if (liked.has(i)) liked.delete(i)
       else liked.add(i)

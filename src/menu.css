@@ -279,10 +279,13 @@ nav,
   border-radius: clamp(22px, 2.2cqw, 43px);
   transition: transform 0.47s var(--ease);
 }
-.cover img {
+.cover .art {
+  display: block;
+  pointer-events: none;
+  background-position: center;
   height: 100%;
   width: 100%;
-  object-fit: cover;
+  background-size: cover;
   transition:
     transform 0.65s var(--ease),
     filter 0.5s;
@@ -320,8 +323,9 @@ nav,
 }
 #lobby small:before {
   content: '';
-  width: 0.86em;
-  height: 0.8em;
+  width: 1em;
+  height: .94em;
+  transform: translateY(-.09em) rotate(-13deg);
   background: url('./online.svg') center / contain no-repeat;
 }
 #lobby .like {
@@ -629,7 +633,7 @@ nav,
   }
 }
 @media (hover: hover) {
-  #lobby .game:hover img {
+  #lobby .game:hover .art {
     transform: scale(1.09);
     filter: brightness(0.68);
   }
