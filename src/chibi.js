@@ -9,10 +9,10 @@ function shell(outline, power, shade) {
   const path = new T.CatmullRomCurve3(
     outline.map(([y, x, z = x]) => new T.Vector3(x, y, z)),
   )
-  const rows = path.getPoints(outline === face ? 44 : 30)
+  const rows = path.getPoints(outline === face ? 32 : 20)
   const tone = new T.Color()
   return new Sculpt()
-    .surface(rows.length, outline === face ? 56 : 36, (j, a) => {
+    .surface(rows.length, outline === face ? 40 : 24, (j, a) => {
       const { x, y, z } = rows[j]
       return [
         x * signed(cos(a), power),
@@ -213,7 +213,7 @@ export function createChibi() {
   const { body, hips, spine, head, sides, parts } = createChibiRig()
   const hero = animateRig({ body, hips, spine, head, sides })
 
-  const dress = createOutfit({ spine, head, sides, parts, bend })
+  const { dress, move } = createOutfit({ spine, head, sides, parts, bend })
   const spread = (4 * Math.PI) / 180
   const armSpread = (6 * Math.PI) / 180
   for (const { s, arm, thigh } of sides) {
@@ -226,6 +226,7 @@ export function createChibi() {
       arm.rotation.z += s * armSpread
       thigh.rotation.z = s * spread
     }
+    move(args[0], args[1], args[2], pose.turn, 0)
     return pose
   }
   // The rib cage leads
@@ -242,6 +243,7 @@ export function createChibi() {
       : smooth(14, 14.6, clock) * (1 - smooth(16.65, 17.45, clock))
     const beat = (clock - 14.5) * Math.PI * 1.88
     const groove = emote * sin(beat)
+    move(t, dt, 0, look, emote, quiet)
     const bounce = emote * cos(beat * 2)
     spine.scale.set(
       1 + 0.025 * inhale,

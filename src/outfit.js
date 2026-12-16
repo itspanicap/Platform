@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { Sculpt, paint, signed, cos, sin, smooth, tint } from './mesh.js'
-import { sunglasses, scarf, rounds, tie } from './accessories.js'
+import { sunglasses, scarf, rounds, tie, catEar } from './accessories.js'
 import { hairGeometry } from './hair.js'
 
 // All cloth details live in rest coordinates so they bend with the player.
@@ -54,14 +54,11 @@ function tee() {
       [0.154, 0.324, 0.248],
       [0.211, 0.303, 0.224],
       [0.249, 0.25, 0.204],
-      [0.266, 0.19, 0.16, 0.74],
-      [0.278, 0.183, 0.158],
-      [0.299, 0.157, 0.141],
-      [0.302, 0.129, 0.114],
-      [0.287, 0.119, 0.106, 0.51],
-      [0.23, 0.111, 0.102, 0.22],
+      [0.277, 0.214, 0.178],
+      [0.29, 0.174, 0.142],
+      [0.291, 0.084, 0.071],
     ],
-    48,
+    32,
   )
 }
 
@@ -221,7 +218,46 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
     }
     for (const mesh of pieces[slot] ?? []) mesh.visible = !!active
   }
-  return function dress({
+  let sway = 0,
+    trail = 0
+  function move(t, dt, speed, turn, dance, quiet = false) {
+    const style = pieces.hair?.[0]
+    if (style?.visible && style.geometry.morphAttributes.position) {
+      const damp = T.MathUtils.damp
+      sway = damp(
+        sway,
+        0.12 * sin(t * 2) +
+          0.45 * speed * sin(t * 9) +
+          0.68 * dance * sin(t * 6) -
+          0.45 * turn,
+        9,
+        dt,
+      )
+      trail = damp(
+        trail,
+        speed * (0.74 + 0.18 * sin(t * 12)) + 0.22 * dance,
+        7,
+        dt,
+      )
+      style.morphTargetInfluences[0] = quiet ? 0 : sway
+      style.morphTargetInfluences[1] = quiet ? 0 : trail
+    }
+    if (!pieces.ears?.[0].visible) return
+    for (const ear of pieces.ears) {
+      const s = Math.sign(ear.position.x)
+      const pulse = (t + s * 0.11 + 6) % 5.6
+      const flick = pulse < 0.46 ? sin(pulse * 28) * sin(pulse * 6.83) : 0
+      const fold = quiet
+        ? 0
+        : 0.21 * flick +
+          dance * (0.63 + 0.15 * sin(6 * t + s)) +
+          0.06 * speed * sin(t * 10)
+      ear.rotation.z = -s * (ear.userData.angle + fold)
+      ear.rotation.x = quiet ? 0 : -0.12 * speed - 0.18 * dance
+    }
+  }
+  function dress({
+    ears,
     skin,
     hairColor,
     shirt,
@@ -274,6 +310,26 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
       accessory.material.color.set(silk)
       accessory.scale.z = shirt ? 1 : 0.86
     }
+    show('ears', ears, () => [-1, 1].map(() => attach(head, catEar())))
+    if (ears)
+      pieces.ears.forEach((ear, i) => {
+        const s = i ? 1 : -1
+        const wide = hair === 'tails' || hair === 'frost'
+        const x = festive ? (hair ? 0.456 : 0.404) : hair ? 0.348 : 0.287
+        const y = festive
+          ? hair
+            ? 0.56
+            : 0.475
+          : hair
+            ? wide
+              ? 0.59
+              : 0.548
+            : 0.411
+        ear.position.set(s * x, y, festive ? 0.203 : 0.147)
+        ear.userData.angle = festive ? 0.53 : wide ? 0.42 : 0.35
+        ear.rotation.z = -s * ear.userData.angle
+        ear.material.userData.fur.value.set('#' + hairColor)
+      })
     const styleGeometry = hair && hairGeometry(hair, !!festive)
     show('hair', hair, () => [
       attach(
@@ -291,11 +347,15 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
     ])
     if (hair) {
       const [style] = pieces.hair
-      style.geometry = styleGeometry
+      if (style.geometry !== styleGeometry) {
+        style.geometry = styleGeometry
+        style.updateMorphTargets()
+      }
       style.material.color.set('#' + hairColor)
       // Cool the white spikes under the scene's warm pink skylight.
       if (hair === 'frost' && hairColor === 'f5f2e9')
         style.material.color.setRGB(0.72, 0.91, 1.22)
     }
   }
+  return { dress, move }
 }

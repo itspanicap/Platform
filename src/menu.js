@@ -246,12 +246,13 @@ for (const category of categories) {
     const filter = category.dataset.icon
     palette.hidden = filter !== 'colors'
     shelf.hidden = !palette.hidden
-    shelf.classList.toggle('filtered', filter !== 'allItems')
     shelf.replaceChildren()
     if (shelf.hidden) return
     for (const item of items) {
       const { id, slot, name, price } = item
-      const section = ['eyes', 'neck', 'hat'].includes(slot) ? 'glasses' : slot
+      const section = ['eyes', 'neck', 'hat', 'ears'].includes(slot)
+        ? 'glasses'
+        : slot
       if (filter !== 'allItems' && section !== filter) continue
       const card = document.createElement('button')
       card.tabIndex = -1

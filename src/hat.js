@@ -7,6 +7,7 @@ const fleece = paint({
   rim: 0.32,
   gloss: 0.022,
   fragment: `
+  outgoingLight=mix(outgoingLight, vec3(dot(outgoingLight,vec3(.33,.34,.33)))*vec3(.96,.985,1.06),smoothstep(.49,.65,min(diffuseColor.g,diffuseColor.b)));
   float grain=sin(pos.x*184.+pos.z*127.)*cos(pos.y*223.-pos.z*152.);
   outgoingLight*=1.+.052*grain*(1.-smoothstep(.005,.025,length(fwidth(pos))));
 `,
@@ -25,7 +26,7 @@ const knit = paint({
 
 function trim(head) {
   const g = new Sculpt(),
-    snow = 0xfff5e8
+    snow = 0xf2f8ff
   const rows = [
     [0.086, 0.373],
     [0.097, 0.433],
@@ -126,7 +127,7 @@ export function santaHat(head) {
       0.024 + r * cos(a) * cos(lat),
       -0.13 + r * sin(lat),
       r * sin(a) * cos(lat),
-      tint(0xfff9ef, 0.92 + 0.11 * cos(a * 7 + lat)),
+      tint(0xf2f8ff, 0.92 + 0.11 * cos(a * 7 + lat)),
     ]
   })
   const ball = pom.mesh(fleece)

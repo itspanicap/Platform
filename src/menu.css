@@ -519,25 +519,19 @@ nav,
 }
 #lobby #shelf {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: min(1cqw, 1.65cqh);
   margin-top: 2.3cqh;
   flex: none;
 }
 #lobby #shelf button {
   position: relative;
-  height: min(10.1cqw, 18.25cqh);
+  height: min(12.1cqw, 23cqh);
   border-radius: 2.35cqw;
   background:
     radial-gradient(ellipse at 50% 48%, #ffffff1c, transparent 73%),
     linear-gradient(140deg, #ffffff17, #ffffff0c);
   animation: arrive 0.42s var(--ease) var(--delay) backwards;
-}
-#lobby #shelf.filtered {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-#lobby #shelf.filtered button {
-  height: min(12.1cqw, 23cqh);
 }
 .coins {
   display: inline-flex;
@@ -593,7 +587,19 @@ nav,
 #lobby #buy {
   padding: 0.52em 1.1em;
   font-weight: 950;
-  background: #ffdc65;
+  background:
+    linear-gradient(
+      118deg,
+      transparent 14%,
+      #fff6 14% 19%,
+      transparent 19% 21%,
+      #fff4 21% 23%,
+      transparent 23%
+    ),
+    linear-gradient(#ffb943, #ff861b);
+  box-shadow:
+    inset 0 0.12em #ffda88,
+    inset 0 -0.15em #df590e;
   color: #291a0c;
   border-radius: 2em;
 }

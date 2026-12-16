@@ -211,3 +211,25 @@ test('haircuts are closed meshes with consistent triangle winding', () => {
     assert.equal(edges.size, 0, hair)
   }
 })
+
+test('ears follow hat, hair color and dance while long hair bends in motion', () => {
+  const { body, dress, preview, animate } = createChibi()
+  for (const hair of ['silk', 'tails']) {
+    const outfit = { ...full, hair, ears: 'kitty' }
+    dress({ ...outfit, hat: null })
+    preview(1, 0.03)
+    const ear = body.getObjectByName('ears')
+    const x = Math.abs(ear.position.x)
+    const idle = Math.abs(ear.rotation.z)
+    assert.equal(ear.material.userData.fur.value.getHexString(), full.hairColor)
+    preview(15.3, 0.03)
+    assert.ok(Math.abs(ear.rotation.z) > idle + 0.3)
+    dress(outfit)
+    assert.ok(Math.abs(ear.position.x) > x)
+    animate(2, 0.03, 1, false, 0, 1, 0, 0)
+    const weights = body.getObjectByName('hair').morphTargetInfluences
+    assert.ok(weights.every(Number.isFinite) && weights[1] > 0)
+    preview(2, 0.03, 0, true)
+    assert.deepEqual(weights, [0, 0])
+  }
+})

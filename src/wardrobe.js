@@ -8,6 +8,8 @@ export const items = [
   { id: 'fluffy', slot: 'hair', name: 'Облачко', price: 120 },
   { id: 'frost', slot: 'hair', name: 'Иней', price: 150 },
   { id: 'silk', slot: 'hair', name: 'Длинные волны', price: 150 },
+  { id: 'tails', slot: 'hair', name: 'Два хвостика', price: 150 },
+  { id: 'kitty', slot: 'ears', name: 'Кошачьи ушки', price: 90 },
   { id: 'hat', slot: 'hat', name: 'Праздничная шапка', price: 0 },
   { id: 'tieBlack', slot: 'neck', name: 'Чёрный галстук', price: 35 },
   { id: 'tieWhite', slot: 'neck', name: 'Белый галстук', price: 35 },

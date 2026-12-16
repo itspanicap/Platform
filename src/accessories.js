@@ -1,3 +1,4 @@
+import * as T from 'three'
 import { Sculpt, paint, tint, signed, cos, sin } from './mesh.js'
 
 export function sunglasses() {
@@ -17,7 +18,7 @@ export function sunglasses() {
       [0.022, 0.57, 0x282641],
       [0.026, 0.13, 0x282641],
     ]
-    g.surface(rows.length, 40, (i, a) => {
+    g.surface(rows.length, 28, (i, a) => {
       const [z, r, base] = rows[i]
       const y = -signed(sin(a), 0.59) * r
       const x = signed(cos(a), 0.59) * r * (1 + 0.079 * y)
@@ -187,7 +188,7 @@ export function rounds() {
     [0.032, 0.017, 0x303b69],
   ]
   for (const s of [-1, 1]) {
-    g.surface(rings.length, 48, (i, a) => {
+    g.surface(rings.length, 24, (i, a) => {
       const [z, r, c] = rings[i]
       const x = r * cos(a),
         y = -r * sin(a)
@@ -292,4 +293,45 @@ export function tie() {
     )
   }
   return g.mesh(paint({ rim: 0.2, gloss: 0.079 }))
+}
+
+export function catEar() {
+  const g = new Sculpt()
+  // Rounded triangular shell and recessed pink centre in one batch.
+  g.profile(
+    [
+      [-0.045, 0.128, 0.081],
+      [0.016, 0.173, 0.098],
+      [0.077, 0.154, 0.092],
+      [0.19, 0.106, 0.064],
+      [0.31, 0.049, 0.036],
+      [0.353, 0.021, 0.018],
+      [0.36, 0.006, 0.006],
+    ],
+    16,
+    0xffffff,
+    0.83,
+  )
+  g.profile(
+    [
+      [0.027, 0.078, 0.014, 0, 0.091],
+      [0.051, 0.109, 0.018, 0, 0.087],
+      [0.14, 0.078, 0.017, 0, 0.073],
+      [0.265, 0.011, 0.009, 0, 0.045],
+    ],
+    12,
+    0xff93ac,
+    0.66,
+  )
+  const fur = { value: new T.Color() }
+  const material = paint({
+    rim: 0.22,
+    gloss: 0.056,
+    uniforms: { fur },
+    declarations: 'uniform vec3 fur;',
+    fragment: `
+ if(diffuseColor.g>.8) outgoingLight=outgoingLight*fur + .07*edge + .05*shine;`,
+  })
+  material.userData.fur = fur
+  return g.mesh(material)
 }
