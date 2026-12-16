@@ -47,8 +47,12 @@ const catalog = $('#catalog'),
   grid = $('#grid'),
   lobby = $('#lobby'),
   game = $('#game')
-const motion = matchMedia('(prefers-reduced-motion: reduce)')
+
+const resetCatalog = scrollPane(catalog)
+const closet = $('#closet')
+const resetCloset = scrollPane(closet)
 function render(favorites) {
+  resetCatalog()
   $('#all').ariaPressed = !favorites
   $('#fav').ariaPressed = favorites
   $('nav').classList.toggle('favorites', favorites)
@@ -100,7 +104,7 @@ async function navigate(next) {
         game.hidden = false
         lobby.hidden = true
         moduleGame.setPlaying(true)
-        await delay(340)
+        await delay(560)
       } else {
         moduleGame?.setPlaying(false)
         game.hidden = true
@@ -122,6 +126,8 @@ async function navigate(next) {
     document.body.classList.remove('loading')
   }
   if (next === 'play') return
+  resetCatalog()
+  resetCloset()
   const dressing = next === 'wardrobe'
   $('#closet').hidden = !dressing
   catalog.hidden = dressing
@@ -151,25 +157,36 @@ addEventListener('keydown', (e) => {
   if (!$('#profile').hidden) closeProfile()
   else if (route === 'wardrobe') back()
 })
-document.querySelectorAll('.categories button').forEach(
-  (b, i) =>
-    (b.onclick = () => {
-      document
-        .querySelectorAll('.categories button')
-        .forEach((t) => (t.ariaPressed = t === b))
-      $('#shelf').innerHTML = i
-        ? icon(b.dataset.icon) + 'Скоро здесь появятся новые вещи'
-        : icon('hat') + 'Праздничная шапка <small>Надето</small>'
-      if (!motion.matches)
-        $('#shelf').animate(
-          [
-            { opacity: 0, transform: 'translateY(8px)' },
-            { opacity: 1, transform: 'none' },
-          ],
-          { duration: 320 },
-        )
-    }),
-)
+const shelf = $('#shelf')
+const chosen = [-1, -1, -1]
+document.querySelectorAll('.categories button').forEach((category, index) => {
+  category.onclick = () => {
+    document
+      .querySelectorAll('.categories button')
+      .forEach((t) => (t.ariaPressed = t === category))
+    resetCloset()
+    closet.scrollTop = 0
+    shelf.replaceChildren()
+    for (let i = 0; i < 20; i++) {
+      const slot = document.createElement('button')
+      slot.setAttribute(
+        'aria-label',
+        category.textContent.trim() + ', ячейка ' + (i + 1),
+      )
+      slot.ariaPressed = chosen[index] === i
+      slot.style.setProperty('--delay', Math.min(i, 10) * 23 + 'ms')
+      slot.onclick = () => {
+        const selected = chosen[index] === i
+        shelf
+          .querySelector('[aria-pressed=true]')
+          ?.setAttribute('aria-pressed', false)
+        chosen[index] = selected ? -1 : i
+        slot.ariaPressed = !selected
+      }
+      shelf.append(slot)
+    }
+  }
+})
 $('.categories button').click()
 function audio(toggle) {
   let muted = localStorage.getItem('deck-muted') === 'true'
@@ -207,6 +224,6 @@ for (let i = 0; i < 23; i++) {
   particle.style.cssText = `left:${(i * 59) % 99}%;top:${((i * 31) % 81) + 12}%;animation-delay:-${i * 0.71}s`
   $('#stars').append(particle)
 }
-for (const pane of [catalog, $('#closet')]) scrollPane(pane)
+
 navigate(current())
 import('./stage.js')

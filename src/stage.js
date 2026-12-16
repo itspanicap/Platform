@@ -1,10 +1,14 @@
 import * as T from 'three'
 import { createChibi } from './chibi.js'
+import binary from './body.bin?url&inline'
 const canvas = document.querySelector('#stage canvas')
 const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
 const scene = new T.Scene(),
   camera = new T.OrthographicCamera(-2, 2, 3, -0.5, 0.1, 40)
-const hero = createChibi()
+const hero = createChibi(
+  Uint8Array.from(atob(binary.split(',')[1]), (c) => c.charCodeAt(0)).buffer,
+)
+const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const sun = new T.DirectionalLight(0xffedbd, 2.46)
 sun.position.set(-6, 10, 4)
 scene.add(
@@ -25,14 +29,14 @@ g.addColorStop(1, '#0000')
 ctx.fillStyle = g
 ctx.fillRect(0, 0, 128, 128)
 const shadow = new T.Mesh(
-  new T.PlaneGeometry(2.15, 0.4),
+  new T.PlaneGeometry(1.65, 0.29),
   new T.MeshBasicMaterial({
     map: new T.CanvasTexture(gradient),
     transparent: true,
     depthWrite: false,
   }),
 )
-shadow.position.set(0.09, 0.02, -0.23)
+shadow.position.set(0.035, 0.008, -0.09)
 scene.add(shadow)
 new ResizeObserver(() => {
   const w = canvas.clientWidth,
@@ -95,7 +99,7 @@ function loop(now) {
     )
   gaze = T.MathUtils.damp(gaze, look, 4, dt)
   hero.body.rotation.y = T.MathUtils.damp(hero.body.rotation.y, yaw, 14, dt)
-  hero.dance(time, dt, gaze)
+  hero.preview(time, dt, gaze, reduced.matches)
   renderer.render(scene, camera)
   canvas.classList.add('ready')
 }

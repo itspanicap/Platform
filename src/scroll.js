@@ -1,127 +1,183 @@
-// Keep native touch momentum in landscape. When the viewport is rotated
-// the browser still pans along physical Y, so remap that gesture here.
+// Positions are CSS pixels, velocities are px/ms. A single time-based
+// integrator handles wheel input, releases and rubber-band recoil.
+export function rubber(distance, height) {
+  return (distance * 0.55) / (1 + (0.55 * Math.abs(distance)) / height)
+}
+export function spring(x, v, ms) {
+  const rate = 0.014
+  const b = v + rate * x
+  const decay = Math.exp(-ms * rate)
+  return [(x + b * ms) * decay, (v - rate * b * ms) * decay]
+}
 export function scrollPane(pane) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-  pane.addEventListener('scroll', () =>
-    pane.classList.toggle('scrolled', pane.scrollTop > 10),
-  )
-  let frame = 0,
-    pointer,
+  let max = 0,
+    height = 0,
+    x = 0,
+    velocity = 0,
+    frame = 0,
+    previous = 0
+  let pointer = null,
     origin,
-    anchor,
-    time,
-    velocity,
+    initial,
     last,
+    stamp,
     moved = false,
-    target
-  const limit = () => Math.max(0, pane.scrollHeight - pane.clientHeight)
-  const clamp = (x) => Math.max(0, Math.min(limit(), x))
+    wheelAt = 0
+  const bound = (y) => Math.max(0, Math.min(max, y))
+  function measure() {
+    height = Math.max(pane.clientHeight, 1)
+    max = Math.max(0, pane.scrollHeight - height)
+  }
+  function draw() {
+    const top = bound(x)
+    pane.scrollTop = top
+    // Compensate for whole-pixel scrollTop rounding without changing
+    // the scroll extent. A negative offset pulls content above its end.
+    const offset = pane.scrollTop - x
+    pane.style.setProperty('--pull', offset + 'px')
+    pane.classList.toggle('scrolled', top > 12)
+  }
   function stop() {
     cancelAnimationFrame(frame)
     frame = 0
   }
-  pane.onwheel = (e) => {
-    if (
-      reduced.matches ||
-      e.ctrlKey ||
-      (!e.deltaMode && Math.abs(e.deltaY) < 80)
-    )
-      return
-    e.preventDefault()
-    if (!frame) target = pane.scrollTop
-    target = clamp(
-      (target ?? pane.scrollTop) + e.deltaY * (e.deltaMode ? 20 : 1),
-    )
+  function reset() {
     stop()
-    function tick() {
-      const gap = target - pane.scrollTop
-      if (Math.abs(gap) < 3 || target > limit()) {
-        pane.scrollTop = target
-        frame = 0
+    pointer = null
+    velocity = 0
+    pane.style.removeProperty('--pull')
+    x = pane.scrollTop
+    pane.classList.toggle('scrolled', x > 12)
+  }
+  function tick(now) {
+    const dt = Math.max(1, Math.min(64, now - previous))
+    previous = now
+    const edge = bound(x)
+    if (x !== edge) {
+      const [displacement, speed] = spring(x - edge, velocity, dt)
+      x = edge + displacement
+      velocity = speed
+    } else {
+      const tau = now - wheelAt < 190 ? 100 : 410
+      const decay = Math.exp(-dt / tau)
+      x += velocity * tau * (1 - decay)
+      velocity *= decay
+      if (x !== bound(x)) {
+        const extra = x - bound(x)
+        x = bound(x) + rubber(extra, height)
+        velocity =
+          Math.sign(velocity) *
+          Math.min(velocityLimit(), Math.abs(velocity) * 0.61)
+      }
+    }
+    if (Math.abs(velocity) < 0.009 && Math.abs(x - bound(x)) < 0.45) {
+      x = Math.round(bound(x))
+      velocity = 0
+      frame = 0
+    } else frame = requestAnimationFrame(tick)
+    draw()
+  }
+  function velocityLimit() {
+    return Math.min(2.55, height * 0.005)
+  }
+  function release() {
+    if (reduced.matches) {
+      x = bound(x)
+      draw()
+      reset()
+      return
+    }
+    previous = performance.now()
+    frame = requestAnimationFrame(tick)
+  }
+  pane.addEventListener(
+    'wheel',
+    (e) => {
+      if (e.ctrlKey || !e.deltaY || pointer !== null) return
+      e.preventDefault()
+      if (!frame) {
+        measure()
+        x = pane.scrollTop
+      }
+      const delta =
+        e.deltaY * (e.deltaMode === 1 ? 18 : e.deltaMode === 2 ? height : 1)
+      if (reduced.matches) {
+        x = bound(x + delta)
+        draw()
         return
       }
-      pane.scrollTop += gap * 0.21
-      frame = requestAnimationFrame(tick)
-    }
-    tick()
-  }
-  function draw(x) {
-    const edge = clamp(x)
-    pane.scrollTop = edge
-    const excess = edge - x
-    pane.style.setProperty(
-      '--pull',
-      reduced.matches ? '0px' : 46 * Math.tanh(excess / 126) + 'px',
-    )
-  }
+      wheelAt = performance.now()
+      if (velocity * delta < 0) velocity *= 0.2
+      velocity += delta * 0.009
+      const limit = x !== bound(x) ? velocityLimit() : 3.5
+      velocity = Math.max(-limit, Math.min(limit, velocity))
+      if (!frame) release()
+    },
+    { passive: false },
+  )
+  const axis = (e) =>
+    document.documentElement.classList.contains('sideways')
+      ? -e.clientX
+      : e.clientY
   pane.onpointerdown = (e) => {
-    stop()
-    target = null
+    if (!e.isPrimary || e.button !== 0) return
     moved = false
-    if (
-      !document.documentElement.classList.contains('sideways') ||
-      e.pointerType === 'mouse' ||
-      !e.isPrimary
-    )
-      return
+    if (!frame) {
+      measure()
+      x = pane.scrollTop
+    }
+    stop()
+    velocity = wheelAt = 0
     pointer = e.pointerId
-    anchor = pane.scrollTop
-    origin = last = e.clientX
-    time = e.timeStamp
-    velocity = 0
+    origin = last = axis(e)
+    const extra = x - bound(x)
+    initial =
+      bound(x) + extra / (0.55 * Math.max(0.1, 1 - Math.abs(extra) / height))
+    stamp = e.timeStamp
   }
   pane.onpointermove = (e) => {
-    if (pointer !== e.pointerId) return
-    if (!moved && Math.abs(e.clientX - origin) < 6) return
+    if (e.pointerId !== pointer) return
+    const y = axis(e)
+    if (!moved && Math.abs(y - origin) < 5) return
     if (!moved) pane.setPointerCapture(pointer)
     moved = true
-    const dt = Math.max(5, e.timeStamp - time)
-    velocity = 0.52 * velocity + (0.48 * (e.clientX - last)) / dt
-    last = e.clientX
-    time = e.timeStamp
-    draw(anchor + last - origin)
+    const dt = Math.max(4, e.timeStamp - stamp)
+    const speed = (last - y) / dt
+    velocity += (speed - velocity) * (1 - Math.exp(-dt / 32))
+    const raw = initial + origin - y
+    x = bound(raw) + (reduced.matches ? 0 : rubber(raw - bound(raw), height))
+    draw()
+    stamp = e.timeStamp
+    last = y
   }
-  pane.onpointercancel = pane.onpointerup = (e) => {
-    if (e.pointerId !== pointer) return
-    pointer = null
-    if (!moved) return
-    let x = anchor + last - origin
-    if (e.timeStamp - time > 90 || reduced.matches || x !== clamp(x))
-      velocity = 0
-    let prev = performance.now()
-    function coast(now) {
-      const dt = Math.min(48, now - prev)
-      prev = now
-      x += velocity * dt
-      velocity *= Math.exp(-dt / 230)
-      const bound = clamp(x)
-      if (x !== bound) {
-        velocity = 0
-        x = bound + (x - bound) * Math.exp(-dt / 75)
+  pane.onpointerup =
+    pane.onpointercancel =
+    pane.onlostpointercapture =
+      (e) => {
+        if (e.type === 'lostpointercapture' && e.target !== pane) return
+        if (e.pointerId !== pointer) return
+        pointer = null
+        if (!moved && x === bound(x)) {
+          draw()
+          return
+        }
+        velocity *= Math.exp(-Math.max(0, e.timeStamp - stamp - 24) / 34)
+        if (e.type !== 'pointerup' || x !== bound(x)) velocity = 0
+        velocity = Math.max(-4, Math.min(4, velocity))
+        release()
       }
-      if (Math.abs(velocity) < 0.018 && Math.abs(x - bound) < 0.5) {
-        draw(bound)
-        frame = 0
-        return
-      }
-      draw(x)
-      frame = requestAnimationFrame(coast)
-    }
-    frame = requestAnimationFrame(coast)
-  }
   pane.addEventListener(
     'click',
     (e) => {
       if (moved && e.detail) {
-        e.preventDefault()
         e.stopPropagation()
+        e.preventDefault()
       }
     },
     true,
   )
-  addEventListener('resize', () => {
-    stop()
-    pointer = null
-    draw(pane.scrollTop)
-  })
+  pane.addEventListener('keydown', reset)
+  addEventListener('resize', reset)
+  return reset
 }

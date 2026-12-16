@@ -54,7 +54,7 @@ const fadeTrees = decorate(scene)
 const bytes = Uint8Array.from(atob(binary.split(',')[1]), (s) =>
   s.charCodeAt(0),
 ).buffer
-const hero = createChibi()
+const hero = createChibi(bytes)
 const capacity = 5
 const ui = hud(capacity)
 scene.add(hero.body)

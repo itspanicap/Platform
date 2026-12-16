@@ -1,45 +1,46 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { Vector3 } from 'three'
 import { createChibi } from '../src/chibi.js'
-
-test('Chibi uses rounded tips and maintains a planted leg throughout the dance', () => {
-  const { body, dance } = createChibi()
-  const limbs = body.children.filter((o) => o.isMesh)
-  assert.equal(limbs.length, 4)
-  for (const suffix of ['.L', '.R']) {
-    assert.ok(body.getObjectByName('ArmTip' + suffix))
-    assert.ok(body.getObjectByName('LegTip' + suffix))
-  }
-  for (let i = 0; i < 256; i++) {
-    dance(i / 14.4, 1 / 14.4, 0)
-    let lowest = Infinity
-    for (const mesh of limbs) {
-      const a = mesh.geometry.attributes
-      assert.ok(a.normal.array.every(Number.isFinite))
-      for (let j = 0; j < a.position.count; j++)
-        lowest = Math.min(lowest, a.position.getY(j))
-    }
-    assert.ok(Math.abs(lowest) < 0.006, 'floor contact: ' + lowest)
-  }
-})
-test('Chibi sleeves remain finite through running, pickup, swimming and idle', () => {
-  const { body, animate } = createChibi()
-  for (let i = 0; i < 180; i++) {
-    body.position.set(i / 40, 0, -i / 80)
-    body.rotation.y = i / 28
-    const pose = animate(
-      i / 60,
-      1 / 60,
-      i < 140 ? 1 : 0,
-      i > 40 && i < 90,
-      i > 70 && i < 120 ? 1 : 0,
-      2,
-      1,
-      -0.5,
+const load = () =>
+  createChibi(Uint8Array.from(readFileSync('src/body.bin')).buffer)
+test('Lobby uses the original indexed skin with fixed leg tips during breathing and emotes', () => {
+  const { body, preview } = load()
+  assert.ok(body.isSkinnedMesh)
+  const geometry = body.geometry
+  assert.equal(
+    geometry.attributes.position.count,
+    readFileSync('src/body.bin').readUInt16LE(),
+  )
+  const samples = []
+  for (let i = 0; i < geometry.attributes.position.count; i++)
+    if (geometry.attributes.position.getY(i) < 0.035) samples.push(i)
+  assert.ok(samples.length > 2)
+  let ground
+  const head = body.getObjectByName('Head'),
+    heights = []
+  for (let i = 0; i < 240; i++) {
+    preview(i / 10, 0.1)
+    body.updateMatrixWorld(true)
+    ground ??= samples.map((i) => body.getVertexPosition(i, new Vector3()))
+    samples.forEach((n, j) =>
+      assert.ok(
+        body.getVertexPosition(n, new Vector3()).distanceTo(ground[j]) < 1e-5,
+      ),
     )
-    assert.ok(Number.isFinite(pose.stroke + pose.lift + pose.step))
-    for (const mesh of body.children.filter((o) => o.isMesh)) {
-      assert.ok(mesh.geometry.attributes.position.array.every(Number.isFinite))
-    }
+    if (i < 100) heights.push(head.getWorldPosition(new Vector3()).y)
   }
+  assert.ok(Math.max(...heights) - Math.min(...heights) > 0.04)
+})
+test('Short emote blends back into an idle pose', () => {
+  const { body, preview } = load()
+  const arm = body.getObjectByName('UpperArm.L')
+  let raised = false
+  for (let i = 0; i < 230; i++) {
+    preview(i / 10, 0.1)
+    if (i < 140 || i > 175) assert.ok(arm.rotation.z < -0.3)
+    else if (arm.rotation.z > 0) raised = true
+  }
+  assert.ok(raised)
 })
