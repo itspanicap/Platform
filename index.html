@@ -9,8 +9,8 @@
     <meta name="theme-color" content="#101012" />
     <link rel="icon" href="./logo.png" />
     <title>Bopiko</title>
-    <script type="module" crossorigin src="./assets/index-Djh0dVHl.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BQDSGUPt.css">
+    <script type="module" crossorigin src="./assets/index-DG_qrUjp.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DPcoIhij.css">
   </head>
   <body>
     <div id="app">
@@ -41,13 +41,20 @@
           </section>
           <section hidden id="closet">
             <button id="back" data-icon="back">Назад</button>
-            <h1>Гардероб</h1>
+            <h1>Гардероб<button id="tune">Пропорции</button></h1>
             <div class="categories">
               <button data-icon="hat">Головные уборы</button
               ><button data-icon="shirt">Одежда</button
               ><button data-icon="glasses">Аксессуары</button>
             </div>
             <div id="shelf"></div>
+          </section>
+          <section id="editor" hidden>
+            <div class="editbar">
+              <button id="done" data-icon="back">Гардероб</button
+              ><button id="reset">Сбросить</button>
+            </div>
+            <div id="sliders"></div>
           </section>
           <section id="stage" aria-label="Персонаж">
             <button id="nick" aria-label="Изменить никнейм">
@@ -67,9 +74,9 @@
       <div id="profile" hidden>
         <dialog open aria-label="Профиль">
           <form>
-            <h2>Профиль</h2>
+            <h2>Сменить никнейм</h2>
             <label
-              >Никнейм<input
+              >До 16 символов<input
                 required
                 maxlength="16"
                 pattern=".*\S.*"
@@ -81,6 +88,14 @@
               ><button class="save">Сохранить</button>
             </div>
           </form>
+          <section id="leave" hidden>
+            <img src="./logo.png" width="54" alt="" />
+            <h2>Выйти из игры?</h2>
+            <p>Игра останется на паузе.</p>
+            <div>
+              <button id="stay">Отмена</button><button id="exit">Выйти</button>
+            </div>
+          </section>
         </dialog>
       </div>
       <div id="game" hidden>
@@ -111,16 +126,7 @@
           <div id="hud">
             <div id="tools">
               <button aria-label="Вернуться в меню" id="home">
-                <svg
-                  width="58%"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="white"
-                  stroke-width="2.4"
-                  stroke-linejoin="round"
-                >
-                  <path d="M3 10 12 3 21 10V21H15V14H9V21H3Z" />
-                </svg>
+                <img src="./logo.png" width="72%" alt="" />
               </button>
               <button
                 id="mute"
