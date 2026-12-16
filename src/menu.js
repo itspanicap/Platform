@@ -257,10 +257,6 @@ for (const category of categories) {
       const card = document.createElement('button')
       card.tabIndex = -1
       card.dataset.slot = slot
-      if (slot === 'hair' && shop.outfit.hairColor === 'ffffff')
-        card.classList.add('snow')
-      if (slot === 'hair')
-        card.style.setProperty('--dye', '#' + shop.outfit.hairColor)
       card.dataset.id = id
       card.title = name
       if (!shop.owns(id)) {

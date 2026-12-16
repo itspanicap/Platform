@@ -3,6 +3,18 @@ import { Sculpt, paint, snow, signed, cos, sin, smooth, tint } from './mesh.js'
 import { sunglasses, scarf, rounds, tie, catEar } from './accessories.js'
 import { hairGeometry } from './hair.js'
 
+// Head-local base of each ear (mirrored X, Y, Z) and outward tilt.
+const earFit = {
+  bare: [0.287, 0.411, 0.147, 0.35],
+  wave: [0.348, 0.586, 0.168, 0.35],
+  fluffy: [0.348, 0.684, 0.216, 0.38],
+  frost: [0.348, 0.664, 0.19, 0.4],
+  silk: [0.348, 0.581, 0.157, 0.35],
+  tails: [0.348, 0.59, 0.147, 0.42],
+  hat: [0.382, 0.544, 0.341, 0.445],
+  bareHat: [0.33, 0.459, 0.295, 0.445],
+}
+
 // All cloth details live in rest coordinates so they bend with the player.
 // Fade the weave before its repeat drops below a pixel.
 function fabric() {
@@ -314,19 +326,13 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
     if (ears)
       pieces.ears.forEach((ear, i) => {
         const s = i ? 1 : -1
-        const wide = hair === 'tails' || hair === 'frost'
-        const x = festive ? (hair ? 0.371 : 0.321) : hair ? 0.348 : 0.287
-        const y = festive
+        const [x, y, z, angle] = festive
           ? hair
-            ? 0.605
-            : 0.52
-          : hair
-            ? wide
-              ? 0.59
-              : 0.548
-            : 0.411
-        ear.position.set(s * x, y, festive ? (hair ? 0.33 : 0.29) : 0.147)
-        ear.userData.angle = festive ? 0.39 : wide ? 0.42 : 0.35
+            ? earFit.hat
+            : earFit.bareHat
+          : (earFit[hair] ?? earFit.bare)
+        ear.position.set(s * x, y, z)
+        ear.userData.angle = angle
         ear.rotation.z = -s * ear.userData.angle
         ear.material.userData.fur.value.set('#' + hairColor)
       })

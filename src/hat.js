@@ -7,7 +7,9 @@ const fleece = paint({
   rim: 0.32,
   gloss: 0.022,
   fragment: `
-  outgoingLight=mix(outgoingLight, vec3(dot(outgoingLight,vec3(.33,.34,.33)))*vec3(.96,.985,1.06),smoothstep(.49,.65,min(diffuseColor.g,diffuseColor.b)));
+  float wool = smoothstep(.49,.65,min(diffuseColor.g,diffuseColor.b));
+  float light = .215 + .84*dot(outgoingLight,vec3(.33,.34,.33));
+  outgoingLight = mix(outgoingLight,light*vec3(1.065,1.,.932),wool);
   float grain=sin(pos.x*184.+pos.z*127.)*cos(pos.y*223.-pos.z*152.);
   outgoingLight*=1.+.052*grain*(1.-smoothstep(.005,.025,length(fwidth(pos))));
 `,

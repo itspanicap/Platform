@@ -924,14 +924,6 @@ nav,
     transform: translateY(-3%) rotate(-5deg);
   }
 }
-#shelf button[data-slot='hair']:before {
-  background-color: var(--dye);
-  background-blend-mode: multiply;
-  mask: var(--item) center/contain no-repeat;
-}
-#shelf button.snow:before {
-  filter: brightness(1.22);
-}
 #palette {
   margin: 2.1cqh 0 auto;
 }
