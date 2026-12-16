@@ -6,6 +6,7 @@ import { crates } from './crates.js'
 import * as T from 'three'
 import { batchDisks, clock, vec, disk, cos, sin, smooth } from './mesh.js'
 import { ground, pond, swimmer, lawn } from './ground.js'
+import { watchOutfit } from './wardrobe.js'
 import { createChibi } from './chibi.js'
 import { decorate, trees } from './scenery.js'
 import { pad, packages, delivery } from './gifts.js'
@@ -50,6 +51,7 @@ scene.add(
 )
 const fadeTrees = decorate(scene)
 const hero = createChibi()
+watchOutfit(hero.dress)
 const carriedScale = 0.78
 const capacity = 5
 const ui = hud(capacity)

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { createOutfit } from './outfit.js'
 import { animateRig } from './hero.js'
 import { Sculpt, paint, signed, smooth, sin, cos } from './mesh.js'
 
@@ -9,7 +10,6 @@ function shell(outline, power, shade) {
     outline.map(([y, x, z = x]) => new T.Vector3(x, y, z)),
   )
   const rows = path.getPoints(outline === face ? 44 : 30)
-  const gold = new T.Color(0xffbd09)
   const tone = new T.Color()
   return new Sculpt()
     .surface(rows.length, outline === face ? 56 : 36, (j, a) => {
@@ -18,7 +18,7 @@ function shell(outline, power, shade) {
         x * signed(cos(a), power),
         y,
         z * signed(sin(a), power),
-        tone.copy(gold).multiplyScalar(shade(y)),
+        tone.setScalar(shade(y)),
       ]
     })
     .geometry()
@@ -81,9 +81,32 @@ function joint(parent, name, x, y, z = 0) {
   return b
 }
 
+// Put exposed skin first, including the cap at the wrist or foot. Dressing
+// can then skip triangles inside the clothes with just a draw range change.
+function splitSkin(geometry, cutoff) {
+  const indices = geometry.index.array
+  const p = geometry.attributes.position
+  const covered = []
+  let end = 0
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i],
+      b = indices[i + 1],
+      c = indices[i + 2]
+    if (Math.min(p.getY(a), p.getY(b), p.getY(c)) >= cutoff) {
+      covered.push(a, b, c)
+    } else {
+      indices[end++] = a
+      indices[end++] = b
+      indices[end++] = c
+    }
+  }
+  indices.set(covered, end)
+  geometry.userData.exposed = end
+}
+
 // A limb is a detachable mesh with a two-bone bend. Its local rest axis
 // runs downwards, with a slight outward angle for the shoulders.
-function limb(parent, hinge, name, geometry, material, angle) {
+function bend(geometry, hinge, angle) {
   const ids = [],
     weights = [],
     p = geometry.attributes.position
@@ -96,6 +119,11 @@ function limb(parent, hinge, name, geometry, material, angle) {
   geometry.rotateZ(angle)
   geometry.setAttribute('skinIndex', new T.Uint16BufferAttribute(ids, 4))
   geometry.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4))
+}
+
+function limb(parent, hinge, name, geometry, material, angle) {
+  splitSkin(geometry, name.startsWith('Arm') ? -0.17 : -0.36)
+  bend(geometry, hinge, angle)
   const part = new T.SkinnedMesh(geometry, material)
   part.name = name
   part.castShadow = part.receiveShadow = true
@@ -108,12 +136,16 @@ function limb(parent, hinge, name, geometry, material, angle) {
 
 export function createChibiRig() {
   const material = paint({
-    rim: 0.35,
-    gloss: 0.16,
+    rim: 0.32,
+    gloss: 0.19,
     fragment: `
- outgoingLight.g*=.77+.23*smoothstep(.25,1.,outgoingLight.r);
- outgoingLight+=vec3(.12,.022,.002)+edge*vec3(.14,.11,.014);`,
+      // Broad tinted bounce and a narrow, cool vinyl reflection.
+      outgoingLight += diffuseColor.rgb * vec3(.12, .10, .14);
+      outgoingLight += edge*edge * vec3(.33, .41, .58);
+      outgoingLight += .25*shine*shine*shine*vec3(1., .97, .89);
+    `,
   })
+  material.color.set(0xffbe09)
   const body = new T.Group()
   body.name = 'Rick'
   const hips = joint(body, 'Hips', 0, 0.5495)
@@ -162,7 +194,16 @@ export function createChibiRig() {
       material,
       0,
     )
-    return { s, arm, elbow, thigh, knee, foot }
+    return {
+      s,
+      arm,
+      elbow,
+      thigh,
+      knee,
+      foot,
+      armMesh: parts['Arm' + id],
+      legMesh: parts['Leg' + id],
+    }
   })
   return { body, hips, spine, head, sides, parts }
 }
@@ -170,6 +211,7 @@ export function createChibi() {
   const { body, hips, spine, head, sides, parts } = createChibiRig()
   const hero = animateRig({ body, hips, spine, head, sides })
 
+  const dress = createOutfit({ spine, head, sides, parts, bend })
   const spread = (4 * Math.PI) / 180
   const armSpread = (6 * Math.PI) / 180
   for (const { s, arm, thigh } of sides) {
@@ -234,5 +276,5 @@ export function createChibi() {
       elbow.rotation.x = -0.14 - 0.04 * shoulder - 0.63 * lift
     }
   }
-  return { body, animate, preview, parts }
+  return { body, animate, preview, parts, dress }
 }

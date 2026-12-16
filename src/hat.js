@@ -58,6 +58,7 @@ function trim(head) {
     g.organic(x, y, z, 0.05, 0.05, 0.05, 0xff2941, 8, 6, 0.02)
   }
   const brim = g.mesh(fleece)
+  brim.name = 'SantaHat'
   brim.position.set(0, 0.281, 0.014)
   brim.rotation.z = -0.057
   head.add(brim)
@@ -139,6 +140,7 @@ export function santaHat(head) {
     swivel = 0,
     inertia = 0
   return (dt, t, phase, run, turn, kick, dx, dz) => {
+    if (!brim.visible) return
     // Convert the actual travel direction to head space, including body lean,
     // head turns, sliding along obstacles and the lag while changing direction.
     const speed = Math.hypot(dx, dz)

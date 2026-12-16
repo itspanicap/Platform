@@ -476,11 +476,12 @@ nav,
   stroke-width: 1.95;
 }
 #closet #back {
-  margin: auto auto 1.6em 0;
+  margin: 0 auto min(1.25em, 3.3cqh) 0;
   color: #bbb;
 }
 #closet h1 {
   margin-top: 0;
+  margin-bottom: 2cqh;
 }
 .categories {
   gap: 1em;
@@ -497,16 +498,18 @@ nav,
 }
 #lobby #shelf {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1.12cqw;
   margin-top: 3cqh;
   flex: none;
 }
 #lobby #shelf button {
   position: relative;
-  aspect-ratio: 1.15;
+  height: min(11.22cqw, 22cqh);
   border-radius: 2.35cqw;
-  background: linear-gradient(140deg, #ffffff13, #ffffff09);
+  background:
+    radial-gradient(ellipse at 50% 48%, #ffffff1c, transparent 73%),
+    linear-gradient(140deg, #ffffff17, #ffffff0c);
   animation: arrive 0.42s var(--ease) var(--delay) backwards;
 }
 #lobby #shelf button:hover {
@@ -514,6 +517,7 @@ nav,
 }
 #lobby #shelf button[aria-pressed='true'] {
   background-color: #ffffff1c;
+  box-shadow: inset 0 0 0 0.14cqw #ffffff2e;
 }
 :is(#shelf, #palette) button[aria-pressed='true']:after {
   content: '';
@@ -801,14 +805,14 @@ nav,
 }
 #lobby .categories button {
   font-size: 1.43cqw;
-  padding: 0.8em 0.36em;
+  padding: min(0.8em, 1.85cqh) 0.48em;
   gap: 0.46em;
 }
 #shelf button:before {
   content: '';
   position: absolute;
   inset: 3%;
-  background: url('./hat.webp') center/contain no-repeat;
+  background: var(--item) center/contain no-repeat;
 
   transition: transform 0.35s var(--ease);
 }
@@ -821,19 +825,19 @@ nav,
   margin: 2.5cqh 0 auto;
 }
 #palette h2 {
-  margin: 0 0 0.6em;
-  font-size: 1.8cqw;
+  margin: 0 0 1.4cqh;
+  font-size: min(1.8cqw, 3.4cqh);
 }
 #palette section {
-  margin-bottom: 3cqh;
+  margin-bottom: 2.2cqh;
 }
 #palette section div {
   display: grid;
   grid-template-columns: repeat(8, 1fr);
-  gap: 1cqw;
+  gap: 1.35cqh 1cqw;
 }
 #lobby #palette button {
-  aspect-ratio: 1.2;
+  height: min(5cqw, 7.65cqh);
   border-radius: 35%;
   transition: transform 0.24s var(--ease);
 }
@@ -844,15 +848,10 @@ nav,
   position: static;
   box-shadow: 0 0.12cqw 0.47cqw #0003;
 }
-#palette p {
-  font-size: min(1.6cqw, 3.5cqh);
-  color: #aaaab3;
-}
 
 @media (prefers-reduced-motion: no-preference) {
   #grid p,
-  #palette h2,
-  #palette p {
+  #palette h2 {
     animation: arrive 0.4s var(--ease) backwards;
   }
   #palette section:nth-child(2) {

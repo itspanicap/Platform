@@ -1,10 +1,16 @@
 import * as T from 'three'
+import { watchOutfit } from './wardrobe.js'
 import { createChibi } from './chibi.js'
 const canvas = document.querySelector('#stage canvas')
 const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
 const scene = new T.Scene(),
   camera = new T.OrthographicCamera(-2, 2, 3, -0.5, 0.1, 40)
 const hero = createChibi()
+let targetHeight
+watchOutfit((look) => {
+  hero.dress(look)
+  targetHeight = look.hat ? 3.43 : look.hair ? 2.9 : 2.62
+})
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const sun = new T.DirectionalLight(0xffedbd, 2.46)
 sun.position.set(-6, 10, 4)
@@ -35,17 +41,25 @@ const shadow = new T.Mesh(
 )
 shadow.position.set(0.035, 0.008, -0.09)
 scene.add(shadow)
+// Leave the feet anchored as the silhouette changes height.
+let frameHeight = targetHeight,
+  aspect = 1
+function frame(height) {
+  frameHeight = height
+  camera.left = (-height * aspect) / 2
+  camera.right = -camera.left
+  camera.top = height * 0.918
+  camera.bottom = camera.top - height
+  camera.updateProjectionMatrix()
+}
 new ResizeObserver(() => {
   const w = canvas.clientWidth,
     h = canvas.clientHeight
   if (!h) return
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
   renderer.setSize(w, h, false)
-  camera.left = (-1.715 * w) / h
-  camera.right = -camera.left
-  camera.top = 3.15
-  camera.bottom = -0.28
-  camera.updateProjectionMatrix()
+  aspect = w / h
+  frame(frameHeight)
 }).observe(canvas)
 let yaw = -0.21,
   start,
@@ -94,6 +108,12 @@ function loop(now) {
   const dt = Math.min(0.065, (now - last) / 1000)
   last = now
   time += dt
+  if (frameHeight !== targetHeight) {
+    const snap = reduced.matches || Math.abs(frameHeight - targetHeight) < 0.002
+    frame(
+      snap ? targetHeight : T.MathUtils.damp(frameHeight, targetHeight, 13, dt),
+    )
+  }
   if (!drag)
     yaw = T.MathUtils.damp(
       yaw,
