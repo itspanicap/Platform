@@ -1,12 +1,18 @@
 export const items = [
-  { id: 'white', slot: 'shirt', name: 'Белая футболка' },
-  { id: 'black', slot: 'shirt', name: 'Чёрная футболка' },
-  { id: 'jeans', slot: 'pants', name: 'Чёрные джинсы' },
-  { id: 'wave', slot: 'hair', name: 'Вихрь' },
-  { id: 'fluffy', slot: 'hair', name: 'Облачко' },
-  { id: 'shades', slot: 'eyes', name: 'Очки «Ночь»' },
-  { id: 'scarf', slot: 'neck', name: 'Полосатый шарф' },
-  { id: 'hat', slot: 'hat', name: 'Праздничная шапка' },
+  { id: 'white', slot: 'shirt', name: 'Белая футболка', price: 40 },
+  { id: 'black', slot: 'shirt', name: 'Чёрная футболка', price: 40 },
+  { id: 'jeans', slot: 'pants', name: 'Чёрные джинсы', price: 60 },
+  { id: 'round', slot: 'eyes', name: 'Круглые очки', price: 80 },
+  { id: 'shades', slot: 'eyes', name: 'Очки «Ночь»', price: 75 },
+  { id: 'wave', slot: 'hair', name: 'Вихрь', price: 0 },
+  { id: 'fluffy', slot: 'hair', name: 'Облачко', price: 120 },
+  { id: 'frost', slot: 'hair', name: 'Иней', price: 150 },
+  { id: 'silk', slot: 'hair', name: 'Длинные волны', price: 150 },
+  { id: 'hat', slot: 'hat', name: 'Праздничная шапка', price: 0 },
+  { id: 'tieBlack', slot: 'neck', name: 'Чёрный галстук', price: 35 },
+  { id: 'tieWhite', slot: 'neck', name: 'Белый галстук', price: 35 },
+  { id: 'tieRed', slot: 'neck', name: 'Красный галстук', price: 35 },
+  { id: 'scarf', slot: 'neck', name: 'Полосатый шарф', price: 65 },
 ]
 
 export const colors = {
@@ -24,7 +30,6 @@ export function readOutfit(saved) {
     skin: 'ffbe09',
     hairColor: '714533',
     hat: 'hat',
-    glossy: saved?.glossy === true,
   }
   for (const [key, palette] of Object.entries(colors))
     if (palette.includes(saved?.[key])) outfit[key] = saved[key]
@@ -34,6 +39,73 @@ export function readOutfit(saved) {
   return outfit
 }
 
+// A fitting is temporary. Only confirmed purchases and owned pieces
+// enter the saved outfit. Old saves keep the items being worn.
+export function createWardrobe(saved, persist) {
+  const outfit = readOutfit(saved)
+  const owned = new Set()
+  for (const { id, slot, price } of items)
+    if (
+      !price ||
+      outfit[slot] === id ||
+      (Array.isArray(saved?.owned) && saved.owned.includes(id))
+    )
+      owned.add(id)
+  const listeners = new Set()
+  let fitting = null
+  const current = () =>
+    fitting ? { ...outfit, [fitting.slot]: fitting.id } : outfit
+  function update(save = false) {
+    if (save) persist({ ...outfit, owned: [...owned] })
+    const look = current()
+    for (const apply of listeners) apply(look)
+  }
+  return {
+    // Test mode: prices are shown, but unlocking never debits the balance.
+    balance: 1000,
+    owns: (id) => owned.has(id),
+    get fitting() {
+      return fitting
+    },
+    get outfit() {
+      return current()
+    },
+    watch(apply) {
+      listeners.add(apply)
+      apply(current())
+    },
+    select(item) {
+      const { slot, id } = item
+      if (!owned.has(id)) {
+        fitting = fitting === item ? null : item
+        update()
+        return
+      }
+      fitting = null
+      outfit[slot] = outfit[slot] === id ? null : id
+      update(true)
+    },
+    cancel() {
+      if (!fitting) return
+      fitting = null
+      update()
+    },
+    buy() {
+      if (!fitting) return
+      owned.add(fitting.id)
+      outfit[fitting.slot] = fitting.id
+      fitting = null
+      update(true)
+    },
+    recolor(key, value) {
+      if (!colors[key].includes(value)) return
+      outfit[key] = value
+      if (key === 'hairColor' && !current().hair) outfit.hair = 'wave'
+      update(true)
+    },
+  }
+}
+
 const key = 'deck-outfit'
 let saved
 try {
@@ -41,20 +113,11 @@ try {
 } catch {
   // Invalid data or storage disabled.
 }
-export const outfit = readOutfit(saved)
-const listeners = new Set()
-
-export function watchOutfit(apply) {
-  listeners.add(apply)
-  apply(outfit)
-}
-
-export function changeOutfit(changes) {
-  Object.assign(outfit, changes)
-  for (const apply of listeners) apply(outfit)
+export const shop = createWardrobe(saved, (data) => {
   try {
-    localStorage.setItem(key, JSON.stringify(outfit))
+    localStorage.setItem(key, JSON.stringify(data))
   } catch {
     // Keep the outfit for this session even if storage is full.
   }
-}
+})
+export const watchOutfit = shop.watch

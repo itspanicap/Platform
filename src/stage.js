@@ -6,11 +6,15 @@ const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
 const scene = new T.Scene(),
   camera = new T.OrthographicCamera(-2, 2, 3, -0.5, 0.1, 40)
 const hero = createChibi()
-const haircutHeight = { wave: 2.9, fluffy: 3.1 }
+const haircutHeight = { wave: 2.9, fluffy: 3.03, frost: 3.15, silk: 2.89 }
 let targetHeight
 watchOutfit((look) => {
   hero.dress(look)
-  targetHeight = look.hat ? 3.43 : (haircutHeight[look.hair] ?? 2.62)
+  targetHeight = look.hat
+    ? look.hair
+      ? 3.59
+      : 3.43
+    : (haircutHeight[look.hair] ?? 2.62)
 })
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const sun = new T.DirectionalLight(0xffedbd, 2.46)

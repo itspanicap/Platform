@@ -26,6 +26,7 @@
             </button>
           </nav>
           <div class="actions">
+            <span id="wallet" class="coins" title="Meow Coins"></span>
             <button id="sound" aria-label="Звук игры"></button>
           </div>
         </header>
@@ -54,6 +55,10 @@
             <button id="nick" aria-label="Изменить никнейм">
               <span></span><i data-icon="edit"></i>
             </button>
+            <div id="fitting" hidden>
+              <button id="buy">Купить <span class="coins"></span></button>
+              <button id="cancel-fit" aria-label="Отменить примерку" data-icon="cross"></button>
+            </div>
             <div id="stars"></div>
             <canvas aria-label="Перетащите, чтобы повернуть героя"></canvas>
           </section>

@@ -171,3 +171,125 @@ export function scarf() {
   }
   return g.mesh(paint({ rim: 0.21, gloss: 0.03 }))
 }
+
+// Round smoked lenses with a fine metallic rim and hooked temples.
+export function rounds() {
+  const g = new Sculpt()
+  const metal = 0xada696
+  const rings = [
+    [-0.018, 0.16, 0x171529],
+    [-0.009, 0.179, metal],
+    [0.007, 0.18, 0xefe3c0],
+    [0.014, 0.17, 0x766c60],
+    [0.014, 0.164, 0x121329],
+    [0.021, 0.14, 0x303865],
+    [0.029, 0.084, 0x303b69],
+    [0.032, 0.017, 0x303b69],
+  ]
+  for (const s of [-1, 1]) {
+    g.surface(rings.length, 48, (i, a) => {
+      const [z, r, c] = rings[i]
+      const x = r * cos(a),
+        y = -r * sin(a)
+      return [
+        s * 0.217 + x,
+        0.128 + y,
+        0.455 + z - s * x * 0.21,
+        i < 5 ? c : tint(c, 1 + 5 * y),
+      ]
+    })
+    g.sweep(
+      [
+        [s * 0.385, 0.13, 0.418, 0.016],
+        [s * 0.422, 0.128, 0.398, 0.017],
+        [s * 0.463, 0.126, 0.278, 0.012],
+        [s * 0.482, 0.118, 0.079, 0.012],
+        [s * 0.465, 0.098, -0.12, 0.012],
+        [s * 0.436, 0.039, -0.184, 0.011],
+      ],
+      10,
+      metal,
+      [0, 1, 0],
+    )
+    g.sweep(
+      [
+        [s * 0.38, 0.133, 0.423, 0.017],
+        [s * 0.38, 0.133, 0.448, 0.016],
+      ],
+      10,
+      0xffedbb,
+    )
+  }
+  g.sweep(
+    [
+      [-0.053, 0.138, 0.467, 0.012],
+      [-0.032, 0.152, 0.477, 0.012],
+      [0, 0.159, 0.481, 0.012],
+      [0.032, 0.152, 0.477, 0.012],
+      [0.053, 0.138, 0.467, 0.012],
+    ],
+    10,
+    metal,
+    [0, 1, 0],
+  )
+  return g.mesh(
+    paint({
+      rim: 0.15,
+      gloss: 0.095,
+      fragment: `
+    // A wide softbox reflection on the curved glass.
+    outgoingLight += vec3(.12,.14,.24)*smoothstep(.02,.8,normal.y)*smoothstep(.35,.8,normal.z);
+  `,
+    }),
+  )
+}
+
+// The blade follows the convex front of the tee. Darker facets by the
+// knot suggest folded silk and inherit the selected fabric colour.
+export function tie() {
+  const g = new Sculpt()
+  const white = 0xffffff
+  g.profile(
+    [
+      [-0.192, 0.005, 0.004, 0, 0.32, 0xababab],
+      [-0.135, 0.079, 0.016, 0, 0.325],
+      [-0.125, 0.08, 0.017, 0, 0.325],
+      [-0.044, 0.073, 0.019, 0, 0.32],
+      [0.055, 0.057, 0.021, 0, 0.302],
+      [0.129, 0.044, 0.023, 0, 0.28, 0xb8b8bd],
+      [0.18, 0.052, 0.021, 0, 0.262, 0x888890],
+    ],
+    16,
+    white,
+    0.42,
+  )
+  g.profile(
+    [
+      [0.122, 0.031, 0.022, 0, 0.28, 0x95959e],
+      [0.132, 0.046, 0.03, 0, 0.28, 0xbcbcc1],
+      [0.206, 0.081, 0.039, 0, 0.25],
+      [0.223, 0.072, 0.035, 0, 0.246],
+      [0.23, 0.048, 0.025, 0, 0.241, 0xd4d4d8],
+    ],
+    16,
+    white,
+    0.56,
+  )
+  for (const s of [-1, 1]) {
+    g.sweep(
+      [
+        [0, 0.191, 0.233, 0.021, 0.014],
+        [s * 0.108, 0.227, 0.2, 0.032, 0.015],
+        [s * 0.19, 0.257, 0.103, 0.028, 0.014],
+        [s * 0.195, 0.26, 0, 0.027, 0.013],
+        [s * 0.14, 0.27, -0.118, 0.024, 0.014],
+        [0, 0.274, -0.163, 0.023, 0.011],
+      ],
+      10,
+      0xd4d4db,
+      [0, 1, 0],
+      0.55,
+    )
+  }
+  return g.mesh(paint({ rim: 0.2, gloss: 0.079 }))
+}

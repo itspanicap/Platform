@@ -1,4 +1,4 @@
-import { items, colors, outfit, changeOutfit } from './wardrobe.js'
+import { items, colors, shop } from './wardrobe.js'
 import { scrollPane } from './scroll.js'
 import '@fontsource-variable/nunito'
 import { setupDisplay } from './display'
@@ -14,6 +14,7 @@ const paths = {
   hanger:
     'M9.5 6.4C9.5 2.6 15 2.8 14.6 6.5 14.4 8.6 12 8.2 12 10.5V11M12 11L3.6 16C1 17.6 1.7 20 4.7 20H19.3C22.3 20 23 17.6 20.4 16Z',
   edit: 'M3 15L13.4 4.6l6 6L9 21l-5.2 1A1.5 1.5 0 0 1 2 20.2ZM14.8 3.2l1-1q2.1-2.1 4.3 0l1.7 1.7q2.1 2.2 0 4.3l-1 1Z',
+  cross: 'M6 6l12 12M6 18 18 6',
   back: 'M20 12H4m7-7-6 6q-1 1 0 2l6 6',
   allItems: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   hair: 'M4 19 2 12l3 1Q4 8 2 7q4 0 6 1L7 3l5 3q2-3 7-4l-2 5 5-1-3 5 3 1-3 7-3-6q-2 4-7 6l1-5Z',
@@ -109,6 +110,7 @@ async function navigate(next) {
   const ticket = ++transition
   const previous = route
   route = next
+  shop.cancel()
   closeProfile(false)
   if (next === 'play' || previous === 'play') {
     document.body.classList.add('loading')
@@ -173,6 +175,7 @@ $('#hanger').onclick = () => go('wardrobe')
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return
   if (!$('#profile').hidden) closeProfile()
+  else if (shop.fitting) shop.cancel()
   else if (route === 'wardrobe') back()
 })
 const shelf = $('#shelf')
@@ -183,18 +186,6 @@ for (const [key, title] of [
 ]) {
   const group = document.createElement('section')
   group.innerHTML = '<h2>' + title + '</h2><div></div>'
-  if (key === 'skin') {
-    const finish = document.createElement('button')
-    finish.id = 'gloss'
-    finish.tabIndex = -1
-    finish.textContent = 'Блеск'
-    finish.ariaPressed = outfit.glossy
-    finish.onclick = () => {
-      changeOutfit({ glossy: !outfit.glossy })
-      finish.ariaPressed = outfit.glossy
-    }
-    group.firstChild.append(finish)
-  }
   const row = group.lastChild
   colors[key].forEach((hex, i) => {
     const swatch = document.createElement('button')
@@ -205,19 +196,46 @@ for (const [key, title] of [
     )
     swatch.style.backgroundColor = '#' + hex
     swatch.setAttribute('aria-label', title + ' #' + hex)
-    swatch.ariaPressed = outfit[key] === hex
+    swatch.ariaPressed = shop.outfit[key] === hex
     swatch.onclick = () => {
       row.querySelector('[aria-pressed=true]').ariaPressed = false
       swatch.ariaPressed = true
-      const changes = { [key]: hex }
-      if (key === 'hairColor' && !outfit.hair) changes.hair = 'wave'
-      changeOutfit(changes)
+      shop.recolor(key, hex)
     }
     row.append(swatch)
   })
   palette.append(group)
 }
 
+const wallet = $('#wallet')
+wallet.textContent = shop.balance.toLocaleString('ru-RU')
+wallet.setAttribute('aria-label', shop.balance + ' Meow Coins')
+$('#buy').onclick = shop.buy
+$('#cancel-fit').onclick = shop.cancel
+
+function syncShelf() {
+  const { fitting, outfit } = shop
+  $('#nick').hidden = !!fitting
+  $('#fitting').hidden = !fitting
+  if (fitting) {
+    $('#buy .coins').textContent = fitting.price
+    $('#buy').setAttribute(
+      'aria-label',
+      'Купить «' + fitting.name + '» за ' + fitting.price + ' Meow Coins',
+    )
+  }
+  for (const card of shelf.children) {
+    const { id, slot } = card.dataset
+    const trying = fitting?.id === id
+    card.ariaPressed = outfit[slot] === id
+    card.classList.toggle('trying', trying)
+    if (shop.owns(id)) {
+      card.replaceChildren()
+      card.setAttribute('aria-label', card.title)
+    }
+  }
+}
+shop.watch(syncShelf)
 shelf.oncontextmenu = (e) => e.preventDefault()
 const categories = document.querySelectorAll('.categories button')
 for (const category of categories) {
@@ -228,29 +246,35 @@ for (const category of categories) {
     const filter = category.dataset.icon
     palette.hidden = filter !== 'colors'
     shelf.hidden = !palette.hidden
+    shelf.classList.toggle('filtered', filter !== 'allItems')
     shelf.replaceChildren()
     if (shelf.hidden) return
-    for (const { id, slot, name } of items) {
+    for (const item of items) {
+      const { id, slot, name, price } = item
       const section = ['eyes', 'neck', 'hat'].includes(slot) ? 'glasses' : slot
       if (filter !== 'allItems' && section !== filter) continue
       const card = document.createElement('button')
       card.tabIndex = -1
       card.dataset.slot = slot
-      card.setAttribute('aria-label', name)
+      card.dataset.id = id
       card.title = name
-      card.ariaPressed = outfit[slot] === id
+      if (!shop.owns(id)) {
+        const cost = document.createElement('span')
+        cost.className = 'coins'
+        cost.textContent = price
+        card.append(cost)
+        card.setAttribute(
+          'aria-label',
+          'Примерить «' + name + '», ' + price + ' Meow Coins',
+        )
+      }
       card.style.setProperty('--delay', shelf.childElementCount * 28 + 'ms')
       const preview = new URL(`./previews/${id}.webp`, import.meta.url)
       card.style.setProperty('--item', `url("${preview}")`)
-      card.onclick = () => {
-        const active = outfit[slot] === id
-        changeOutfit({ [slot]: active ? null : id })
-        for (const button of shelf.children)
-          if (button.dataset.slot === slot)
-            button.ariaPressed = !active && button === card
-      }
+      card.onclick = () => shop.select(item)
       shelf.append(card)
     }
+    syncShelf()
   }
 }
 categories[0].click()

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Vector3 } from 'three'
 import { createChibi } from '../src/chibi.js'
-import { readOutfit, items } from '../src/wardrobe.js'
+import { readOutfit, items, createWardrobe } from '../src/wardrobe.js'
 
 const full = readOutfit({
   shirt: 'white',
@@ -60,7 +60,7 @@ test('independent layers recolor and reuse meshes without changing another playe
   assert.ok(
     !item('SantaHat').visible && !item('neck').visible && item('eyes').visible,
   )
-  assert.ok(hair.scale.y > height)
+  assert.equal(hair.scale.y, height)
   dress(readOutfit())
   for (const part of Object.values(parts)) {
     assert.ok(part.visible)
@@ -99,29 +99,103 @@ test('equipping mid-dance shares the original limb bindings through locomotion',
   }
 })
 
-test('old outfits default to matte, gloss and the second haircut survive a reload', () => {
-  assert.equal(readOutfit({ hair: 'wave' }).glossy, false)
-  const saved = { ...full, glossy: true, hair: 'fluffy' }
-  assert.deepEqual(readOutfit(JSON.parse(JSON.stringify(saved))), saved)
-  const { body, dress, parts } = createChibi()
-  const shader = { uniforms: {}, vertexShader: '', fragmentShader: '' }
-  parts.HeadShell.material.onBeforeCompile(shader)
-  dress(saved)
-  const hair = body.getObjectByName('hair')
-  const curls = hair.geometry
-  assert.equal(shader.uniforms.vinyl.value, 1)
+const hairstyles = items
+  .filter((item) => item.slot === 'hair')
+  .map((item) => item.id)
+
+test('hat tucks in the crown, keeping the exact fringe and lengths of each haircut', () => {
+  const { body, dress } = createChibi()
+  for (const hair of hairstyles) {
+    dress({ ...full, hair, hat: null })
+    const style = body.getObjectByName('hair')
+    const loose = style.geometry.attributes.position
+    dress({ ...full, hair })
+    const tucked = style.geometry.attributes.position
+    assert.equal(style.scale.y, 1)
+    assert.equal(style.position.y, 0)
+    assert.equal(tucked.count, loose.count)
+    for (let i = 0; i < loose.count; i++) {
+      if (loose.getY(i) <= 0.39) {
+        assert.equal(tucked.getX(i), loose.getX(i))
+        assert.equal(tucked.getY(i), loose.getY(i))
+        assert.equal(tucked.getZ(i), loose.getZ(i))
+      }
+      assert.ok(tucked.getY(i) < 0.59)
+    }
+  }
+})
+
+test('old matte setting is discarded and old outfit remains owned', () => {
+  const legacy = { ...full, glossy: false }
+  const closet = createWardrobe(legacy, () => {})
+  assert.deepEqual(closet.outfit, full)
+  assert.ok(closet.owns('hat') && closet.owns('wave'))
+  for (const item of items)
+    if (full[item.slot] === item.id) assert.ok(closet.owns(item.id))
+  assert.equal(closet.owns('round'), false)
+})
+
+test('fitting does not save a locked item, even when changing its color', () => {
+  let saved
+  const shop = createWardrobe(full, (data) => (saved = data))
+  const cut = items.find((item) => item.id === 'frost')
+  shop.select(cut)
+  assert.equal(shop.outfit.hair, 'frost')
+  assert.equal(saved, undefined)
+  shop.recolor('hairColor', 'f5f2e9')
+  assert.equal(saved.hair, 'wave')
+  assert.ok(!saved.owned.includes('frost'))
+  shop.cancel()
+  assert.equal(shop.outfit.hair, 'wave')
+  assert.equal(shop.outfit.hairColor, 'f5f2e9')
+  shop.select(cut)
+  shop.select(cut)
+  assert.equal(shop.fitting, null)
+})
+
+test('test purchases equip, stay unlocked after removal and never spend Meow Coins', () => {
+  let saved
+  const shop = createWardrobe(null, (data) => (saved = data))
+  const before = shop.balance
+  assert.ok(before > 0)
+  for (const item of items.filter((item) => item.price)) {
+    assert.ok(!shop.owns(item.id))
+    shop.select(item)
+    shop.buy()
+    assert.equal(shop.balance, before)
+    assert.equal(shop.outfit[item.slot], item.id)
+    shop.select(item)
+    assert.equal(shop.outfit[item.slot], null)
+  }
+  const restored = createWardrobe(saved, () => {})
+  for (const item of items) {
+    assert.ok(restored.owns(item.id))
+    assert.equal(restored.balance, before)
+  }
+})
+
+test('neckwear and eyewear swap independently and reuse the silk mesh', () => {
+  const { body, dress } = createChibi()
   dress(full)
-  assert.equal(shader.uniforms.vinyl.value, 0)
-  assert.notEqual(hair.geometry, curls)
-  dress({ ...saved, hat: null, hairColor: 'f97834' })
-  assert.equal(hair.geometry, curls)
-  assert.equal(hair.material.color.getHexString(), 'f97834')
-  assert.equal(hair.scale.y, 1)
+  dress({ ...full, neck: 'tieRed', eyes: 'round' })
+  const tie = body.getObjectByName('tie')
+  const red = tie.material.color.getHex()
+  assert.ok(tie.visible && body.getObjectByName('round').visible)
+  assert.ok(
+    !body.getObjectByName('neck').visible &&
+      !body.getObjectByName('eyes').visible,
+  )
+  dress({ ...full, neck: 'tieWhite' })
+  assert.equal(body.getObjectByName('tie'), tie)
+  assert.notEqual(tie.material.color.getHex(), red)
+  assert.ok(!body.getObjectByName('round').visible)
+  dress(full)
+  assert.ok(!tie.visible && body.getObjectByName('neck').visible)
 })
 
 test('haircuts are closed meshes with consistent triangle winding', () => {
   const { body, dress } = createChibi()
-  for (const hair of ['wave', 'fluffy']) {
+  for (const hair of hairstyles) {
     dress({ ...full, hair })
     const geometry = body.getObjectByName('hair').geometry
     const indices = geometry.index.array

@@ -23,7 +23,34 @@ function cap(g) {
   })
 }
 
-export function hairGeometry(id) {
+// Only tuck the crown into the cuff. The entire fringe, temples and
+// lengths below the hat keep their original coordinates and normals.
+function underHat(source) {
+  const shaped = source.clone()
+  const p = shaped.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const y = p.getY(i)
+    const amount = smooth(0.39, 0.565, y)
+    if (!amount) continue
+    const r = Math.hypot(p.getX(i), p.getZ(i))
+    const scale = 1 - amount * Math.max(0, 1 - 0.455 / Math.max(r, 0.455))
+    p.setXYZ(
+      i,
+      p.getX(i) * scale,
+      Math.min(y, 0.56 + 0.045 * (y - 0.56)),
+      p.getZ(i) * scale,
+    )
+  }
+  shaped.computeVertexNormals()
+  return shaped
+}
+
+export function hairGeometry(id, hat = false) {
+  if (hat) {
+    const key = id + '-hat'
+    if (!styles.has(key)) styles.set(key, underHat(hairGeometry(id)))
+    return styles.get(key)
+  }
   if (styles.has(id)) return styles.get(id)
   const g = new Sculpt()
   cap(g)
@@ -36,7 +63,8 @@ export function hairGeometry(id) {
     const radii = new CatmullRomCurve3(
       path.map(([, , , w, h], i) => new Vector3(w, h, i)),
     )
-    const n = (id === 'fluffy' ? 3 : 2) * (path.length - 1)
+    const spiky = id === 'frost'
+    const n = (id === 'fluffy' || id === 'silk' ? 3 : 2) * (path.length - 1)
     const sizes = radii.getPoints(n)
     g.sweep(
       curve.getPoints(n).map((point, i) => {
@@ -44,16 +72,21 @@ export function hairGeometry(id) {
         const tip = 1 - smooth(0, 0.35, t)
         const shade = 0.46 + 0.63 * sin(Math.PI * t) + 0.78 * tip
         const color = tint(white, shade)
-        color.b *= 1 - 0.12 * tip
+        if (spiky) {
+          color.r *= 0.8
+          color.g *= 0.82
+          color.b *= 1.08
+        } else color.b *= 1 - 0.12 * tip
         return [...point.toArray(), sizes[i].x, sizes[i].y, color]
       }),
-      12,
+      spiky ? 8 : 12,
       white,
       axis,
+      spiky ? 1.46 : 1,
     )
   }
-  if (id === 'fluffy') fluffy(lock)
-  else wave(lock)
+  const build = { wave, fluffy, frost, silk }
+  build[id](lock)
   const geometry = g.geometry()
   styles.set(id, geometry)
   return geometry
@@ -62,7 +95,7 @@ export function hairGeometry(id) {
 function fluffy(lock) {
   // Stagger the ends of two layers of curls around the temples and nape.
   for (let i = 0; i < 11; i++) {
-    const a = 0.61 - 0.432 * i
+    const a = 0.59 - 0.432 * i
     const x = cos(a),
       z = sin(a)
     const p = (r, y, d, w, h) => [r * x - d * z, y, r * z + d * x, w, h]
@@ -73,9 +106,9 @@ function fluffy(lock) {
     lock(
       [
         p(
-          0.558 + 0.041 * sin(i * 3.5),
+          0.526 + 0.025 * sin(i * 3.5),
           0.092 + lift,
-          0.17 * turn + drift,
+          0.102 * turn + drift * 0.55,
           0.008,
           0.007,
         ),
@@ -91,7 +124,7 @@ function fluffy(lock) {
     const spread = 0.045 * cos(i * 1.73)
     const flick = sin(1.76 * i + 0.5)
     const arc = 0.095 * flick + 0.05 * cos(i * 4)
-    const edge = 0.62 + spread
+    const edge = 0.572 + spread * 0.5
     lock(
       [
         p(edge, 0.38 + arc + lift, 0.12 - 0.129 * turn, 0.007, 0.008),
@@ -115,7 +148,7 @@ function fluffy(lock) {
   const front = [0, 0, 1]
   lock(
     [
-      [-0.556, 0.303, 0.249, 0.01, 0.008],
+      [-0.475, 0.234, 0.258, 0.016, 0.014],
       [-0.502, 0.258, 0.287, 0.046, 0.058],
       [-0.411, 0.28, 0.338, 0.095, 0.094],
       [-0.346, 0.409, 0.345, 0.12, 0.136],
@@ -138,8 +171,8 @@ function fluffy(lock) {
   )
   lock(
     [
-      [-0.393, 0.42, 0.441, 0.008, 0.007],
-      [-0.359, 0.342, 0.445, 0.049, 0.067],
+      [-0.35, 0.334, 0.424, 0.018, 0.016],
+      [-0.328, 0.311, 0.431, 0.045, 0.058],
       [-0.258, 0.302, 0.5, 0.098, 0.102],
       [-0.14, 0.38, 0.484, 0.129, 0.138],
       [-0.114, 0.524, 0.405, 0.143, 0.155],
@@ -172,10 +205,10 @@ function fluffy(lock) {
     ],
     front,
   )
-  // Two cowlicks over the crown.
+  // Round the crown into two soft, overlapping tufts.
   lock(
     [
-      [-0.465, 0.659, 0.267, 0.008, 0.006],
+      [-0.429, 0.56, 0.257, 0.014, 0.013],
       [-0.379, 0.613, 0.319, 0.062, 0.065],
       [-0.246, 0.64, 0.336, 0.104, 0.111],
       [-0.103, 0.733, 0.233, 0.127, 0.119],
@@ -186,7 +219,7 @@ function fluffy(lock) {
   )
   lock(
     [
-      [0.405, 0.756, -0.012, 0.008, 0.009],
+      [0.366, 0.62, -0.012, 0.01, 0.011],
       [0.302, 0.715, 0.028, 0.076, 0.057],
       [0.19, 0.716, 0.091, 0.127, 0.105],
       [0.073, 0.694, 0.096, 0.148, 0.128],
@@ -194,44 +227,58 @@ function fluffy(lock) {
     ],
     front,
   )
-  lock(
-    [
-      [-0.254, 0.89, 0.093, 0.007, 0.006],
-      [-0.113, 0.848, 0.08, 0.047, 0.06],
-      [-0.07, 0.77, 0.103, 0.089, 0.093],
-      [0.015, 0.696, 0.113, 0.122, 0.122],
-      [0.122, 0.641, 0.05, 0.062, 0.061],
-    ],
-    front,
-  )
 }
 
 function wave(lock) {
-  for (const s of [-1, 1]) {
-    for (let i = 0; i < 5; i++) {
-      const a = 0.48 - i * 0.54
-      const x = s * cos(a),
-        z = sin(a)
-      const point = (r, y, offset, w, d) => [
-        x * r - s * z * offset,
-        y,
-        z * r + x * s * offset - 0.016,
-        w,
-        d,
-      ]
-      lock(
-        [
-          point(0.493, 0.035 + 0.03 * cos(3 * i), -0.11, 0.012, 0.013),
-          point(0.49, 0.11, -0.058, 0.099, 0.068),
-          point(0.473, 0.247, 0, 0.154, 0.096),
-          point(0.436, 0.401, 0.04, 0.157, 0.115),
-          point(0.32, 0.544, 0.063, 0.142, 0.104),
-          point(0.16, 0.605, 0.075, 0.085, 0.061),
-          point(0.04, 0.609, 0.082, 0.04, 0.028),
-        ],
-        [-z, 0, x],
-      )
-    }
+  // A single fan around the back avoids a pinched centre seam.
+  for (let i = 0; i < 10; i++) {
+    const a = 0.455 - (i * (Math.PI + 0.91)) / 9
+    const x = cos(a),
+      z = sin(a)
+    const point = (r, y, d, w, h) => [
+      x * r - z * d,
+      y,
+      z * r + x * d - 0.016,
+      w,
+      h,
+    ]
+    const offset = 0.054 * sin(i * 0.93)
+    lock(
+      [
+        point(
+          0.429,
+          0.026 + 0.028 * cos(i * 2.8) + 0.071 * z,
+          offset - 0.056,
+          0.018,
+          0.012,
+        ),
+        point(0.48, 0.089 + 0.045 * z, offset - 0.019, 0.104, 0.047),
+        point(0.503, 0.219, offset + 0.016, 0.137, 0.063),
+        point(0.457, 0.39, 0.063, 0.157, 0.088),
+        point(0.344, 0.521, 0.068, 0.166, 0.096),
+        point(0.189, 0.605, 0.04, 0.128, 0.074),
+        point(0.045, 0.618, 0, 0.071, 0.031),
+      ],
+      [-z, 0, x],
+    )
+  }
+  // Overlapping, side-swept sections soften the back of the cut.
+  for (let i = -3; i <= 3; i++) {
+    const a = -Math.PI / 2 + i * 0.381
+    const x = cos(a),
+      z = sin(a)
+    const p = (r, y, d, w, h) => [r * x - d * z, y, r * z + d * x, w, h]
+    lock(
+      [
+        p(0.58, 0.185 + 0.038 * cos(i * 2), -0.112, 0.008, 0.007),
+        p(0.578, 0.26, -0.042, 0.083, 0.034),
+        p(0.534, 0.365, 0.016, 0.129, 0.068),
+        p(0.404, 0.511, 0.085, 0.146, 0.08),
+        p(0.253, 0.605, 0.088, 0.121, 0.059),
+        p(0.101, 0.63, 0.036, 0.069, 0.04),
+      ],
+      [-z, 0, x],
+    )
   }
   // Asymmetric fringe, with a curled tip and two shorter locks above it.
   lock(
@@ -292,6 +339,181 @@ function wave(lock) {
       [-0.15, 0.614, 0.055, 0.121, 0.139],
       [0.017, 0.586, 0.063, 0.115, 0.101],
       [0.147, 0.558, 0.006, 0.032, 0.03],
+    ],
+    [0, 1, 0],
+  )
+}
+
+// Pointed, blade-like layers flick out over a longer, separated fringe.
+function frost(lock) {
+  for (let i = 0; i < 13; i++) {
+    const a = 0.69 - (i * (Math.PI + 1.38)) / 12
+    const x = cos(a),
+      z = sin(a)
+    const p = (r, y, d, w, h) => [x * r - z * d, y, z * r + x * d, w, h]
+    const axis = [-z, 0, x]
+    const d = 0.04 * sin(i * 4.7)
+    const tilt = 0.09 * x
+    lock(
+      [
+        p(
+          0.506 + d,
+          0.055 + 0.143 * z + 0.045 * sin(i * 4),
+          tilt,
+          0.002,
+          0.002,
+        ),
+        p(0.505, 0.196 + 0.067 * z, tilt * 0.4, 0.083, 0.056),
+        p(0.467, 0.351, 0, 0.133, 0.08),
+        p(0.368, 0.52, -tilt, 0.134, 0.103),
+        p(0.18, 0.58, 0, 0.087, 0.068),
+      ],
+      axis,
+    )
+    lock(
+      [
+        p(0.718 + d, 0.22 + d * 1.7, tilt, 0.002, 0.002),
+        p(0.599, 0.253 + d, tilt * 0.5, 0.069, 0.047),
+        p(0.485, 0.345 + d, -tilt * 0.4, 0.142, 0.091),
+        p(0.39, 0.512, -tilt, 0.126, 0.106),
+        p(0.202, 0.611, 0.02, 0.098, 0.078),
+      ],
+      axis,
+    )
+    lock(
+      [
+        p(0.655 + d, 0.539 + d * 2, -tilt, 0.002, 0.002),
+        p(0.53, 0.493 + d, -tilt * 0.4, 0.087, 0.064),
+        p(0.392, 0.534 + d, tilt * 0.4, 0.144, 0.106),
+        p(0.276, 0.631, tilt, 0.137, 0.093),
+        p(0.096, 0.654, 0.02, 0.083, 0.055),
+      ],
+      axis,
+    )
+  }
+  // Long staggered points over the brow.
+  for (let i = -4; i <= 4; i++) {
+    const x = i * 0.102
+    const z = 0.493 - 0.91 * x * x
+    const end = [0.215, 0.144, 0.222, 0.112, 0.187, 0.127, 0.226, 0.153, 0.22][
+      i + 4
+    ]
+    lock([
+      [x + 0.039 * sin(i * 4 + 0.5), end, z + 0.03, 0.002, 0.002],
+      [x + 0.018, 0.324, z + 0.018, 0.057, 0.044],
+      [x * 0.92, 0.452, z - 0.013, 0.097, 0.067],
+      [x * 0.73, 0.576, z - 0.102, 0.11, 0.084],
+      [x * 0.36, 0.626, 0.192, 0.088, 0.052],
+    ])
+  }
+  for (const s of [-1, 1]) {
+    const front = [0, 0, 1]
+    lock(
+      [
+        [s * 0.518, 0.462, 0.36, 0.002, 0.002],
+        [s * 0.372, 0.43, 0.404, 0.056, 0.068],
+        [s * 0.211, 0.51, 0.427, 0.068, 0.117],
+        [s * 0.081, 0.642, 0.354, 0.087, 0.127],
+        [0, 0.679, 0.159, 0.077, 0.065],
+      ],
+      front,
+    )
+    lock(
+      [
+        [s * 0.475, 0.749, 0.149, 0.002, 0.002],
+        [s * 0.363, 0.65, 0.22, 0.071, 0.069],
+        [s * 0.231, 0.636, 0.292, 0.127, 0.095],
+        [s * 0.074, 0.695, 0.22, 0.126, 0.088],
+        [0, 0.625, 0.076, 0.06, 0.051],
+      ],
+      front,
+    )
+    lock(
+      [
+        [s * 0.244, 0.879, 0.056, 0.002, 0.002],
+        [s * 0.206, 0.75, 0.102, 0.058, 0.061],
+        [s * 0.115, 0.693, 0.176, 0.105, 0.112],
+        [s * 0.023, 0.612, 0.108, 0.119, 0.106],
+      ],
+      front,
+    )
+  }
+  lock([
+    [-0.04, 0.918, 0.101, 0.002, 0.002],
+    [-0.018, 0.771, 0.209, 0.074, 0.075],
+    [0.054, 0.68, 0.279, 0.126, 0.088],
+    [0.106, 0.573, 0.317, 0.105, 0.062],
+  ])
+  lock(
+    [
+      [-0.305, 0.568, 0.419, 0.002, 0.002],
+      [-0.15, 0.557, 0.491, 0.05, 0.072],
+      [-0.008, 0.644, 0.407, 0.09, 0.109],
+      [0.109, 0.695, 0.232, 0.116, 0.11],
+    ],
+    [0, 0, 1],
+  )
+}
+
+// Long, softly waved layers fall behind the shoulders. Shorter pieces
+// frame the cheeks so the lenses and the neckline stay visible.
+function silk(lock) {
+  for (let i = 0; i < 11; i++) {
+    const a = 0.18 - (i * (Math.PI + 0.36)) / 10
+    const x = cos(a),
+      z = sin(a)
+    const axis = [-z, 0, x]
+    const d = sin(i * 2.24) * 0.045
+    const p = (r, y, shift, w, h) => [
+      r * x - shift * z,
+      y,
+      r * z + shift * x,
+      w,
+      h,
+    ]
+    lock(
+      [
+        p(0.463, -0.411 + 0.21 * z + d, 0.111, 0.013, 0.016),
+        p(0.526, -0.36 + 0.126 * z + d, 0.034, 0.082, 0.058),
+        p(0.561, -0.221 + 0.08 * z, -0.031, 0.124, 0.089),
+        p(0.515, -0.034, 0.014 + d, 0.124, 0.096),
+        p(0.516, 0.179, d, 0.133, 0.105),
+        p(0.448, 0.405, -0.022, 0.158, 0.118),
+        p(0.287, 0.573, -0.026, 0.161, 0.115),
+        p(0.108, 0.629, 0, 0.127, 0.064),
+      ],
+      axis,
+    )
+  }
+  for (const s of [-1, 1]) {
+    lock([
+      [s * 0.356, -0.311, 0.257, 0.009, 0.009],
+      [s * 0.446, -0.248, 0.274, 0.063, 0.049],
+      [s * 0.477, -0.098, 0.261, 0.087, 0.075],
+      [s * 0.445, 0.113, 0.283, 0.095, 0.082],
+      [s * 0.417, 0.333, 0.303, 0.111, 0.108],
+      [s * 0.305, 0.524, 0.294, 0.138, 0.111],
+      [s * 0.125, 0.61, 0.218, 0.13, 0.109],
+    ])
+    const part = 0.115
+    lock([
+      [s * 0.503, 0.09, 0.167, 0.012, 0.012],
+      [s * 0.467, 0.239, 0.244, 0.074, 0.061],
+      [s * 0.373, 0.35, 0.349, 0.113, 0.087],
+      [s * 0.247, 0.429 + s * 0.036, 0.427, 0.124, 0.096],
+      [part + s * 0.069, 0.535, 0.41, 0.129, 0.111],
+      [part, 0.608, 0.263, 0.144, 0.109],
+      [part * 0.7, 0.623, 0.091, 0.134, 0.072],
+    ])
+  }
+  lock(
+    [
+      [-0.432, 0.239, 0.326, 0.01, 0.011],
+      [-0.341, 0.33, 0.404, 0.064, 0.064],
+      [-0.152, 0.39, 0.47, 0.106, 0.079],
+      [0.011, 0.484, 0.452, 0.135, 0.104],
+      [0.105, 0.615, 0.317, 0.145, 0.11],
+      [0.066, 0.63, 0.15, 0.134, 0.068],
     ],
     [0, 1, 0],
   )

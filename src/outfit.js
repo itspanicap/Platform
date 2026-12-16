@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { Sculpt, paint, signed, cos, sin, smooth, tint } from './mesh.js'
-import { sunglasses, scarf } from './accessories.js'
+import { sunglasses, scarf, rounds, tie } from './accessories.js'
 import { hairGeometry } from './hair.js'
 
 // All cloth details live in rest coordinates so they bend with the player.
@@ -18,39 +18,24 @@ function fabric() {
   })
 }
 
-// Loose cuts with a rolled-under edge. The folds follow each panel in
-// rest space, so an elbow bend doesn't slide the pattern along the arm.
-function jersey(rows, segments, sleeve = 0) {
+// A straight hem, a little ease below the armholes and shallow, mirrored
+// folds at the side seams. Keep the front panel clear.
+function jersey(rows, segments, sleeve = false) {
   return new Sculpt()
     .surface(rows.length, segments, (i, a) => {
       const [height, width, depth, shade = 1] = rows[i]
-      const drop = 1 - smooth(-0.26, 0.17, height)
-      const phase = a + height * 0.38
-      const hem = sleeve
-        ? 0.012 * cos(a) * sleeve +
-          0.009 * sin(3 * a + 0.8) +
-          0.004 * cos(5 * a)
-        : 0.014 * sin(3 * a + 0.6) +
-          0.014 * cos(5 * a - 0.45) +
-          0.007 * sin(8 * a)
-      const angle = phase + 0.11 * sin(3 * a + 0.48)
-      const drape =
-        0.009 * cos(6 * angle + 0.75) + 0.006 * sin(9 * a - height * 3)
-      // Short creases start near the underarms and soften across the chest.
-      const crease =
-        smooth(0.25, 0.9, Math.abs(cos(a))) *
-        sin(19 * height + 2.5 * sin(3 * a)) *
-        (1 - smooth(0.08, 0.25, height))
-      const fold = drop * drape + 0.012 * crease
-      const bias = sleeve
-        ? 0
-        : 0.038 * cos(a) * sin(a + 0.8) * sin(drop * Math.PI)
-      const occlusion = sleeve ? 1 : 0.98 - 0.19 * smooth(0.12, 0.24, height)
+      const side = Math.abs(cos(a))
+      const fold =
+        0.004 *
+        cos(8 * a + height * 1.5) *
+        smooth(0.35, 0.88, side) *
+        (1 - smooth(-0.15, 0.13, height))
+      const occlusion = sleeve ? 1 : 0.98 - 0.17 * smooth(0.12, 0.24, height)
       return [
-        (width + fold) * signed(cos(a), 0.84),
-        height + drop * hem + bias,
-        (depth + fold) * signed(sin(a), 0.84),
-        tint(0xffffff, shade * occlusion * (1 + 8 * fold)),
+        (width + fold) * signed(cos(a), 0.86),
+        height,
+        (depth + fold) * signed(sin(a), 0.86),
+        tint(0xffffff, shade * occlusion * (1 + 6 * fold)),
       ]
     })
     .geometry()
@@ -59,47 +44,44 @@ function jersey(rows, segments, sleeve = 0) {
 function tee() {
   return jersey(
     [
-      [-0.244, 0.298, 0.263, 0.41],
-      [-0.259, 0.361, 0.3, 0.67],
-      [-0.251, 0.383, 0.317, 0.94],
-      [-0.222, 0.382, 0.315],
-      [-0.176, 0.372, 0.308],
-      [-0.112, 0.375, 0.315],
-      [-0.049, 0.368, 0.314],
-      [0.026, 0.351, 0.294],
-      [0.092, 0.349, 0.273],
-      [0.165, 0.353, 0.254],
-      [0.212, 0.321, 0.235],
-      [0.253, 0.263, 0.208],
-      [0.271, 0.19, 0.161, 0.68],
-      [0.285, 0.184, 0.156],
-      [0.297, 0.163, 0.14],
-      [0.293, 0.132, 0.117, 0.85],
-      [0.278, 0.121, 0.108, 0.48],
-      [0.225, 0.11, 0.1, 0.22],
+      [-0.201, 0.28, 0.255, 0.42],
+      [-0.212, 0.337, 0.294, 0.72],
+      [-0.207, 0.352, 0.307, 0.95],
+      [-0.193, 0.355, 0.31],
+      [-0.132, 0.354, 0.309],
+      [-0.055, 0.351, 0.303],
+      [0.049, 0.339, 0.28],
+      [0.154, 0.324, 0.248],
+      [0.211, 0.303, 0.224],
+      [0.249, 0.25, 0.204],
+      [0.266, 0.19, 0.16, 0.74],
+      [0.278, 0.183, 0.158],
+      [0.299, 0.157, 0.141],
+      [0.302, 0.129, 0.114],
+      [0.287, 0.119, 0.106, 0.51],
+      [0.23, 0.111, 0.102, 0.22],
     ],
-    64,
+    48,
   )
 }
 
-function sleeve(side) {
+function sleeve() {
   return jersey(
     [
-      [-0.26, 0.149, 0.151, 0.34],
-      [-0.282, 0.195, 0.2, 0.58],
-      [-0.276, 0.209, 0.214, 0.93],
-      [-0.252, 0.212, 0.216],
-      [-0.195, 0.206, 0.215],
-      [-0.133, 0.198, 0.212],
-      [-0.064, 0.204, 0.208],
-      [0.012, 0.198, 0.198],
-      [0.079, 0.179, 0.18],
-      [0.131, 0.148, 0.147],
-      [0.163, 0.098, 0.099],
-      [0.174, 0.047, 0.051],
+      [-0.23, 0.143, 0.15, 0.38],
+      [-0.243, 0.18, 0.188, 0.68],
+      [-0.238, 0.193, 0.201, 0.94],
+      [-0.223, 0.195, 0.202],
+      [-0.133, 0.193, 0.2],
+      [-0.026, 0.188, 0.192],
+      [0.052, 0.18, 0.181],
+      [0.111, 0.152, 0.153],
+      [0.15, 0.107, 0.107],
+      [0.168, 0.053, 0.054],
+      [0.17, 0.015, 0.016],
     ],
-    36,
-    side,
+    32,
+    true,
   )
 }
 
@@ -124,6 +106,7 @@ function waist() {
     denim,
     0.85,
   )
+  const covered = g.indices.length
   g.sweep(
     [
       [0, -0.101, 0.267, 0.023],
@@ -156,7 +139,9 @@ function waist() {
       [0, 1, 0],
     )
   }
-  return g.geometry()
+  const geometry = g.geometry()
+  geometry.userData.withoutBelt = covered
+  return geometry
 }
 
 function trouser(s) {
@@ -209,7 +194,9 @@ function trouser(s) {
   return g.geometry()
 }
 
-export function createOutfit({ spine, head, sides, parts, bend, gloss }) {
+const tieColors = { tieBlack: 0x20202a, tieWhite: 0xf7fbff, tieRed: 0xef1a38 }
+
+export function createOutfit({ spine, head, sides, parts, bend }) {
   const hat = head.getObjectByName('SantaHat')
   const cotton = fabric()
   const jeans = fabric()
@@ -235,7 +222,6 @@ export function createOutfit({ spine, head, sides, parts, bend, gloss }) {
     for (const mesh of pieces[slot] ?? []) mesh.visible = !!active
   }
   return function dress({
-    glossy,
     skin,
     hairColor,
     shirt,
@@ -245,7 +231,6 @@ export function createOutfit({ spine, head, sides, parts, bend, gloss }) {
     neck,
     hat: festive,
   }) {
-    gloss.value = glossy ? 1 : 0
     parts.HeadShell.material.color.set('#' + skin)
     parts.Torso.visible = !(shirt && pants)
     for (const { armMesh, legMesh } of sides) {
@@ -255,15 +240,16 @@ export function createOutfit({ spine, head, sides, parts, bend, gloss }) {
       leg.setDrawRange(0, pants ? leg.userData.exposed : Infinity)
     }
     hat.visible = !!festive
-    hat.scale.setScalar(hair ? 1.065 : 1)
-    hat.position.y = hair ? 0.325 : 0.281
+    const brim = hair ? 1.16 : 1
+    hat.scale.set(brim, 1, brim)
+    hat.position.y = hair ? 0.366 : 0.281
     cotton.color.set(shirt === 'white' ? 0xeff4ff : 0x22232d)
     show('shirt', shirt, () => [
       attach(spine, new T.Mesh(tee(), cotton)),
-      ...sides.map(({ s, armMesh, elbow }) =>
+      ...sides.map(({ armMesh, elbow }) =>
         fitted(
           armMesh,
-          sleeve(s),
+          sleeve(),
           cotton,
           Math.atan2(elbow.position.x, -elbow.position.y),
         ),
@@ -273,14 +259,27 @@ export function createOutfit({ spine, head, sides, parts, bend, gloss }) {
       attach(spine, new T.Mesh(waist(), jeans)),
       ...sides.map(({ s, legMesh }) => fitted(legMesh, trouser(s), jeans, 0)),
     ])
-    show('eyes', eyes, () => [attach(head, sunglasses())])
-    show('neck', neck, () => [attach(spine, scarf())])
-    if (neck) pieces.neck[0].position.z = shirt ? 0.032 : 0
+    if (pants) {
+      const belt = pieces.pants[0].geometry
+      belt.setDrawRange(0, shirt ? belt.userData.withoutBelt : Infinity)
+    }
+    show('eyes', eyes === 'shades', () => [attach(head, sunglasses())])
+    show('round', eyes === 'round', () => [attach(head, rounds())])
+    show('neck', neck === 'scarf', () => [attach(spine, scarf())])
+    if (neck === 'scarf') pieces.neck[0].position.z = shirt ? 0.025 : 0
+    const silk = tieColors[neck]
+    show('tie', silk, () => [attach(spine, tie())])
+    if (silk) {
+      const [accessory] = pieces.tie
+      accessory.material.color.set(silk)
+      accessory.scale.z = shirt ? 1 : 0.86
+    }
+    const styleGeometry = hair && hairGeometry(hair, !!festive)
     show('hair', hair, () => [
       attach(
         head,
         new T.Mesh(
-          hairGeometry(hair),
+          styleGeometry,
           paint({
             rim: 0.22,
             gloss: 0.074,
@@ -292,12 +291,11 @@ export function createOutfit({ spine, head, sides, parts, bend, gloss }) {
     ])
     if (hair) {
       const [style] = pieces.hair
-      style.geometry = hairGeometry(hair)
+      style.geometry = styleGeometry
       style.material.color.set('#' + hairColor)
-      if (festive && hair === 'fluffy') style.scale.set(0.887, 0.49, 0.91)
-      else if (festive) style.scale.set(0.93, 0.61, 0.945)
-      else style.scale.setScalar(1)
-      style.position.y = festive ? 0.112 : 0
+      // Cool the white spikes under the scene's warm pink skylight.
+      if (hair === 'frost' && hairColor === 'f5f2e9')
+        style.material.color.setRGB(0.72, 0.91, 1.22)
     }
   }
 }

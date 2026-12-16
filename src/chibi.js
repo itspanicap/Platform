@@ -138,20 +138,13 @@ function limb(parent, hinge, name, geometry, material, angle) {
 }
 
 export function createChibiRig() {
-  const gloss = { value: 0 }
   const material = paint({
-    rim: 0,
-    gloss: 0,
-    declarations: 'uniform float vinyl;',
-    uniforms: { vinyl: gloss },
+    rim: 0.32,
+    gloss: 0.19,
     fragment: `
       outgoingLight += diffuseColor.rgb * vec3(.12, .10, .14);
-      if (vinyl > .5) {
-        vec3 rim = .32*edge*(diffuseColor.rgb+.28)*vec3(1.,.86,.69)
-               + edge*edge * vec3(.33, .41, .58);
-        vec3 specular = .19*shine*vec3(1.,.95,.8) + .25*shine*shine*shine*vec3(1.,.97,.89);
-        outgoingLight += rim + specular;
-      }
+      outgoingLight += edge*edge * vec3(.33, .41, .58);
+      outgoingLight += .25*shine*shine*shine*vec3(1.,.97,.89);
     `,
   })
   material.color.set(0xffbe09)
@@ -214,13 +207,13 @@ export function createChibiRig() {
       legMesh: parts['Leg' + id],
     }
   })
-  return { body, hips, spine, head, sides, parts, gloss }
+  return { body, hips, spine, head, sides, parts }
 }
 export function createChibi() {
-  const { body, hips, spine, head, sides, parts, gloss } = createChibiRig()
+  const { body, hips, spine, head, sides, parts } = createChibiRig()
   const hero = animateRig({ body, hips, spine, head, sides })
 
-  const dress = createOutfit({ spine, head, sides, parts, bend, gloss })
+  const dress = createOutfit({ spine, head, sides, parts, bend })
   const spread = (4 * Math.PI) / 180
   const armSpread = (6 * Math.PI) / 180
   for (const { s, arm, thigh } of sides) {

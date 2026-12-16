@@ -519,24 +519,97 @@ nav,
 }
 #lobby #shelf {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 1.12cqw;
-  margin-top: 3cqh;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: min(1cqw, 1.65cqh);
+  margin-top: 2.3cqh;
   flex: none;
 }
 #lobby #shelf button {
   position: relative;
-  height: min(11.22cqw, 22cqh);
+  height: min(10.1cqw, 18.25cqh);
   border-radius: 2.35cqw;
   background:
     radial-gradient(ellipse at 50% 48%, #ffffff1c, transparent 73%),
     linear-gradient(140deg, #ffffff17, #ffffff0c);
   animation: arrive 0.42s var(--ease) var(--delay) backwards;
 }
+#lobby #shelf.filtered {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+#lobby #shelf.filtered button {
+  height: min(12.1cqw, 23cqh);
+}
+.coins {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32em;
+  white-space: nowrap;
+  font-weight: 950;
+  font-variant-numeric: tabular-nums;
+}
+.coins:before {
+  content: '';
+  width: 1.24em;
+  aspect-ratio: 1;
+  background: url('./meow.webp') center/contain no-repeat;
+}
+#wallet {
+  border-radius: 2em;
+  background: #ffffff10;
+  padding: 0.52em 0.83em 0.52em 0.65em;
+  font-size: min(1.82cqw, 3.9cqh);
+  margin-right: 0.5em;
+}
+#wallet:before {
+  width: 1.46em;
+}
+#shelf button:has(.coins):before {
+  inset: 1% 1% 22%;
+}
+#shelf .coins {
+  position: absolute;
+  bottom: 6%;
+  font-size: min(1.29cqw, 2.58cqh);
+  color: #fff;
+  line-height: 1;
+}
+#lobby #shelf button.trying {
+  background-color: #ffc34424;
+  box-shadow: inset 0 0 0 0.18cqw #ffcf52;
+}
+#lobby #shelf button.trying:after {
+  display: none;
+}
+#fitting {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  font-size: min(1.75cqw, 3.65cqh);
+  position: relative;
+  z-index: 1;
+  animation: arrive 0.28s var(--ease);
+}
+#lobby #buy {
+  padding: 0.52em 1.1em;
+  font-weight: 950;
+  background: #ffdc65;
+  color: #291a0c;
+  border-radius: 2em;
+}
+#buy .coins:before {
+  filter: drop-shadow(0 1px 2px #a1572566);
+}
+#lobby #cancel-fit {
+  width: 2.3em;
+  height: 2.3em;
+  background: #ffffff18;
+  border-radius: 50%;
+}
 #lobby #shelf button:hover {
   background-color: #ffffff09;
 }
-#lobby #shelf button[aria-pressed='true'] {
+#lobby #shelf button[aria-pressed='true']:not(.trying) {
   background-color: #ffffff1c;
   box-shadow: inset 0 0 0 0.14cqw #ffffff2e;
 }
@@ -832,7 +905,7 @@ nav,
 #shelf button:before {
   content: '';
   position: absolute;
-  inset: 3%;
+  inset: 2%;
   background: var(--item) center/contain no-repeat;
 
   transition: transform 0.35s var(--ease);
@@ -859,26 +932,6 @@ nav,
   display: grid;
   grid-template-columns: repeat(8, 1fr);
   gap: 1.35cqh 1cqw;
-}
-#lobby #gloss {
-  color: #d0d0d5;
-  font-size: 0.86em;
-  gap: 0.55em;
-}
-#gloss::after {
-  content: '';
-  width: 2.2em;
-  height: 1.24em;
-  border-radius: 1em;
-  background: radial-gradient(circle, white 0.425em, transparent 0.47em) left
-    center / 1.24em 100% no-repeat #464649;
-  transition:
-    background-position 0.2s var(--ease),
-    background-color 0.2s;
-}
-#gloss[aria-pressed='true']::after {
-  background-color: #41af77;
-  background-position: right center;
 }
 #lobby #palette div button {
   height: min(5.65cqw, 10.3cqh);
