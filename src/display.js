@@ -18,9 +18,7 @@ export function setupDisplay() {
   }
   orient()
   addEventListener('resize', orient)
-  let attempted = false
   async function enter() {
-    attempted = true
     try {
       if (!document.fullscreenElement)
         await root.requestFullscreen?.({ navigationUI: 'hide' })
@@ -34,6 +32,12 @@ export function setupDisplay() {
     if (!document.fullscreenElement) screen.orientation?.unlock?.()
   })
   addEventListener('pointerup', (e) => {
-    if (!attempted && !e.target.closest('#nick,#profile')) enter()
+    if (
+      e.isPrimary &&
+      e.button === 0 &&
+      !document.fullscreenElement &&
+      !e.target.closest('#nick,#profile')
+    )
+      enter()
   })
 }

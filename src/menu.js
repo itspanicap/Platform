@@ -26,6 +26,9 @@ document
   .querySelectorAll('[data-icon]')
   .forEach((b) => b.insertAdjacentHTML('afterbegin', icon(b.dataset.icon)))
 setupDisplay()
+document.addEventListener('dragstart', (e) => {
+  if (!e.target.closest('input')) e.preventDefault()
+})
 $('#mute').innerHTML = icon('sound') + icon('mute')
 const games = [
   ['Throw Treats', 1248],

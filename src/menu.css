@@ -1,3 +1,11 @@
+#app :not(input) {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+#app img {
+  -webkit-user-drag: none;
+}
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
@@ -304,18 +312,17 @@ nav,
 #lobby small {
   display: flex;
   align-items: center;
-  gap: 0.52em;
+  gap: 0.39em;
   color: #a4a4ad;
   font-size: clamp(13px, 1.04cqw, 21px);
-  margin-top: 0.22em;
+  margin-top: 0.09em;
   font-weight: 750;
 }
 #lobby small:before {
   content: '';
-  width: 0.53em;
-  height: 0.53em;
-  background: #50db91;
-  border-radius: 100%;
+  width: 0.86em;
+  height: 0.8em;
+  background: url('./online.svg') center / contain no-repeat;
 }
 #lobby .like {
   position: absolute;
