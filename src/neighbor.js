@@ -216,5 +216,13 @@ export function neighbor(scene) {
     // A fixed point above the hat keeps the bubble steady during head turns.
     return anchor.set(x, 2.91, z).project(camera)
   }
-  return { body, animate, project }
+  function reset() {
+    facing = restYaw
+    gaze = Math.atan2(-x, -z)
+    pitch = 0.06
+    visibility = 0
+    greetedAt = -Infinity
+    nearby = false
+  }
+  return { body, animate, project, reset }
 }

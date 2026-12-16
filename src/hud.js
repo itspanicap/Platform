@@ -61,7 +61,7 @@ export function hud(limit) {
     best = 0
   let closing = false
   const panel = overlay.querySelector('section')
-  const tucked = 'translateY(14px) scale(.955)'
+  const tucked = 'translateY(.35em) scale(.955)'
   const enter = { duration: 320, easing: 'cubic-bezier(.2,.85,.24,1)' }
   function show(button) {
     if (!overlay.hidden) return
@@ -158,6 +158,15 @@ export function hud(limit) {
     get open() {
       return !overlay.hidden
     },
+    reset() {
+      overlay.hidden = true
+      canvas.inert = toolbar.inert = false
+      previous = best = 0
+      totals.fill(0)
+      slots.replaceChildren()
+      held.textContent = '0/' + limit
+      delivered.textContent = '0'
+    },
     record(id) {
       totals[id]++
     },
@@ -206,14 +215,15 @@ export function greeting(anchor, t, visibility) {
   const { width: innerWidth, height: innerHeight } = viewport()
   const x = ((anchor.x + 1) * innerWidth) / 2,
     y = ((1 - anchor.y) * innerHeight) / 2
-  const gap = Math.min(innerWidth, innerHeight) * 0.026 + 14
+  const unit = Math.min(innerWidth / 844, innerHeight / 390)
+  const gap = innerHeight * 0.026 + 14 * unit
   // Attenuate at the viewport edges as well as with distance from the player.
   const edge = Math.min(x, innerWidth - x, y - gap, innerHeight + gap - y)
-  const progress = visibility * smooth(0, 32, edge)
+  const progress = visibility * smooth(0, 32 * unit, edge)
   label.hidden = Math.abs(anchor.z) > 1 || progress < 0.001
   if (label.hidden) return
-  const cx = Math.min(innerWidth - 33, Math.max(33, x))
-  const cy = y - gap + Math.sin(t * 1.9) * 1.8 + 6 * (1 - progress)
+  const cx = Math.min(innerWidth - 33 * unit, Math.max(33 * unit, x))
+  const cy = y - gap + unit * (Math.sin(t * 1.9) * 1.8 + 6 * (1 - progress))
   // A short overshoot as the balloon opens from its tip.
   const scale = 1 + (progress - 1) ** 2 * (2.4 * progress - 1)
   label.style.transform = `translate3d(${cx}px,${cy}px,0) translate(-50%,-100%) scale(${scale})`

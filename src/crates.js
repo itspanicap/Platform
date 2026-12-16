@@ -160,5 +160,21 @@ export function crates(scene, impact = () => {}) {
       shadow.scale.setScalar(Math.max(0.001, 1.41 - p.y * 0.75))
     }
   }
-  return { items, update }
+  function reset() {
+    accumulator = strongest = 0
+    player.position.set(0, 0.49, 0)
+    player.velocity.setZero()
+    items.forEach(({ body }, i) => {
+      const [x, y, z, yaw] = spawns[i]
+      body.position.set(x, y, z)
+      body.previousPosition.copy(body.position)
+      body.quaternion.setFromEuler(0, yaw, 0)
+      body.previousQuaternion.copy(body.quaternion)
+      body.velocity.setZero()
+      body.angularVelocity.setZero()
+      body.aabbNeedsUpdate = true
+      body.wakeUp()
+    })
+  }
+  return { items, update, reset }
 }

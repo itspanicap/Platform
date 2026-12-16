@@ -168,5 +168,8 @@ export function effects(scene) {
       if (b.instanceColor) b.instanceColor.needsUpdate = true
     }
   }
-  return { update, burst, footstep, ripple }
+  function reset() {
+    particles.length = 0
+  }
+  return { update, burst, footstep, ripple, reset }
 }

@@ -25,6 +25,7 @@ const renderer = new T.WebGLRenderer({
   powerPreference: 'high-performance',
 })
 renderer.shadowMap.enabled = true
+renderer.shadowMap.autoUpdate = false
 renderer.shadowMap.type = T.PCFShadowMap
 const scene = new T.Scene()
 scene.background = new T.Color(0xadd771)
@@ -33,12 +34,13 @@ const camera = new T.PerspectiveCamera(baseFov, 1, 0.18, 84)
 const sun = new T.DirectionalLight(0xffedbd, 2.46)
 sun.position.set(-6, 10, 4)
 sun.castShadow = true
-sun.shadow.mapSize.set(1024, 1024)
+sun.shadow.mapSize.set(512, 512)
 const trackSun = sunTracker(sun, camera)
-let resized = true
+let resized = true,
+  lastShadow = -Infinity
 sun.shadow.normalBias = 0.021
 sun.shadow.bias = -0.00022
-sun.shadow.radius = 2.16
+sun.shadow.radius = 1.1
 scene.add(
   sun,
   sun.target,
@@ -276,7 +278,12 @@ function render() {
   pivot.set(camX, 0.72, camZ)
   camera.position.set(camX, 0.72 + distance * 0.74, camZ + distance * 0.673)
   camera.lookAt(pivot)
-  trackSun(resized)
+  // Reuse the depth map and its light matrix together between idle updates.
+  if (resized || Math.hypot(vx, vz) > 0.05 || t - lastShadow >= 0.032) {
+    trackSun(resized)
+    renderer.shadowMap.needsUpdate = true
+    lastShadow = t
+  }
   resized = false
   renderer.render(scene, camera)
   greeting(friend.project(camera), t, greetingProgress)
@@ -286,17 +293,20 @@ let prev = performance.now(),
   elapsed = 0
 let confirmingExit = false
 export function confirmExit() {
-  canvas.dispatchEvent(new Event("suspendinput"))
+  canvas.dispatchEvent(new Event('suspendinput'))
   confirmingExit = true
 }
+let running = false,
+  loopId
 function loop(now) {
+  if (!running) return
   const dt = Math.max(0, Math.min(0.06, (now - prev) * 0.001))
   prev = now
   if (!document.hidden && !sdk.suspended) {
     if (ui.open || confirmingExit) {
       // Resizing the drawing buffer clears it, even while the scene is paused.
       if (resized) render()
-      requestAnimationFrame(loop)
+      loopId = requestAnimationFrame(loop)
       return
     }
     frame(dt)
@@ -315,23 +325,44 @@ function loop(now) {
       }
     }
   }
-  requestAnimationFrame(loop)
+  loopId = requestAnimationFrame(loop)
 }
-gifts.forEach((b) => (b.timer = 1))
-frame(0)
-sdk.ready()
+function resetRound() {
+  x = z = vx = vz = camX = camZ = done = stepIndex = rippleTimer = 0
+  samples = elapsed = t = 0
+  yaw = -0.47
+  strokeIndex = -1
+  stack.length = 0
+  for (const gift of gifts) {
+    gift.state = 'free'
+    gift.timer = 1
+  }
+  physics.reset()
+  depot.reset()
+  friend.reset()
+  fx.reset()
+  ui.reset()
+}
+resetRound()
 export function setPlaying(active) {
   confirmingExit = false
   canvas.dispatchEvent(new Event('suspendinput'))
   audio.restorePreference()
   sdk.pause(!active)
-  if (active) {
-    resize()
-    render()
+  if (running === active) return
+  running = active
+  if (!active) {
+    cancelAnimationFrame(loopId)
+    resetRound()
+    return
   }
+  resize()
+  frame(0)
+  sdk.ready()
+  prev = performance.now()
+  loopId = requestAnimationFrame(loop)
 }
 sdk.pause(true)
-requestAnimationFrame(loop)
 if (import.meta.env.DEV)
   window.debugGame = {
     physics,

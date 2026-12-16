@@ -18,7 +18,7 @@
     background: #413d54;
   }
   & {
-    --unit: clamp(32px, calc(6.2vmin + 1.32vmax), 64px);
+    --unit: min(5.1cqw, 9.2cqh);
     --inset: calc(var(--unit) * 0.45);
     --ink: #0b091b;
     font:
@@ -122,7 +122,7 @@
     gap: 0.19em;
   }
   #tools button {
-    width: max(40px, 1.04em);
+    width: 1.04em;
     aspect-ratio: 1;
     background: #202024;
     border-radius: 40%;
@@ -173,7 +173,7 @@
         transparent 55%
       ),
       linear-gradient(var(--light), var(--dark));
-    border: max(2px, 0.065em) solid var(--ink);
+    border: 0.065em solid var(--ink);
     border-radius: 0.37em;
     box-shadow:
       inset 0 0.1em #ffffff75,
@@ -295,10 +295,7 @@
     display: grid;
     place-items: center;
     padding: var(--top) var(--right) var(--bottom) var(--left);
-    font-size: clamp(21px, min(5.2vw, 9.6vh), 52px);
-  }
-  .sideways & #overlay {
-    font-size: clamp(21px, min(5.2vh, 9.6vw), 52px);
+    font-size: min(5.2cqw, 9.6cqh);
   }
   section {
     width: min(16em, 100%);
@@ -332,7 +329,7 @@
     margin-left: auto;
     --light: #ff669a;
     --dark: #ed114c;
-    width: max(38px, 1.29em);
+    width: 1.29em;
     aspect-ratio: 1;
     position: relative;
     rotate: 6deg;
@@ -347,7 +344,7 @@
     top: 50%;
     width: 76%;
     height: 36%;
-    border-radius: 999px;
+    border-radius: 10em;
     background: #090809;
     transform: translate(-50%, -50%) rotate(45deg);
   }
@@ -437,7 +434,7 @@
     background: #84dc61;
   }
   footer {
-    font-size: max(12px, 0.39em);
+    font-size: 0.39em;
     line-height: 1.26;
     color: #fffd;
     margin-top: 1.12em;
@@ -597,8 +594,8 @@
   }
 }
 #game #tools button {
-  width: clamp(42px, 6.5vmin, 62px);
-  box-shadow: 0 4px 14px #0002;
+  width: min(5cqw, 10.5cqh);
+  box-shadow: 0 0.1em 0.35em #0002;
 }
 #mute svg {
   width: 49%;
@@ -722,6 +719,6 @@
 @keyframes gameRow {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(0.2em);
   }
 }

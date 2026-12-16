@@ -83,9 +83,16 @@ lobby.onpointermove = (e) => {
 let gaze = 0
 function loop(now) {
   requestAnimationFrame(loop)
+  if (document.hidden || lobby.hidden) return
+  // Idle breathing needs fewer redraws. Keep dragging, tracking and dancing fluid.
+  const idle =
+    !drag &&
+    Math.abs(gaze - look) < 0.01 &&
+    Math.abs(hero.body.rotation.y - yaw) < 0.005 &&
+    (time % 23 < 14 || time % 23 > 17.45)
+  if (idle && now - last < 32) return
   const dt = Math.min(0.065, (now - last) / 1000)
   last = now
-  if (document.hidden || lobby.hidden) return
   time += dt
   if (!drag)
     yaw = T.MathUtils.damp(
@@ -98,6 +105,6 @@ function loop(now) {
   hero.body.rotation.y = T.MathUtils.damp(hero.body.rotation.y, yaw, 14, dt)
   hero.preview(time, dt, gaze, reduced.matches)
   renderer.render(scene, camera)
-  canvas.classList.add('ready')
+  if (!canvas.classList.contains('ready')) canvas.classList.add('ready')
 }
 requestAnimationFrame(loop)

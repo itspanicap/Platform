@@ -4,7 +4,7 @@ import { gamePoint, viewport } from './display.js'
 export function joystick(ox, oy, radius, width, height) {
   const followDistance = 1.25 * radius
   const clamp = (x, size) =>
-    Math.max(radius + 2, Math.min(size - radius - 2, x))
+    Math.max(radius * 1.04, Math.min(size - radius * 1.04, x))
   return (px, py) => {
     const dx = px - ox,
       dy = py - oy
@@ -47,7 +47,7 @@ export function controls(canvas) {
     stick.classList.remove('active')
     view = viewport()
     const short = Math.min(view.width, view.height)
-    radius = Math.min(short * 0.13, Math.max(36, Math.min(70, short * 0.108)))
+    radius = short * 0.108
     stick.style.setProperty('--size', radius * 2 + 'px')
   }
   release()

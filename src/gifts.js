@@ -141,10 +141,17 @@ export function pad(scene) {
     m.castShadow = m.receiveShadow = true
     disk(scene, x + dx, 0.01, z + dz, size * 0.84, size * 0.79, 0.42)
     scene.add(m)
-    return { mesh: m, size, bounce: 1 }
+    return { mesh: m, size, bounce: 1, initial: m.geometry }
   })
   let cursor = 0
   return {
+    reset() {
+      cursor = 0
+      for (const slot of pile) {
+        slot.mesh.geometry = slot.initial
+        slot.bounce = 1
+      }
+    },
     reserve() {
       return pile[cursor++ % pile.length]
     },
