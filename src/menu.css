@@ -365,6 +365,9 @@ nav,
   margin: 0 calc(var(--right) * 0.55) 1cqh 0;
   transition: transform 0.75s var(--ease);
 }
+#lobby:not(.dressing) #stage {
+  transform: translateY(-1.5cqh);
+}
 #lobby.dressing #stage {
   transform: scale(1.055) translateX(-4%);
 }
@@ -767,7 +770,7 @@ nav,
   translate: 0 var(--pull, 0);
 }
 #lobby #nick {
-  font-size: clamp(16px, min(2.1cqw, 3.3cqh), 27px);
+  font-size: clamp(17px, min(2.25cqw, 3.55cqh), 29px);
   font-weight: 900;
   letter-spacing: -0.04em;
 }
