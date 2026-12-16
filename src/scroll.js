@@ -32,6 +32,12 @@ export function scrollPane(pane) {
   function draw() {
     const top = bound(x)
     pane.scrollTop = top
+    // Keep the large wardrobe grid on the native scroll layer between edges.
+    if (pane.id === 'closet' && top === x) {
+      pane.style.removeProperty('--pull')
+      pane.classList.toggle('scrolled', top > 12)
+      return
+    }
     // Compensate for whole-pixel scrollTop rounding without changing
     // the scroll extent. A negative offset pulls content above its end.
     const offset = pane.scrollTop - x

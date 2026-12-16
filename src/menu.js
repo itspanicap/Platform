@@ -14,7 +14,8 @@ const paths = {
     'M9.5 6.4C9.5 2.6 15 2.8 14.6 6.5 14.4 8.6 12 8.2 12 10.5V11M12 11L3.6 16C1 17.6 1.7 20 4.7 20H19.3C22.3 20 23 17.6 20.4 16Z',
   edit: 'M3 15L13.4 4.6l6 6L9 21l-5.2 1A1.5 1.5 0 0 1 2 20.2ZM14.8 3.2l1-1q2.1-2.1 4.3 0l1.7 1.7q2.1 2.2 0 4.3l-1 1Z',
   back: 'M20 12H4m7-7-6 6q-1 1 0 2l6 6',
-  hair: 'M3 16C1 8 6 3 12 3s10 5 9 13c-4-1-6-4-7-7-1 3-4 5-7 6l1-4q-3 4-5 5ZM5 15v4M19 15v4',
+  hair: 'M4 19 2 12l3 1Q4 8 2 7q4 0 6 1L7 3l5 3q2-3 7-4l-2 5 5-1-3 5 3 1-3 7-3-6q-2 4-7 6l1-5Z',
+  glasses: 'M2 11l2-5h2m16 5-2-5h-2M2 11q4-2 8 0v3a4 4 0 0 1-8 0Zm12 0q4-2 8 0v3a4 4 0 0 1-8 0Zm-4 1q2-2 4 0',
   pants: 'M6 3h12l2 18h-6l-2-10-2 10H4ZM6 7h12',
   colors:
     'M12 3a9 9 0 1 0 0 18q3 0 2-3c-1-3 1-4 4-4q4 0 3-4a9 9 0 0 0-9-7ZM7 12h.1M10 8h.1M15 8h.1',
@@ -199,7 +200,7 @@ palette.insertAdjacentHTML(
   '<p>Пока цвета можно только выбрать. Внешность персонажа не изменится.</p>',
 )
 shelf.oncontextmenu = (e) => e.preventDefault()
-const chosen = [-1, -1, -1]
+const chosen = []
 document.querySelectorAll('.categories button').forEach((category, index) => {
   category.onclick = () => {
     document
@@ -207,10 +208,11 @@ document.querySelectorAll('.categories button').forEach((category, index) => {
       .forEach((t) => (t.ariaPressed = t === category))
     resetCloset()
     closet.scrollTop = 0
-    palette.hidden = index !== 3
-    shelf.hidden = index === 3
+    const colors = category.dataset.icon === 'colors'
+    palette.hidden = !colors
+    shelf.hidden = colors
     shelf.replaceChildren()
-    if (index === 3) return
+    if (colors) return
     for (let i = 0; i < 20; i++) {
       const slot = document.createElement('button')
       slot.setAttribute(

@@ -511,7 +511,7 @@ nav,
 #lobby #shelf button[aria-pressed='true'] {
   background-color: #ffffff1c;
 }
-#shelf button[aria-pressed='true']:after {
+:is(#shelf, #palette) button[aria-pressed='true']:after {
   content: '';
   position: absolute;
   top: 13%;
@@ -892,19 +892,19 @@ nav,
 }
 #lobby .categories {
   gap: 0.35cqw;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
 }
 #lobby .categories button {
-  font-size: clamp(12px, 1.28cqw, 20px);
-  padding: 0.8em 0.9em;
+  font-size: clamp(12px, 1.13cqw, 20px);
+  padding: 0.8em 0.65em;
   gap: 0.46em;
 }
 @container (max-width:900px) {
   #lobby .categories button {
-    padding: 0.8em 0.62em;
+    padding: 0.8em 0.36em;
   }
 }
-@container (max-width:735px) {
+@container (max-width:820px) {
   #lobby .categories svg {
     display: none;
   }
@@ -914,11 +914,13 @@ nav,
   position: absolute;
   inset: 3%;
   background: url('./hat.webp') center/contain no-repeat;
-  filter: drop-shadow(0 6px 6px #0003);
+
   transition: transform 0.35s var(--ease);
 }
-#shelf button:hover:before {
-  transform: translateY(-3%) rotate(-5deg);
+@media (hover: hover) {
+  #shelf button:hover:before {
+    transform: translateY(-3%) rotate(-5deg);
+  }
 }
 #palette {
   margin: 2.5cqh 0 auto;
@@ -945,13 +947,8 @@ nav,
   transform: scale(1.06);
 }
 #palette button[aria-pressed='true']:after {
-  content: '';
-  width: 22%;
-  height: 42%;
-  border: solid white;
-  border-width: 0 3px 3px 0;
-  transform: translateY(-10%) rotate(45deg);
-  filter: drop-shadow(0 1px 2px #0009);
+  position: static;
+  box-shadow: 0 1px 4px #0003;
 }
 #palette p {
   font-size: clamp(12px, 1.1cqw, 16px);
