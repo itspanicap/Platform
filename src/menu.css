@@ -1025,52 +1025,10 @@ nav,
   text-wrap: balance;
 }
 .tv-cat {
-  width: 7.85em;
-  height: 5.2em;
-  position: relative;
+  display: block;
+  height: 6.4em;
+  width: auto;
   margin: auto;
-}
-.tv-cat img {
-  position: absolute;
-  width: 5.4em;
-  left: 0;
-  bottom: 0;
-  transform: rotate(-9deg);
-}
-.tv-cat i {
-  position: absolute;
-  width: 3.4em;
-  height: 2.56em;
-  bottom: 0.08em;
-  right: 0;
-  transform: rotate(10deg);
-  border: 0.28em solid #c4afff;
-  border-radius: 0.72em;
-  background: linear-gradient(135deg, #8963f6, #6047d6);
-  box-shadow:
-    0 0.19em #805fcf,
-    0 0 0 0.16em #202024;
-}
-.tv-cat i:before {
-  content: '';
-  position: absolute;
-  left: 1.03em;
-  top: 0.42em;
-  width: 1.05em;
-  height: 1.18em;
-  background: white;
-  clip-path: polygon(0 0, 100% 50%, 0 100%);
-}
-.tv-cat i:after {
-  content: '';
-  position: absolute;
-  top: -1.04em;
-  left: 0.94em;
-  width: 0.8em;
-  height: 0.8em;
-  border: solid #c4afff;
-  border-width: 0 0.18em 0.18em 0;
-  transform: rotate(45deg);
 }
 .prize {
   margin: 0 auto 1.2em;
