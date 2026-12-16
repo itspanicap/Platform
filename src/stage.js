@@ -41,9 +41,9 @@ new ResizeObserver(() => {
   if (!h) return
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
   renderer.setSize(w, h, false)
-  camera.left = (-1.665 * w) / h
+  camera.left = (-1.715 * w) / h
   camera.right = -camera.left
-  camera.top = 3.05
+  camera.top = 3.15
   camera.bottom = -0.28
   camera.updateProjectionMatrix()
 }).observe(canvas)

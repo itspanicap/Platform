@@ -350,12 +350,12 @@ nav,
 #stage {
   position: relative;
   align-self: center;
-  height: min(68cqh, 45cqw);
-  margin: 0 calc(var(--right) * 0.55) 5cqh 0;
+  height: min(79cqh, 54cqw);
+  margin: 0 calc(var(--right) * 0.55) 1cqh 0;
   transition: transform 0.75s var(--ease);
 }
 #lobby.dressing #stage {
-  transform: scale(1.08) translateX(-4%);
+  transform: scale(1.055) translateX(-4%);
 }
 #stage canvas {
   position: absolute;
@@ -393,23 +393,11 @@ nav,
   text-overflow: ellipsis;
 }
 #lobby #nick svg {
-  width: 0.82em;
-  opacity: 0.6;
-}
-#nick:after {
-  content: '';
-  position: absolute;
-  top: 105%;
-  width: 12px;
-  height: 7px;
-  background: #fffb;
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
-  animation: bob 2.8s ease-in-out infinite;
-}
-@keyframes bob {
-  50% {
-    translate: 0 3px;
-  }
+  width: 0.93em;
+  height: 0.93em;
+  fill: currentColor;
+  stroke: none;
+  opacity: 0.95;
 }
 #stage:before {
   content: '';
@@ -664,7 +652,7 @@ nav,
     grid-template-columns: 60% 40%;
   }
   #stage {
-    height: min(69cqh, 53cqw);
+    height: min(79cqh, 62cqw);
   }
   #lobby .categories button {
     font-size: 13px;
@@ -719,11 +707,6 @@ nav,
   #nick {
     font-size: clamp(14px, 4cqh, 20px);
     padding: 0;
-  }
-  #nick:after {
-    top: 118%;
-    width: 10px;
-    height: 6px;
   }
   #lobby #hanger {
     --icon: clamp(40px, 11cqh, 60px);

@@ -247,7 +247,7 @@ function frame(dt) {
     const reach = 0.615 + pose.reach + 0.16 * Math.min(i, 2) + 0.032 * i
     target.set(
       x + reach * sin(yaw) + wave * cos(yaw),
-      y + 0.623 + pose.lift + i * 0.545 + 0.24 * swim,
+      y + 0.71 + pose.lift + i * 0.545 + 0.24 * swim,
       z + reach * cos(yaw) - wave * sin(yaw),
     )
     m.position.lerpVectors(b.from, target, f)

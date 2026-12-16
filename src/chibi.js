@@ -116,9 +116,9 @@ export function createChibi() {
   })
   const body = new T.Group()
   body.name = 'Rick'
-  const hips = joint(body, 'Hips', 0, 0.47)
-  const spine = joint(hips, 'Chest', 0, 0.215)
-  const head = joint(spine, 'Head', 0, 0.545)
+  const hips = joint(body, 'Hips', 0, 0.5452)
+  const spine = joint(hips, 'Chest', 0, 0.23)
+  const head = joint(spine, 'Head', 0, 0.56)
   head.scale.setScalar(1.285)
   const parts = {}
   function solid(parent, name, profile, power, shade) {
@@ -130,18 +130,23 @@ export function createChibi() {
   }
   solid(head, 'HeadShell', face, 0.86, (y) => 1 - 0.36 * smooth(0.27, 0.413, y))
   solid(spine, 'Torso', chest, 0.87, (y) => 1 - 0.44 * smooth(0.04, 0.28, y))
+  parts.Torso.scale.y = 1.055
   const sides = [-1, 1].map((s) => {
     const id = s === 1 ? '.L' : '.R'
-    const arm = joint(spine, 'UpperArm' + id, s * 0.34, 0.129)
-    const elbow = joint(arm, 'Elbow' + id, s * 0.139, -0.17)
+    const arm = joint(spine, 'UpperArm' + id, s * 0.34, 0.14)
+    const elbow = joint(arm, 'Elbow' + id, s * 0.15846, -0.1938)
     const thigh = joint(hips, 'Thigh' + id, s * 0.176, 0)
-    const knee = joint(thigh, 'Knee' + id, 0, -0.224, 0.009)
-    const foot = joint(knee, 'Foot' + id, 0, -0.172, -0.009)
+    const knee = joint(thigh, 'Knee' + id, 0, -0.26, 0.009)
+    const foot = joint(knee, 'Foot' + id, 0, -0.2, -0.009)
     parts['Arm' + id] = limb(
       arm,
       elbow,
       'Arm' + id,
-      shell(sleeve, 0.91, (y) => 1 - 0.32 * smooth(-0.15, 0.135, y)),
+      shell(sleeve, 0.91, (y) => 1 - 0.32 * smooth(-0.15, 0.135, y)).scale(
+        1,
+        1.14,
+        1,
+      ),
       material,
       s * Math.atan2(0.139, 0.17),
     )
@@ -149,7 +154,11 @@ export function createChibi() {
       thigh,
       knee,
       'Leg' + id,
-      shell(leg, 0.83, (y) => 1 - 0.42 * smooth(-0.18, 0.08, y)),
+      shell(leg, 0.83, (y) => 1 - 0.42 * smooth(-0.18, 0.08, y)).scale(
+        1,
+        1.16,
+        1,
+      ),
       material,
       0,
     )
@@ -177,7 +186,7 @@ export function createChibi() {
       1 + 0.044 * inhale + 0.034 * bounce,
       1 + 0.039 * inhale,
     )
-    spine.position.y = 0.215 + 0.011 * shoulder - 0.009 * emote
+    spine.position.y = 0.23 + 0.011 * shoulder - 0.009 * emote
     spine.rotation.set(
       0.025 - 0.027 * inhale + 0.054 * emote,
       0.041 * sway + 0.25 * groove,
