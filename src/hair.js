@@ -6,13 +6,17 @@ const white = 0xffffff
 
 // Start at the crown inside the haircut, turn under the hairline and
 // close over the outside. Previews show the lining behind the fringe.
-function cap(g, lift) {
+function cap(g, lift, tied) {
   g.surface(24, 28, (i, a) => {
     const inner = i < 9
     const t = inner ? (8 - i) / 8 : (i - 9) / 14
     const start = -0.78 + 1.07 * Math.max(0, sin(a)) ** 2
     const lat = start + (1.55 - start) * t
-    const ripple = cos(a * 11 + t * 3)
+    // Comb the back toward the two ties without adding separate clumps.
+    const sweep = tied ? smooth(0, 0.68, -sin(a)) * (1 - smooth(0.6, 1, t)) : 0
+    const ripple =
+      (1 - sweep) * cos(a * 11 + t * 3) +
+      sweep * cos(14 * lat + 5 * (lat - 0.47) * cos(a) ** 2)
     const r = cos(lat) * (inner ? 0.83 : 1 + 0.027 * ripple)
     return [
       0.537 * r * signed(cos(a), 0.86),
@@ -56,7 +60,11 @@ export function hairGeometry(id, hat = false) {
   }
   if (styles.has(id)) return styles.get(id)
   const g = new Sculpt()
-  cap(g, id === 'frost' ? 0.088 : id === 'silk' || id === 'tails' ? 0.072 : 0)
+  cap(
+    g,
+    id === 'frost' ? 0.088 : id === 'silk' || id === 'tails' ? 0.072 : 0,
+    id === 'tails',
+  )
   // Control points are ordered from tip to root. Keep the strand shading
   // in vertex colours so it works with the whole palette in one draw.
   function lock(path, axis = [1, 0, 0]) {
@@ -111,7 +119,10 @@ export function hairGeometry(id, hat = false) {
     const sideways = [],
       back = []
     for (let i = 0; i < p.count; i++) {
-      const f = smooth(0, 0.77, 0.18 - p.getY(i))
+      const tail = id === 'tails' && p.getZ(i) < 0 && Math.abs(p.getX(i)) > 0.39
+      const f = tail
+        ? smooth(0, 0.87, 0.435 - p.getY(i))
+        : smooth(0, 0.77, 0.18 - p.getY(i))
       sideways.push(0.108 * f, 0, 0)
       back.push(0, 0.035 * f, -0.125 * f)
     }
@@ -559,20 +570,60 @@ function silk(lock) {
 function tails(lock) {
   for (const s of [-1, 1]) {
     for (let i = -1; i <= 1; i++) {
-      const z = i * 0.121 - 0.145
+      const d = i * 0.093
       lock(
         [
-          [s * (0.63 + 0.05 * i), -0.39 + 0.076 * i, z + 0.091, 0.015, 0.012],
-          [s * 0.72, -0.298 + 0.06 * i, z + 0.027, 0.072, 0.061],
-          [s * 0.742, -0.11, z - 0.005, 0.104, 0.089],
-          [s * 0.693, 0.135, z, 0.116, 0.101],
-          [s * 0.671, 0.364, z, 0.121, 0.108],
-          [s * 0.602, 0.485, z + 0.025, 0.098, 0.092],
-          [s * 0.492, 0.456, -0.09, 0.076, 0.078],
+          [
+            s * (0.69 + 0.07 * i),
+            -0.425 + 0.095 * i * i + 0.044 * i,
+            -0.23 + d * 1.38,
+            0.009,
+            0.01,
+          ],
+          [
+            s * (0.586 + 0.042 * i),
+            -0.337 + 0.057 * i * i,
+            -0.287 + d * 1.45,
+            0.063,
+            0.054,
+          ],
+          [
+            s * (0.563 + 0.035 * i),
+            -0.205 + 0.048 * i,
+            -0.325 + d * 1.25,
+            0.092,
+            0.081,
+          ],
+          [
+            s * (0.63 + 0.034 * i),
+            -0.05 + 0.052 * i,
+            -0.361 + d * 1.34,
+            0.117,
+            0.109,
+          ],
+          [
+            s * (0.684 + 0.02 * i),
+            0.171 + 0.019 * i,
+            -0.349 + d * 1.28,
+            0.124,
+            0.106,
+          ],
+          [s * 0.65, 0.362, -0.305 + d * 1.14, 0.12, 0.114],
+          [s * 0.568, 0.446 + 0.02 * i, -0.26 + d * 0.73, 0.087, 0.085],
+          [s * 0.45, 0.432, -0.21 + d * 0.32, 0.056, 0.052],
         ],
         [0, 0, 1],
       )
     }
+    lock(
+      [
+        [s * 0.474, 0.431, -0.223, 0.074, 0.074],
+        [s * 0.495, 0.444, -0.234, 0.127, 0.119],
+        [s * 0.53, 0.453, -0.244, 0.129, 0.118],
+        [s * 0.554, 0.455, -0.255, 0.068, 0.068],
+      ],
+      [0, 1, 0],
+    )
     lock([
       [s * 0.398, -0.115, 0.262, 0.01, 0.008],
       [s * 0.442, 0.072, 0.266, 0.071, 0.058],

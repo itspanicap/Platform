@@ -1,3 +1,5 @@
+import { ads, standalone } from './ads.js'
+import { platform } from './platform.js'
 import { items, colors, shop } from './wardrobe.js'
 import { scrollPane } from './scroll.js'
 import '@fontsource-variable/nunito'
@@ -208,8 +210,10 @@ for (const [key, title] of [
 }
 
 const wallet = $('#wallet')
-wallet.textContent = shop.balance.toLocaleString('ru-RU')
-wallet.setAttribute('aria-label', shop.balance + ' Meow Coins')
+shop.watch(() => {
+  wallet.textContent = shop.balance.toLocaleString('ru-RU')
+  wallet.setAttribute('aria-label', shop.balance + ' Meow Coins')
+})
 $('#buy').onclick = shop.buy
 $('#cancel-fit').onclick = shop.cancel
 
@@ -292,17 +296,67 @@ const name = $('#nick span'),
 name.textContent = localStorage.getItem('deck-name') || 'Player_01'
 const panel = $('#profile')
 let closing = false
-function showPanel(exit) {
+platform().ready()
+const coins = 50
+let viewing
+function offer(status = 'idle') {
+  const playing = status === 'playing'
+  const earned = status === 'rewarded'
+  $('#offer').hidden = playing && standalone
+  $('#promo').hidden = !$('#offer').hidden
+  $('#prompt').textContent = {
+    idle: 'Посмотреть рекламу за монеты?',
+    playing: 'Загружаем рекламу…',
+    rewarded: 'Монеты начислены!',
+    cancelled: 'Просмотр прерван. Попробовать ещё?',
+    failed: 'Реклама пока недоступна. Попробуй позже.',
+  }[status]
+  $('.prize small').textContent = earned ? 'Получено' : 'Получить'
+  $('.prize strong').textContent = '+' + coins + ' Meow Coins'
+  $('#watch').hidden = playing || earned
+  $('#skip').textContent = earned
+    ? 'Готово'
+    : playing
+      ? 'Закрыть без награды'
+      : 'Отмена'
+}
+$('#watch').onclick = async () => {
+  if (viewing || closing) return
+  const request = (viewing = new AbortController())
+  $('#promo progress').value = 0
+  offer('playing')
+  $('#skip').focus()
+  const result = await ads.rewarded({
+    placement: 'menu_coins',
+    progress: $('#promo progress'),
+    signal: request.signal,
+    grant: () => shop.credit(coins),
+  })
+  if (viewing !== request) return
+  viewing = null
+  offer(result)
+}
+function showPanel(mode) {
   if (!panel.hidden) return
+  const exit = mode === 'exit'
+  const reward = mode === 'reward'
   $('#leave').hidden = !exit
-  $('form').hidden = exit
+  $('#reward').hidden = !reward
+  $('form').hidden = exit || reward
   $('#profile dialog').setAttribute(
     'aria-label',
-    exit ? 'Выйти из игры?' : 'Сменить никнейм',
+    reward
+      ? 'Meow Coins за рекламу'
+      : exit
+        ? 'Выйти из игры?'
+        : 'Сменить никнейм',
   )
   panel.hidden = false
   lobby.inert = game.inert = true
-  if (exit) {
+  if (reward) {
+    offer()
+    $('#watch').focus()
+  } else if (exit) {
     moduleGame.confirmExit()
     $('#stay').focus()
   } else {
@@ -311,11 +365,15 @@ function showPanel(exit) {
     input.select()
   }
 }
-$('#nick').onclick = () => showPanel(false)
-$('#home').onclick = () => showPanel(true)
+$('#earn').onclick = () => showPanel('reward')
+$('#skip').onclick = () => closeProfile()
+$('#nick').onclick = () => showPanel('name')
+$('#home').onclick = () => showPanel('exit')
 async function closeProfile(resume = true) {
   if (panel.hidden || closing) return
   closing = true
+  viewing?.abort()
+  viewing = null
   const exit = !$('#leave').hidden
   panel.classList.add('closing')
   await delay(matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220)
@@ -324,7 +382,10 @@ async function closeProfile(resume = true) {
   closing = false
   lobby.inert = game.inert = false
   if (exit && resume && route === 'play') moduleGame.setPlaying(true)
-  if (resume) $(exit ? '#home' : '#nick').focus({ preventScroll: true })
+  if (resume)
+    $(!$('#reward').hidden ? '#earn' : exit ? '#home' : '#nick').focus({
+      preventScroll: true,
+    })
 }
 $('#exit').onclick = async () => {
   await closeProfile(false)

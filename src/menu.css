@@ -550,10 +550,13 @@ nav,
   aspect-ratio: 1;
   background: url('./meow.webp') center/contain no-repeat;
 }
-#wallet {
+.wallet {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
   border-radius: 2em;
   background: #ffffff10;
-  padding: 0.52em 0.83em 0.52em 0.65em;
+  padding: 0.37em 0.37em 0.37em 0.65em;
   font-size: min(1.82cqw, 3.9cqh);
   margin-right: 0.5em;
 }
@@ -599,10 +602,10 @@ nav,
       #fff4 21% 23%,
       transparent 23%
     ),
-    linear-gradient(#ffb943, #ff861b);
+    linear-gradient(#ffd75d, #ffa82b);
   box-shadow:
-    inset 0 0.12em #ffda88,
-    inset 0 -0.15em #df590e;
+    inset 0 0.12em #ffeb9b,
+    inset 0 -0.15em #e88413;
   color: #291a0c;
   border-radius: 2em;
 }
@@ -1011,4 +1014,150 @@ nav,
   to {
     transform: rotate(1turn);
   }
+}
+#lobby #earn {
+  width: 1.78em;
+  height: 1.78em;
+  font-size: 1em;
+  color: #332008;
+  background: linear-gradient(#ffe17e, #ffb02c);
+  border-radius: 50%;
+  corner-shape: round;
+}
+#lobby #earn svg {
+  width: 1.03em;
+  stroke-width: 3.6;
+}
+#reward {
+  text-align: center;
+}
+#reward h2 {
+  font-size: 1.38em;
+  line-height: 1.13;
+  max-width: 13em;
+  margin: 0.5em auto 0.65em;
+  text-wrap: balance;
+}
+.tv-cat {
+  width: 7.85em;
+  height: 5.2em;
+  position: relative;
+  margin: auto;
+}
+.tv-cat img {
+  position: absolute;
+  width: 5.4em;
+  left: 0;
+  bottom: 0;
+  transform: rotate(-9deg);
+}
+.tv-cat i {
+  position: absolute;
+  width: 3.4em;
+  height: 2.56em;
+  bottom: 0.08em;
+  right: 0;
+  transform: rotate(10deg);
+  border: 0.28em solid #c4afff;
+  border-radius: 0.72em;
+  background: linear-gradient(135deg, #8963f6, #6047d6);
+  box-shadow:
+    0 0.19em #805fcf,
+    0 0 0 0.16em #202024;
+}
+.tv-cat i:before {
+  content: '';
+  position: absolute;
+  left: 1.03em;
+  top: 0.42em;
+  width: 1.05em;
+  height: 1.18em;
+  background: white;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+.tv-cat i:after {
+  content: '';
+  position: absolute;
+  top: -1.04em;
+  left: 0.94em;
+  width: 0.8em;
+  height: 0.8em;
+  border: solid #c4afff;
+  border-width: 0 0.18em 0.18em 0;
+  transform: rotate(45deg);
+}
+.prize {
+  margin: 0 auto 1.2em;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.72em;
+  text-align: left;
+}
+.prize i {
+  width: 3.25em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background:
+    url('./meow.webp') center/77% no-repeat,
+    linear-gradient(#594221, #392e24);
+  box-shadow: inset 0 0 0 0.09em #ffc95640;
+}
+.prize strong {
+  display: block;
+  color: #ffcf60;
+  font-weight: 950;
+  font-size: 1.12em;
+}
+#reward small {
+  font-size: 0.78em;
+  color: #c5c4cf;
+}
+.reward-actions {
+  display: flex;
+  gap: 0.55em;
+}
+#profile #watch {
+  flex: 1.45;
+  color: white;
+  background: linear-gradient(160deg, #aa89ff, #7653eb);
+  box-shadow:
+    inset 0 0.1em #ffffff36,
+    inset 0 -0.15em #6141c8;
+}
+#watch svg {
+  width: 1em;
+}
+#reward button:hover {
+  filter: brightness(1.1);
+}
+#reward button:focus-visible {
+  outline: 0.1em solid white;
+  outline-offset: 0.12em;
+}
+.promo-items {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0.55em auto;
+  background: radial-gradient(ellipse, #8e75ed77, transparent 72%);
+}
+.promo-items img {
+  width: 32%;
+  transform: rotate(-14deg);
+}
+.promo-items img:nth-child(2) {
+  width: 43%;
+  margin: 0 -6%;
+  transform: none;
+}
+.promo-items img:last-child {
+  transform: rotate(14deg);
+}
+#promo progress {
+  display: block;
+  accent-color: #b69dff;
+  width: 100%;
+  height: 0.65em;
+  margin-bottom: 1.15em;
 }

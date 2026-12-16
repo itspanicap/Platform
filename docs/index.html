@@ -9,8 +9,8 @@
     <meta name="theme-color" content="#101012" />
     <link rel="icon" href="./logo.png" />
     <title>Bopiko</title>
-    <script type="module" crossorigin src="./assets/index-Dw5BSY-q.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-CeIBzBUL.css">
+    <script type="module" crossorigin src="./assets/index-Dar1iy6E.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Dq10UaSs.css">
   </head>
   <body>
     <div id="app">
@@ -27,7 +27,16 @@
             </button>
           </nav>
           <div class="actions">
-            <span id="wallet" class="coins" title="Meow Coins"></span>
+            <div class="wallet">
+              <span id="wallet" class="coins" title="Meow Coins"></span>
+              <button
+                id="earn"
+                aria-label="Получить Meow Coins за рекламу"
+                aria-haspopup="dialog"
+              >
+                <svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16" /></svg>
+              </button>
+            </div>
             <button id="sound" aria-label="Звук игры"></button>
           </div>
         </header>
@@ -38,7 +47,9 @@
           </section>
           <section hidden id="closet">
             <div class="closet-title">
-              <button id="back" data-icon="back" aria-label="Назад">Назад</button>
+              <button id="back" data-icon="back" aria-label="Назад">
+                Назад
+              </button>
               <h1>Гардероб</h1>
             </div>
             <div class="categories">
@@ -58,7 +69,11 @@
             </button>
             <div id="fitting" hidden>
               <button id="buy">Купить <span class="coins"></span></button>
-              <button id="cancel-fit" aria-label="Отменить примерку" data-icon="cross"></button>
+              <button
+                id="cancel-fit"
+                aria-label="Отменить примерку"
+                data-icon="cross"
+              ></button>
             </div>
             <div id="stars"></div>
             <canvas aria-label="Перетащите, чтобы повернуть героя"></canvas>
@@ -93,6 +108,42 @@
             <h2>Выйти из игры?</h2>
             <div>
               <button id="stay">Отмена</button><button id="exit">Выйти</button>
+            </div>
+          </section>
+          <section id="reward" hidden>
+            <div id="offer">
+              <div class="tv-cat" aria-hidden="true">
+                <img src="./logo.png" alt="" /><i></i>
+              </div>
+              <h2 id="prompt" aria-live="polite"></h2>
+              <div class="prize">
+                <i></i><span><small>Получить</small><strong></strong></span>
+              </div>
+            </div>
+            <div id="promo" hidden>
+              <small>Реклама · Bopiko</small>
+              <div class="promo-items">
+                <img src="./assets/kitty-4xpjJ7ZX.webp" alt="" /><img
+                  src="./assets/tails-DuMN_L11.webp"
+                  alt=""
+                /><img src="./assets/round-C4Rph1xb.webp" alt="" />
+              </div>
+              <h2>Примерь новый образ<br />в гардеробе</h2>
+              <progress
+                aria-label="Просмотр рекламы"
+                max="1"
+                value="0"
+              ></progress>
+            </div>
+            <div class="reward-actions">
+              <button id="skip">Отмена</button>
+              <button id="watch">
+                <svg class="play" viewBox="0 0 24 24">
+                  <path
+                    d="M5 5Q5 1 9 3L21 10Q24 12 21 14L9 21Q5 23 5 19Z"
+                  /></svg
+                >Смотреть
+              </button>
             </div>
           </section>
         </dialog>

@@ -7,15 +7,18 @@ export function lifecycle(setAudio = () => {}) {
     ready = false,
     blurred = false,
     paused = false,
+    hostedPause = false,
+    ad = false,
     audioAllowed = true
   function sync() {
-    setAudio(audioAllowed && !paused && !blurred)
+    const blocked = paused || blurred || hostedPause || ad
+    setAudio(audioAllowed && !blocked)
     if (!adapter || !firstFrame) return
     if (!ready) {
       ready = true
       adapter.ready()
     }
-    const run = input && !blurred && !paused
+    const run = input && !blocked
     if (run === active) return
     active = run
     if (run) adapter.start()
@@ -48,8 +51,16 @@ export function lifecycle(setAudio = () => {}) {
       paused = value
       sync()
     },
+    hostPause(value) {
+      hostedPause = value
+      sync()
+    },
+    advertising(value) {
+      ad = value
+      sync()
+    },
     get suspended() {
-      return paused || blurred
+      return paused || blurred || hostedPause || ad
     },
   }
 }
@@ -71,14 +82,19 @@ async function crazy(state) {
   const settingsChanged = (settings) => state.audio(!settings?.muteAudio)
   sdk.game.addSettingsChangeListener?.(settingsChanged)
   settingsChanged(sdk.game.settings)
-  return { ready() {}, start: () => sdk.game.gameplayStart(), stop: () => sdk.game.gameplayStop() }
+  return {
+    crazy: sdk,
+    ready() {},
+    start: () => sdk.game.gameplayStart(),
+    stop: () => sdk.game.gameplayStop(),
+  }
 }
 async function playgama(state) {
   await load('./playgama-bridge.js')
   const bridge = window.bridge
   await bridge.initialize()
   const { platform, PLATFORM_MESSAGE: msg } = bridge
-  const onPause = () => state.pause(platform.isPaused)
+  const onPause = () => state.hostPause(platform.isPaused)
   platform.on(bridge.EVENT_NAME.PAUSE_STATE_CHANGED, onPause)
   onPause()
   const onAudio = () => state.audio(platform.isAudioEnabled !== false)
@@ -86,19 +102,35 @@ async function playgama(state) {
   onAudio()
   const send = (event) => platform.sendMessage(event).catch(console.warn)
   return {
+    bridge,
     ready: () => send(msg.GAME_READY),
     start: () => send(msg.GAMEPLAY_STARTED),
     stop: () => send(msg.GAMEPLAY_STOPPED),
   }
 }
+// Share a single SDK initialization between menu placements and gameplay.
+let state, host, audio
+export function adHost() {
+  return host
+}
 export function platform(setAudio) {
-  const state = lifecycle(setAudio)
+  if (setAudio) audio = setAudio
+  if (state) return state
+  state = lifecycle((value) => audio?.(value))
+  function attach(adapter) {
+    host = adapter
+    state.attach(adapter)
+  }
   addEventListener('blur', () => state.focus(false))
   addEventListener('focus', () => state.focus(!document.hidden))
   addEventListener('pagehide', () => state.focus(false))
   addEventListener('pageshow', () => state.focus(!document.hidden))
-  document.addEventListener('visibilitychange', () => state.focus(!document.hidden))
-  if (import.meta.env.MODE === 'crazygames') crazy(state).then(state.attach).catch(console.warn)
-  if (import.meta.env.MODE === 'playgama') playgama(state).then(state.attach).catch(console.warn)
+  document.addEventListener('visibilitychange', () =>
+    state.focus(!document.hidden),
+  )
+  if (import.meta.env.MODE === 'crazygames')
+    crazy(state).then(attach).catch(console.warn)
+  if (import.meta.env.MODE === 'playgama')
+    playgama(state).then(attach).catch(console.warn)
   return state
 }

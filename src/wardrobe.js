@@ -44,6 +44,10 @@ export function readOutfit(saved) {
 // A fitting is temporary. Only confirmed purchases and owned pieces
 // enter the saved outfit. Old saves keep the items being worn.
 export function createWardrobe(saved, persist) {
+  let balance =
+    Number.isSafeInteger(saved?.balance) && saved.balance >= 0
+      ? saved.balance
+      : 1000
   const outfit = readOutfit(saved)
   const owned = new Set()
   for (const { id, slot, price } of items)
@@ -58,13 +62,25 @@ export function createWardrobe(saved, persist) {
   const current = () =>
     fitting ? { ...outfit, [fitting.slot]: fitting.id } : outfit
   function update(save = false) {
-    if (save) persist({ ...outfit, owned: [...owned] })
+    if (save) persist({ ...outfit, balance, owned: [...owned] })
     const look = current()
     for (const apply of listeners) apply(look)
   }
   return {
     // Test mode: prices are shown, but unlocking never debits the balance.
-    balance: 1000,
+    get balance() {
+      return balance
+    },
+    credit(amount) {
+      if (
+        !Number.isSafeInteger(amount) ||
+        amount <= 0 ||
+        !Number.isSafeInteger(balance + amount)
+      )
+        return
+      balance += amount
+      update(true)
+    },
     owns: (id) => owned.has(id),
     get fitting() {
       return fitting
