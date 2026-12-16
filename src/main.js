@@ -29,9 +29,6 @@ renderer.shadowMap.type = T.PCFShadowMap
 const scene = new T.Scene()
 scene.background = new T.Color(0xadd771)
 const baseFov = 38
-const menuFov = 45
-const world = document.getElementById('world')
-const wideScale = Math.tan(T.MathUtils.degToRad(menuFov / 2))
 const camera = new T.PerspectiveCamera(baseFov, 1, 0.18, 84)
 const sun = new T.DirectionalLight(0xffedbd, 2.46)
 sun.position.set(-6, 10, 4)
@@ -291,20 +288,6 @@ function loop(now) {
   const dt = Math.max(0, Math.min(0.06, (now - prev) * 0.001))
   prev = now
   if (!document.hidden && !sdk.suspended) {
-    // Render the wider frustum once. Cropping it around the optical center
-    // gives the same perspective as changing the FOV on every frame.
-    const zoom = ui.zoomOut
-    const fov = ui.animateCamera ? menuFov : baseFov
-    if (fov === menuFov && zoom < 1) {
-      const angle = T.MathUtils.lerp(baseFov, menuFov, zoom)
-      world.style.transform =
-        'scale(' + wideScale / Math.tan(T.MathUtils.degToRad(angle / 2)) + ')'
-    } else if (world.style.transform) world.style.transform = ''
-    if (camera.fov !== fov) {
-      camera.fov = fov
-      camera.updateProjectionMatrix()
-      resized = true
-    }
     if (ui.open) {
       // Resizing the drawing buffer clears it, even while the scene is paused.
       if (resized) render()

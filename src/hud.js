@@ -60,21 +60,9 @@ export function hud(limit) {
   let opener,
     best = 0
   let closing = false
-  let blur
-  function transitionBlur(target, duration) {
-    const start = blur?.effect.getComputedTiming().progress ?? 0
-    blur?.cancel()
-    const from = target ? 0 : start
-    blur = overlay.animate(
-      [from, target].map((amount) => ({
-        backdropFilter: 'blur(' + amount * 6 + 'px)',
-        webkitBackdropFilter: 'blur(' + amount * 6 + 'px)',
-      })),
-      { duration, easing: 'ease-out', fill: 'both' },
-    )
-    return from
-  }
-  let closingFrom = 1
+  const panel = overlay.querySelector('section')
+  const tucked = 'translateY(14px) scale(.955)'
+  const enter = { duration: 320, easing: 'cubic-bezier(.2,.85,.24,1)' }
   function show(button) {
     if (!overlay.hidden) return
     opener = button
@@ -116,30 +104,39 @@ export function hud(limit) {
       ? 'Отнеси подарки в белый круг. За каждый получишь звезду!'
       : 'Цели на эту игру'
     overlay.hidden = false
-    if (!reducedMotion.matches) transitionBlur(1, 260)
+    if (!reducedMotion.matches) {
+      overlay.animate([{ opacity: 0 }, { opacity: 1 }], {
+        ...enter,
+        duration: 220,
+      })
+      panel.animate([{ transform: tucked }, { transform: 'none' }], enter)
+    }
     close.focus()
   }
   async function hide() {
     if (closing || overlay.hidden) return
     closing = true
     if (!reducedMotion.matches) {
-      closingFrom = transitionBlur(0, 175)
-      const panel = overlay.querySelector('section')
-      const exit = panel.animate(
+      const options = {
+        duration: 180,
+        easing: 'cubic-bezier(.4,0,.7,1)',
+        fill: 'forwards',
+      }
+      const slide = panel.animate(
         [
           { transform: getComputedStyle(panel).transform },
-          { transform: 'translateY(.52em) scale(.78)' },
+          { transform: tucked },
         ],
-        { duration: 175, easing: 'ease-in' },
+        options,
       )
-      overlay.animate([{ opacity: 1 }, { opacity: 0 }], {
-        duration: 175,
-        easing: 'ease-in',
-      })
-      await exit.finished.catch(() => {})
+      const fade = overlay.animate(
+        [{ opacity: getComputedStyle(overlay).opacity }, { opacity: 0 }],
+        options,
+      )
+      await fade.finished.catch(() => {})
+      slide.cancel()
+      fade.cancel()
     }
-    blur?.cancel()
-    blur = undefined
     overlay.hidden = true
     closing = false
     canvas.inert = toolbar.inert = false
@@ -158,14 +155,6 @@ export function hud(limit) {
   })
   let previous = 0
   return {
-    get animateCamera() {
-      return !!blur
-    },
-    get zoomOut() {
-      if (!blur) return 0
-      const progress = blur.effect.getComputedTiming().progress ?? 0
-      return closing ? closingFrom * (1 - progress) : progress
-    },
     get open() {
       return !overlay.hidden
     },
@@ -200,6 +189,7 @@ export function hud(limit) {
         for (let i = previous; i < count; i++) {
           const cell = document.createElement('div')
           cell.innerHTML = parcel(stack[i].id)
+          cell.style.setProperty('--pickup-delay', (i - previous) * 55 + 'ms')
           slots.append(cell)
         }
         previous = count

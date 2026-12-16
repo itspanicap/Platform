@@ -15,7 +15,8 @@ const paths = {
   edit: 'M3 15L13.4 4.6l6 6L9 21l-5.2 1A1.5 1.5 0 0 1 2 20.2ZM14.8 3.2l1-1q2.1-2.1 4.3 0l1.7 1.7q2.1 2.2 0 4.3l-1 1Z',
   back: 'M20 12H4m7-7-6 6q-1 1 0 2l6 6',
   hair: 'M4 19 2 12l3 1Q4 8 2 7q4 0 6 1L7 3l5 3q2-3 7-4l-2 5 5-1-3 5 3 1-3 7-3-6q-2 4-7 6l1-5Z',
-  glasses: 'M2 11l2-5h2m16 5-2-5h-2M2 11q4-2 8 0v3a4 4 0 0 1-8 0Zm12 0q4-2 8 0v3a4 4 0 0 1-8 0Zm-4 1q2-2 4 0',
+  glasses:
+    'M2 11l2-5h2m16 5-2-5h-2M2 11q4-2 8 0v3a4 4 0 0 1-8 0Zm12 0q4-2 8 0v3a4 4 0 0 1-8 0Zm-4 1q2-2 4 0',
   pants: 'M6 3h12l2 18h-6l-2-10-2 10H4ZM6 7h12',
   colors:
     'M12 3a9 9 0 1 0 0 18q3 0 2-3c-1-3 1-4 4-4q4 0 3-4a9 9 0 0 0-9-7ZM7 12h.1M10 8h.1M15 8h.1',
@@ -182,6 +183,10 @@ for (const [title, colors] of [
   const row = group.lastChild
   colors.split(' ').forEach((hex, i) => {
     const swatch = document.createElement('button')
+    swatch.style.setProperty(
+      '--delay',
+      (i % 8) * 15 + Math.floor(i / 8) * 35 + 'ms',
+    )
     swatch.style.backgroundColor = '#' + hex
     swatch.setAttribute('aria-label', title + ' #' + hex)
     swatch.ariaPressed = false

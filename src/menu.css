@@ -954,3 +954,25 @@ nav,
   font-size: clamp(12px, 1.1cqw, 16px);
   color: #aaaab3;
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  #grid p,
+  #palette h2,
+  #palette p {
+    animation: arrive 0.4s var(--ease) backwards;
+  }
+  #palette section:nth-child(2) {
+    --start: 85ms;
+  }
+  #palette button {
+    animation: swatchIn 0.36s var(--ease) calc(var(--start, 0ms) + var(--delay))
+      backwards;
+  }
+}
+@keyframes swatchIn {
+  from {
+    opacity: 0;
+    translate: 0 9px;
+    scale: 0.84;
+  }
+}
