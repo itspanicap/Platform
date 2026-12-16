@@ -1,0 +1,576 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  color-scheme: dark;
+  --pad: 5vw;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+body {
+  margin: 0;
+  background: #101013;
+  color: #fafafa;
+  font:
+    600 16px Montserrat,
+    Arial,
+    sans-serif;
+  min-height: 100svh;
+}
+body:before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(ellipse 28% 14% at 81% 77%, #ffffff0e, transparent),
+    radial-gradient(
+      ellipse 35% 70% at 82% 47%,
+      #303135 0%,
+      #1c1d21 53%,
+      transparent 100%
+    );
+}
+button,
+input,
+dialog,
+.cover,
+#shelf {
+  border: 0;
+  border-radius: 18px;
+  corner-shape: squircle;
+  font: inherit;
+  color: inherit;
+  background: none;
+}
+button {
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  transition:
+    background 0.25s,
+    color 0.25s,
+    transform 0.3s var(--ease);
+  -webkit-tap-highlight-color: transparent;
+}
+button:active {
+  transform: scale(0.94);
+}
+button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 4px;
+}
+[hidden] {
+  display: none !important;
+}
+svg {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  display: block;
+}
+header,
+.brand,
+nav,
+.actions,
+.categories {
+  display: flex;
+  align-items: center;
+}
+header {
+  padding: 0 var(--pad);
+  height: clamp(84px, 13vh, 130px);
+  gap: 5vw;
+}
+.brand {
+  font-size: clamp(23px, 2vw, 35px);
+  letter-spacing: -1.5px;
+  font-weight: 800;
+  gap: 11px;
+}
+.brand svg {
+  width: 1.38em;
+  height: 1.38em;
+  fill: currentColor;
+  stroke: none;
+}
+nav,
+.actions {
+  gap: 10px;
+}
+nav button,
+.categories button,
+#back,
+#dance,
+form button {
+  font-size: 15px;
+  color: #aaaab1;
+  padding: 14px 20px;
+}
+nav button[aria-pressed='true'],
+.categories button[aria-pressed='true'],
+.actions button,
+#dance,
+form button {
+  color: white;
+  background: #ffffff12;
+}
+.actions {
+  margin-left: auto;
+}
+.actions button {
+  width: 48px;
+  height: 48px;
+}
+main {
+  display: grid;
+  grid-template-columns: 62vw 1fr;
+  align-items: center;
+  min-height: calc(93svh - clamp(84px, 13vh, 130px));
+  padding: 3vh 0 5vh var(--pad);
+}
+h1 {
+  font-size: clamp(31px, 2.65vw, 52px);
+  letter-spacing: -0.045em;
+  margin: 0 0 clamp(20px, 3vh, 40px);
+}
+#grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: clamp(26px, 4vh, 52px) 1.45vw;
+  min-height: calc(22.2vw + 138px + 4vh);
+  align-content: start;
+}
+article {
+  position: relative;
+  min-width: 0;
+  animation: enter 0.62s var(--ease) var(--delay) backwards;
+}
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.97);
+  }
+}
+.game {
+  width: 100%;
+  display: block;
+  text-align: left;
+}
+.cover {
+  aspect-ratio: 16/9;
+  overflow: hidden;
+  background: #242427;
+  border-radius: clamp(20px, 2vw, 36px);
+  position: relative;
+  transition: transform 0.45s var(--ease);
+}
+img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.65s var(--ease);
+}
+.cover:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(225deg, #0005, transparent 32%);
+}
+strong,
+small {
+  display: block;
+  margin-left: 3px;
+}
+strong {
+  margin-top: 14px;
+  font-size: clamp(17px, 1.38vw, 26px);
+  letter-spacing: -0.035em;
+}
+small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  color: #a8a9b1;
+  font-size: clamp(12px, 0.97vw, 17px);
+}
+small:before {
+  content: '';
+  background: #51df95;
+  width: 0.61em;
+  height: 0.61em;
+  border-radius: 100%;
+}
+.like {
+  width: 42px;
+  height: 42px;
+  position: absolute;
+  top: 4px;
+  right: 5px;
+  filter: drop-shadow(0 1px 4px #0006);
+}
+.like svg {
+  width: 20px;
+}
+.like[aria-pressed='true'] svg {
+  fill: white;
+}
+#stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  justify-content: center;
+  animation: enter 0.8s var(--ease);
+  margin-right: 3vw;
+}
+canvas {
+  width: 100%;
+  height: min(56svh, 37vw);
+  cursor: grab;
+  touch-action: pan-y;
+}
+canvas:active {
+  cursor: grabbing;
+}
+#nick {
+  position: relative;
+  font-size: clamp(18px, 1.55vw, 26px);
+  letter-spacing: -0.03em;
+  padding: 10px 15px;
+  max-width: 95%;
+}
+#nick span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+#nick svg {
+  width: 16px;
+  opacity: 0.55;
+}
+#nick:after {
+  content: '';
+  position: absolute;
+  top: 108%;
+  left: calc(50% - 6px);
+  border: 6px solid transparent;
+  border-top: 7px solid #fffa;
+}
+#hanger {
+  position: fixed;
+  bottom: 5vh;
+  right: var(--pad);
+  background: #343539;
+  width: 72px;
+  height: 72px;
+  border-radius: 26px;
+  box-shadow: 0 8px 36px #0003;
+}
+#hanger svg {
+  width: 36px;
+  height: 36px;
+  stroke-width: 1.65;
+}
+@media (hover: hover) {
+  button:not(.game, .like):hover {
+    background: #ffffff26;
+    color: white;
+  }
+  .game:hover .cover {
+    transform: translateY(-4px);
+  }
+  .game:hover img {
+    transform: scale(1.07);
+  }
+  .like:hover,
+  #hanger:hover {
+    transform: scale(1.1);
+  }
+}
+dialog {
+  background: #222226;
+  width: min(390px, 92vw);
+  padding: 30px;
+  animation: enter 0.32s var(--ease);
+}
+dialog::backdrop {
+  background: #0009;
+  backdrop-filter: blur(10px);
+}
+h2 {
+  margin-top: 0;
+}
+input:not([type='checkbox']) {
+  width: 100%;
+  padding: 16px;
+  background: #121214;
+  margin: 10px 0 22px;
+}
+.check,
+form div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 14px;
+}
+input[type='checkbox'] {
+  accent-color: white;
+  width: 20px;
+  height: 20px;
+}
+form div {
+  margin-top: 30px;
+  justify-content: end;
+}
+form .save,
+form .save:hover {
+  background: white !important;
+  color: black !important;
+}
+#back {
+  padding-left: 0;
+  margin-bottom: 10px;
+}
+#shelf {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  height: 210px;
+  background: #ffffff08;
+  margin: 24px 0;
+  color: #ccc;
+}
+#shelf svg {
+  width: 52px;
+  height: 52px;
+}
+#grid p {
+  grid-column: 1/-1;
+  line-height: 1.6;
+  color: #aaa;
+}
+#load {
+  position: fixed;
+  inset: 0;
+  background: black;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.44s;
+  z-index: 3;
+}
+.loading #load {
+  opacity: 1;
+  pointer-events: auto;
+}
+#load:before {
+  content: '';
+  width: 38px;
+  height: 38px;
+  background: conic-gradient(transparent, white);
+  mask: radial-gradient(closest-side, transparent 82%, black 86%);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 1100px) and (min-height: 720px) {
+  #grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 26px 18px;
+  }
+  main {
+    grid-template-columns: 56vw 1fr;
+  }
+  canvas {
+    height: 47vw;
+  }
+  #stage {
+    position: sticky;
+    top: 18vh;
+    align-self: start;
+    margin-top: 10vh;
+  }
+}
+@media (max-width: 850px) {
+  header {
+    gap: 2vw;
+  }
+  nav button,
+  .categories button {
+    padding: 12px;
+    font-size: 13px;
+  }
+  .categories {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 740px) and (orientation: portrait), (max-width: 600px) {
+  header {
+    height: auto;
+    padding-top: 18px;
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+  .actions button {
+    width: 42px;
+    height: 42px;
+  }
+  nav {
+    order: 3;
+    width: 100%;
+  }
+  main {
+    display: flex;
+    flex-direction: column;
+    padding: 0 var(--pad) 42px;
+    min-height: 0;
+  }
+  #stage {
+    order: -1;
+    width: 100%;
+    margin: 10px 0 0;
+    position: relative;
+    top: auto;
+  }
+  canvas {
+    height: clamp(210px, 31svh, 330px);
+    width: min(100%, 330px);
+  }
+  body:before {
+    position: absolute;
+    background: radial-gradient(
+      ellipse 70% 30% at 50% 34%,
+      #303135,
+      transparent
+    );
+  }
+  #catalog,
+  #closet {
+    width: 100%;
+    margin-top: 16px;
+  }
+  #grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 25px 13px;
+    min-height: 0;
+  }
+  h1 {
+    font-size: 26px;
+    margin-bottom: 17px;
+  }
+  strong {
+    font-size: clamp(13px, 3.9vw, 19px);
+    margin-top: 9px;
+  }
+  small {
+    font-size: 11px;
+  }
+  .like {
+    top: 0;
+    right: 0;
+    width: 36px;
+    height: 36px;
+  }
+  .like svg {
+    width: 17px;
+  }
+  #hanger {
+    position: absolute;
+    top: calc(100px + clamp(210px, 31svh, 330px));
+    width: 54px;
+    height: 54px;
+    border-radius: 20px;
+  }
+  #hanger svg {
+    width: 28px;
+  }
+  .categories button {
+    font-size: 12px;
+    padding: 10px;
+    gap: 5px;
+  }
+}
+@media (max-height: 560px) and (min-width: 601px) {
+  header {
+    height: 64px;
+  }
+  .actions button {
+    width: 38px;
+    height: 38px;
+  }
+  main {
+    padding-top: 10px;
+  }
+  h1 {
+    font-size: 24px;
+    margin-bottom: 14px;
+  }
+  strong {
+    font-size: 14px;
+    margin-top: 8px;
+  }
+  #grid {
+    gap: 18px 12px;
+    min-height: 0;
+  }
+  #hanger {
+    width: 48px;
+    height: 48px;
+    bottom: 12px;
+  }
+  #hanger svg {
+    width: 26px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *:not(#load:before) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media (max-width: 730px) and (min-width: 601px) and (orientation: landscape) {
+  nav button {
+    padding: 9px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .actions button {
+    width: 34px;
+    height: 34px;
+  }
+  .brand {
+    font-size: 20px;
+  }
+}
+@media (max-width: 365px) {
+  nav button {
+    padding: 10px 8px;
+  }
+  .brand {
+    font-size: 20px;
+  }
+}
+@media (min-width: 741px) and (max-width: 1100px) and (min-height: 720px) {
+  body:before {
+    background: radial-gradient(
+      ellipse 35% 60% at 81% 47%,
+      #303135,
+      transparent
+    );
+  }
+}
