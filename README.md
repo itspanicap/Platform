@@ -11,6 +11,7 @@
 Для разработки используйте Node.js 24, затем `npm ci`, `npm run dev`. Тесты запускаются через `npm test`. Для GitHub Pages выполните `npm run pages` и сохраните пересобранную папку docs в main. Сайт публикуется из корня ветки gh-pages. Для обновления после коммита используйте:
 
 ```sh
-git fetch origin gh-pages
-git push origin "$(git commit-tree HEAD:docs -p origin/gh-pages -m "Publish $(git rev-parse --short HEAD)")":refs/heads/gh-pages
+git fetch origin refs/heads/gh-pages &&
+  release=$(git commit-tree HEAD:docs -p FETCH_HEAD -m "Publish $(git rev-parse --short HEAD)") &&
+  git push origin "${release:?}:refs/heads/gh-pages"
 ```
