@@ -26,7 +26,7 @@ test('Rick has six separate meshes, a floating head and substantial limbs', () =
     assert.ok(width('Leg' + id) > 0.51 * width('Torso'))
   }
 })
-test('Breathing and occasional gestures leave both legs planted', () => {
+test('Feet stay planted at rest and alternate during gestures', () => {
   const { body, parts, preview } = createChibi()
   const heights = []
   let raised = false
@@ -40,11 +40,18 @@ test('Breathing and occasional gestures leave both legs planted', () => {
       heights.push(
         body.getObjectByName('Head').getWorldPosition(new Vector3()).y,
       )
-    if (i % 10 === 0)
+    if (i % 10 === 0 && (i < 140 || i > 175))
       for (const leg of [parts['Leg.L'], parts['Leg.R']])
         assert.ok(Math.abs(bounds(leg).min.y) < 0.005)
   }
   assert.ok(raised)
+  for (const t of [14.77, 15.3]) {
+    preview(t, 0.016)
+    body.updateMatrixWorld(true)
+    const feet = [parts['Leg.L'], parts['Leg.R']].map((p) => bounds(p).min.y)
+    assert.ok(Math.max(...feet) > 0.06)
+    assert.ok(Math.abs(Math.min(...feet)) < 0.02)
+  }
   assert.ok(Math.max(...heights) - Math.min(...heights) > 0.04)
 })
 test('Individual skinned parts follow the player through turns, swimming and carrying', () => {

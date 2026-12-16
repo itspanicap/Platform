@@ -91,7 +91,7 @@ async function navigate(next) {
   const ticket = ++transition
   const previous = route
   route = next
-  closeProfile()
+  closeProfile(false)
   if (next === 'play' || previous === 'play') {
     document.body.classList.add('loading')
     lobby.inert = game.inert = true
@@ -129,6 +129,7 @@ async function navigate(next) {
   resetCatalog()
   resetCloset()
   const dressing = next === 'wardrobe'
+  $('#editor').hidden = true
   $('#closet').hidden = !dressing
   catalog.hidden = dressing
   $('#hanger').hidden = dressing
@@ -148,13 +149,14 @@ function back() {
 }
 const current = () => location.hash.slice(1)
 addEventListener('popstate', () => navigate(current()))
-$('#home').onclick = $('#back').onclick = back
+$('#back').onclick = back
 $('#all').onclick = () => go('')
 $('#fav').onclick = () => go('favorites')
 $('#hanger').onclick = () => go('wardrobe')
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return
   if (!$('#profile').hidden) closeProfile()
+  else if (!$('#editor').hidden) $('#done').click()
   else if (route === 'wardrobe') back()
 })
 const shelf = $('#shelf')
@@ -199,20 +201,49 @@ audio()
 const name = $('#nick span'),
   input = $('form input')
 name.textContent = localStorage.getItem('deck-name') || 'Player_01'
-$('#nick').onclick = () => {
-  input.value = name.textContent
-  $('#profile').hidden = false
-  lobby.inert = true
-  input.focus()
-  input.select()
+const panel = $('#profile')
+let closing = false
+function showPanel(exit) {
+  if (!panel.hidden) return
+  $('#leave').hidden = !exit
+  $('form').hidden = exit
+  $('#profile dialog').setAttribute(
+    'aria-label',
+    exit ? 'Выйти из игры?' : 'Сменить никнейм',
+  )
+  panel.hidden = false
+  lobby.inert = game.inert = true
+  if (exit) {
+    moduleGame.setPlaying(false)
+    $('#stay').focus()
+  } else {
+    input.value = name.textContent
+    input.focus()
+    input.select()
+  }
 }
-function closeProfile() {
-  $('#profile').hidden = true
-  lobby.inert = false
+$('#nick').onclick = () => showPanel(false)
+$('#home').onclick = () => showPanel(true)
+async function closeProfile(resume = true) {
+  if (panel.hidden || closing) return
+  closing = true
+  const exit = !$('#leave').hidden
+  panel.classList.add('closing')
+  await delay(matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220)
+  panel.hidden = true
+  panel.classList.remove('closing')
+  closing = false
+  lobby.inert = game.inert = false
+  if (exit && resume && route === 'play') moduleGame.setPlaying(true)
+  if (resume) $(exit ? '#home' : '#nick').focus({ preventScroll: true })
 }
-$('#cancel').onclick = closeProfile
-$('#profile').onclick = (e) => {
-  if (e.target.id === 'profile') closeProfile()
+$('#exit').onclick = async () => {
+  await closeProfile(false)
+  if (route === 'play') back()
+}
+$('#cancel').onclick = $('#stay').onclick = () => closeProfile()
+panel.onclick = (e) => {
+  if (e.target === panel) closeProfile()
 }
 $('form').onsubmit = (e) => {
   e.preventDefault()
@@ -225,5 +256,56 @@ for (let i = 0; i < 23; i++) {
   $('#stars').append(particle)
 }
 
+const settings = JSON.parse(localStorage.getItem('rick-preview') || '{}')
+const defaults = {}
+function publish() {
+  localStorage.setItem('rick-preview', JSON.stringify(settings))
+  window.rickPreview = settings
+}
+for (const [key, title, min, max] of [
+  ['arms', 'Длина рук', 75, 135],
+  ['legs', 'Длина ног', 75, 135],
+  ['armAngle', 'Развод рук', -12, 40],
+  ['legAngle', 'Развод ног', -4, 24],
+  ['armWidth', 'Толщина рук', 75, 130],
+  ['legWidth', 'Толщина ног', 75, 115],
+  ['torso', 'Высота торса', 80, 120],
+  ['head', 'Голова', 80, 115],
+]) {
+  const angle = min < 0
+  defaults[key] = angle ? 0 : 100
+  const label = document.createElement('label')
+  label.innerHTML =
+    title +
+    '<output></output><input type="range" min="' +
+    min +
+    '" max="' +
+    max +
+    '">'
+  const slider = label.querySelector('input')
+  slider.value = settings[key] ?? defaults[key]
+  slider.oninput = () => {
+    settings[key] = Number(slider.value)
+    label.querySelector('output').textContent =
+      slider.value + (angle ? '°' : '%')
+    publish()
+  }
+  slider.oninput()
+  slider.dataset.key = key
+  $('#sliders').append(label)
+}
+$('#reset').onclick = () =>
+  document.querySelectorAll('#sliders input').forEach((el) => {
+    el.value = defaults[el.dataset.key]
+    el.oninput()
+  })
+$('#tune').onclick = () => {
+  closet.hidden = true
+  $('#editor').hidden = false
+}
+$('#done').onclick = () => {
+  closet.hidden = false
+  $('#editor').hidden = true
+}
 navigate(current())
 import('./stage.js')

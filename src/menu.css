@@ -779,3 +779,152 @@ nav,
     border-radius: 30%;
   }
 }
+#lobby #tune,
+.editbar button {
+  font-size: clamp(13px, 1.15cqw, 20px);
+  background: #ffffff14;
+  padding: 0.65em 1em;
+  letter-spacing: 0;
+}
+#tune {
+  margin-left: auto;
+}
+#editor {
+  padding: 2cqh 1cqw 3cqh var(--left);
+  overflow: auto;
+  align-self: center;
+  max-height: 100%;
+  scrollbar-width: none;
+}
+.editbar,
+#sliders label,
+#leave div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#sliders {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2cqh 1.2cqw;
+  margin-top: 2cqh;
+}
+#sliders label {
+  flex-wrap: wrap;
+  background: #ffffff0b;
+  border-radius: 17px;
+  padding: 1.65cqh 1.2cqw;
+  font-size: clamp(12px, 1.4cqw, 21px);
+}
+#sliders output {
+  font-variant-numeric: tabular-nums;
+  color: #ffcf65;
+}
+#lobby #sliders input {
+  appearance: auto;
+  accent-color: white;
+  width: 100%;
+  height: clamp(23px, 4.2cqh, 40px);
+  margin: 0;
+  touch-action: none;
+}
+#profile {
+  animation: veilIn 0.23s both;
+}
+#profile dialog {
+  width: min(406px, 88%);
+  padding: min(32px, 6cqh);
+  border-radius: 38px;
+  background: linear-gradient(145deg, #303034, #202024);
+  box-shadow: 0 24px 80px #0007;
+  animation: panelIn 0.31s var(--ease) both;
+}
+#profile.closing {
+  animation: veilOut 0.22s both;
+}
+#profile.closing dialog {
+  animation: panelOut 0.22s both;
+}
+@keyframes veilIn {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes veilOut {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes panelIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.94);
+  }
+}
+@keyframes panelOut {
+  to {
+    opacity: 0;
+    transform: translateY(10px) scale(0.95);
+  }
+}
+#profile h2 {
+  font-size: 26px;
+  letter-spacing: -0.04em;
+}
+#profile label,
+#leave p {
+  color: #bbbcc4;
+  font-size: 14px;
+}
+#profile input {
+  color: white;
+  font-size: 18px;
+  outline-color: #fffd;
+}
+#leave {
+  text-align: center;
+}
+#leave h2 {
+  margin: 8px 0;
+}
+#leave p {
+  margin: 0 0 22px;
+}
+#leave div {
+  gap: 10px;
+}
+#profile button {
+  flex: 1;
+  border-radius: 999px;
+  corner-shape: round;
+  background: #49494f;
+}
+#profile .save {
+  background: white;
+  color: #171719;
+}
+#profile #exit {
+  background: #eb3946;
+  color: white;
+}
+@container (max-height:420px) {
+  #editor {
+    padding-block: 1cqh;
+  }
+  .editbar button {
+    padding: 0.4em 0.85em;
+  }
+  #sliders {
+    gap: 1cqh 1cqw;
+    margin-top: 1cqh;
+  }
+  #sliders label {
+    padding: 0.95cqh 1.2cqw;
+  }
+  #leave img {
+    width: 36px;
+  }
+}
+#sliders, #sliders label, #sliders input { min-width: 0; }
+#lobby .editbar button { padding: .55em .95em; background: #ffffff12; }
+#lobby #editor { padding-left: max(3.5cqw,var(--l)); }
