@@ -233,3 +233,30 @@ test('ears follow hat, hair color and dance while long hair bends in motion', ()
     assert.deepEqual(weights, [0, 0])
   }
 })
+
+test('all haircuts keep the same dye, including white and legacy ivory', () => {
+  const { body, parts, dress } = createChibi()
+  for (const hairColor of ['ffffff', 'f5f2e9', '714533']) {
+    for (const hair of hairstyles) {
+      const outfit = readOutfit({
+        hair,
+        hairColor,
+        skin: 'ffffff',
+        ears: 'kitty',
+      })
+      dress(outfit)
+      assert.equal(parts.HeadShell.material.color.getHexString(), 'ffffff')
+      const style = body.getObjectByName('hair')
+      assert.equal(style.material.color.getHexString(), hairColor)
+      assert.equal(
+        body.getObjectByName('ears').material.userData.fur.value.getHexString(),
+        hairColor,
+      )
+      const tones = style.geometry.attributes.color
+      for (let i = 0; i < tones.count; i++) {
+        assert.equal(tones.getX(i), tones.getY(i))
+        assert.equal(tones.getX(i), tones.getZ(i))
+      }
+    }
+  }
+})

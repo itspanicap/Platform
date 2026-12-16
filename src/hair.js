@@ -6,7 +6,7 @@ const white = 0xffffff
 
 // Start at the crown inside the haircut, turn under the hairline and
 // close over the outside. Previews show the lining behind the fringe.
-function cap(g) {
+function cap(g, lift) {
   g.surface(24, 28, (i, a) => {
     const inner = i < 9
     const t = inner ? (8 - i) / 8 : (i - 9) / 14
@@ -16,9 +16,12 @@ function cap(g) {
     const r = cos(lat) * (inner ? 0.83 : 1 + 0.027 * ripple)
     return [
       0.537 * r * signed(cos(a), 0.86),
-      0.239 + 0.423 * sin(lat) + (inner ? 0.044 - 0.128 * t : 0),
+      0.239 +
+        0.423 * sin(lat) +
+        lift * smooth(0.35, 1, sin(lat)) +
+        (inner ? 0.044 - 0.128 * t : 0),
       0.508 * r * signed(sin(a), 0.86) - 0.016,
-      tint(white, inner ? 0.24 + 0.1 * t : 0.49 + 0.5 * t + 0.075 * ripple),
+      tint(white, inner ? 0.24 + 0.1 * t : 0.81 + 0.18 * t + 0.035 * ripple),
     ]
   })
 }
@@ -53,7 +56,7 @@ export function hairGeometry(id, hat = false) {
   }
   if (styles.has(id)) return styles.get(id)
   const g = new Sculpt()
-  cap(g)
+  cap(g, id === 'frost' ? 0.088 : id === 'silk' || id === 'tails' ? 0.072 : 0)
   // Control points are ordered from tip to root. Keep the strand shading
   // in vertex colours so it works with the whole palette in one draw.
   function lock(path, axis = [1, 0, 0]) {
@@ -70,13 +73,8 @@ export function hairGeometry(id, hat = false) {
       curve.getPoints(n).map((point, i) => {
         const t = i / n
         const tip = 1 - smooth(0, 0.35, t)
-        const shade = 0.46 + 0.63 * sin(Math.PI * t) + 0.78 * tip
+        const shade = 0.84 + 0.2 * sin(Math.PI * t) + 0.28 * tip
         const color = tint(white, shade)
-        if (spiky) {
-          color.r *= 0.8
-          color.g *= 0.82
-          color.b *= 1.08
-        } else color.b *= 1 - 0.12 * tip
         return [...point.toArray(), sizes[i].x, sizes[i].y, color]
       }),
       spiky ? 8 : 9,
@@ -88,6 +86,24 @@ export function hairGeometry(id, hat = false) {
   const build = { wave, fluffy, frost, silk, tails }
   build[id](lock)
   const geometry = g.geometry()
+  // Blend strand normals into the dome only where the roots meet it.
+  if (id === 'silk' || id === 'tails') {
+    const { position, normal } = geometry.attributes
+    const dome = new Vector3(),
+      strand = new Vector3()
+    for (let i = 0; i < position.count; i++) {
+      const y = position.getY(i)
+      if (y < 0.48) continue
+      dome.set(position.getX(i), (y - 0.239) * 1.18, position.getZ(i) + 0.016)
+      const weight =
+        smooth(0.48, 0.65, y) * (1 - smooth(0.56, 0.64, dome.length()))
+      strand
+        .fromBufferAttribute(normal, i)
+        .lerp(dome.normalize(), 0.86 * weight)
+        .normalize()
+      normal.setXYZ(i, strand.x, strand.y, strand.z)
+    }
+  }
   // Relative bends keep the roots stationary. Three also applies them
   // in its shadow pass, sharing the same buffers across players.
   if (id === 'silk' || id === 'tails') {
@@ -403,7 +419,7 @@ function frost(lock) {
         p(0.53, 0.493 + d, -tilt * 0.4, 0.087, 0.064),
         p(0.392, 0.534 + d, tilt * 0.4, 0.144, 0.106),
         p(0.276, 0.631, tilt, 0.137, 0.093),
-        p(0.096, 0.654, 0.02, 0.083, 0.055),
+        p(0.076, 0.668, 0.02, 0.083, 0.055),
       ],
       axis,
     )
@@ -477,19 +493,7 @@ function frost(lock) {
 
 // Long, softly waved layers fall behind the shoulders. Shorter pieces
 // frame the cheeks so the lenses and the neckline stay visible.
-function crown(lock) {
-  for (const s of [-1, 1]) {
-    lock([
-      [s * 0.31, 0.512, -0.32, 0.014, 0.012],
-      [s * 0.204, 0.603, -0.211, 0.129, 0.089],
-      [s * 0.094, 0.655, -0.012, 0.139, 0.082],
-      [s * 0.095, 0.622, 0.196, 0.137, 0.08],
-      [s * 0.15, 0.535, 0.315, 0.088, 0.071],
-    ])
-  }
-}
 function silk(lock) {
-  crown(lock)
   for (let i = 0; i < 11; i++) {
     const a = 0.18 - (i * (Math.PI + 0.36)) / 10
     const x = cos(a),
@@ -511,8 +515,8 @@ function silk(lock) {
         p(0.515, -0.034, 0.014 + d, 0.124, 0.096),
         p(0.516, 0.179, d, 0.133, 0.105),
         p(0.448, 0.405, -0.022, 0.158, 0.118),
-        p(0.287, 0.573, -0.026, 0.161, 0.115),
-        p(0.108, 0.629, 0, 0.127, 0.064),
+        p(0.287, 0.55, -0.026, 0.151, 0.091),
+        p(0.108, 0.589, 0, 0.127, 0.052),
       ],
       axis,
     )
@@ -525,7 +529,7 @@ function silk(lock) {
       [s * 0.445, 0.113, 0.283, 0.095, 0.082],
       [s * 0.417, 0.333, 0.303, 0.111, 0.108],
       [s * 0.305, 0.524, 0.294, 0.138, 0.111],
-      [s * 0.125, 0.61, 0.218, 0.13, 0.109],
+      [s * 0.125, 0.564, 0.218, 0.13, 0.085],
     ])
     const part = 0.115
     lock([
@@ -534,8 +538,9 @@ function silk(lock) {
       [s * 0.373, 0.35, 0.349, 0.113, 0.087],
       [s * 0.247, 0.429 + s * 0.036, 0.427, 0.124, 0.096],
       [part + s * 0.069, 0.535, 0.41, 0.129, 0.111],
-      [part, 0.608, 0.263, 0.144, 0.109],
-      [part * 0.7, 0.623, 0.091, 0.134, 0.072],
+      [part + s * 0.04, 0.59, 0.254, 0.135, 0.104],
+      [part * 0.7 + s * 0.04, 0.65, 0.091, 0.109, 0.078],
+      [s * 0.05, 0.613, -0.134, 0.079, 0.041],
     ])
   }
   lock(
@@ -544,15 +549,14 @@ function silk(lock) {
       [-0.341, 0.33, 0.404, 0.064, 0.064],
       [-0.152, 0.39, 0.47, 0.106, 0.079],
       [0.011, 0.484, 0.452, 0.135, 0.104],
-      [0.105, 0.615, 0.317, 0.145, 0.11],
-      [0.066, 0.63, 0.15, 0.134, 0.068],
+      [0.105, 0.576, 0.317, 0.145, 0.097],
+      [0.038, 0.639, 0.15, 0.114, 0.063],
     ],
     [0, 1, 0],
   )
 }
 
 function tails(lock) {
-  crown(lock)
   for (const s of [-1, 1]) {
     for (let i = -1; i <= 1; i++) {
       const z = i * 0.121 - 0.145
@@ -585,7 +589,8 @@ function tails(lock) {
       [x, 0.287, z, 0.071, 0.043],
       [x, 0.427, z - 0.012, 0.098, 0.081],
       [x * 0.71, 0.566, z - 0.109, 0.125, 0.088],
-      [x * 0.4, 0.628, 0.153, 0.09, 0.069],
+      [x * 0.52, 0.642, 0.189, 0.099, 0.075],
+      [x * 0.24, 0.678, 0.023, 0.06, 0.028],
     ])
   }
 }

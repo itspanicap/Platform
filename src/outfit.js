@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { Sculpt, paint, signed, cos, sin, smooth, tint } from './mesh.js'
+import { Sculpt, paint, snow, signed, cos, sin, smooth, tint } from './mesh.js'
 import { sunglasses, scarf, rounds, tie, catEar } from './accessories.js'
 import { hairGeometry } from './hair.js'
 
@@ -315,18 +315,18 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
       pieces.ears.forEach((ear, i) => {
         const s = i ? 1 : -1
         const wide = hair === 'tails' || hair === 'frost'
-        const x = festive ? (hair ? 0.456 : 0.404) : hair ? 0.348 : 0.287
+        const x = festive ? (hair ? 0.371 : 0.321) : hair ? 0.348 : 0.287
         const y = festive
           ? hair
-            ? 0.56
-            : 0.475
+            ? 0.605
+            : 0.52
           : hair
             ? wide
               ? 0.59
               : 0.548
             : 0.411
-        ear.position.set(s * x, y, festive ? 0.203 : 0.147)
-        ear.userData.angle = festive ? 0.53 : wide ? 0.42 : 0.35
+        ear.position.set(s * x, y, festive ? (hair ? 0.33 : 0.29) : 0.147)
+        ear.userData.angle = festive ? 0.39 : wide ? 0.42 : 0.35
         ear.rotation.z = -s * ear.userData.angle
         ear.material.userData.fur.value.set('#' + hairColor)
       })
@@ -339,8 +339,8 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
           paint({
             rim: 0.22,
             gloss: 0.074,
-            fragment:
-              'outgoingLight += .09*diffuseColor.rgb + edge*vec3(.042,.028,.056);',
+            fragment: `outgoingLight += .09*diffuseColor.rgb + edge*vec3(.042,.028,.056);
+              ${snow()}`,
           }),
         ),
       ),
@@ -352,9 +352,6 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
         style.updateMorphTargets()
       }
       style.material.color.set('#' + hairColor)
-      // Cool the white spikes under the scene's warm pink skylight.
-      if (hair === 'frost' && hairColor === 'f5f2e9')
-        style.material.color.setRGB(0.72, 0.91, 1.22)
     }
   }
   return { dress, move }

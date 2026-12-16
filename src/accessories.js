@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { Sculpt, paint, tint, signed, cos, sin } from './mesh.js'
+import { Sculpt, paint, snow, tint, signed, cos, sin } from './mesh.js'
 
 export function sunglasses() {
   const g = new Sculpt()
@@ -323,6 +323,19 @@ export function catEar() {
     0xff93ac,
     0.66,
   )
+  // Three tiny tufts across the base of the pink inset.
+  for (const side of [-1, 0, 1]) {
+    g.profile(
+      [
+        [0.008, 0.032, 0.018, side * 0.046, 0.092],
+        [0.047, 0.043, 0.021, side * 0.045, 0.101],
+        [0.079, 0.032, 0.013, side * 0.053, 0.102],
+        [side ? 0.11 : 0.144, 0.003, 0.003, side * 0.077, 0.094],
+      ],
+      8,
+      0xffffff,
+    )
+  }
   const fur = { value: new T.Color() }
   const material = paint({
     rim: 0.22,
@@ -330,7 +343,10 @@ export function catEar() {
     uniforms: { fur },
     declarations: 'uniform vec3 fur;',
     fragment: `
- if(diffuseColor.g>.8) outgoingLight=outgoingLight*fur + .07*edge + .05*shine;`,
+ if(diffuseColor.g>.8) {
+   outgoingLight=outgoingLight*fur + .07*edge + .05*shine;
+   ${snow('fur')}
+ }`,
   })
   material.userData.fur = fur
   return g.mesh(material)

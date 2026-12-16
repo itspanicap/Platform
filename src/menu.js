@@ -192,7 +192,7 @@ for (const [key, title] of [
     swatch.tabIndex = -1
     swatch.style.setProperty(
       '--delay',
-      (i % 8) * 15 + Math.floor(i / 8) * 35 + 'ms',
+      (i % 9) * 15 + Math.floor(i / 9) * 35 + 'ms',
     )
     swatch.style.backgroundColor = '#' + hex
     swatch.setAttribute('aria-label', title + ' #' + hex)
@@ -257,6 +257,8 @@ for (const category of categories) {
       const card = document.createElement('button')
       card.tabIndex = -1
       card.dataset.slot = slot
+      if (slot === 'hair')
+        card.style.setProperty('--dye', '#' + shop.outfit.hairColor)
       card.dataset.id = id
       card.title = name
       if (!shop.owns(id)) {

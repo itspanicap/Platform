@@ -18,11 +18,11 @@ export const items = [
 ]
 
 export const colors = {
-  skin: 'fff0df ffdabf efba94 d7976c b77550 915537 673a2a 42261f ffbe09 ff9364 f689a2 d19bff 8f9cff 72d5ff 65dbba b3e575'.split(
+  skin: 'ffffff fff0df ffdabf efba94 d7976c b77550 915537 673a2a 42261f 17161d ffbe09 ff9364 f689a2 d19bff 8f9cff 72d5ff 65dbba b3e575'.split(
     ' ',
   ),
   hairColor:
-    '26232b 48332f 714533 a46742 c28755 e6b977 f5dfa8 f5f2e9 e44447 f97834 ff80ba a865ec 5967ef 39b8ff 1cc5a9 74bf48'.split(
+    '26232b 48332f 714533 a46742 c28755 e6b977 f5dfa8 f5f2e9 ffffff 101016 e44447 f97834 ff80ba a865ec 5967ef 39b8ff 1cc5a9 74bf48'.split(
       ' ',
     ),
 }

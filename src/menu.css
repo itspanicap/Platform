@@ -202,6 +202,9 @@ nav,
   font-size: calc(var(--icon) * 0.33);
   border-radius: 42%;
 }
+#lobby {
+  overflow: clip;
+}
 #lobby main {
   display: grid;
   grid-template-columns: 60% 40%;
@@ -921,6 +924,11 @@ nav,
     transform: translateY(-3%) rotate(-5deg);
   }
 }
+#shelf button[data-slot='hair']:before {
+  background-color: var(--dye);
+  background-blend-mode: multiply;
+  mask: var(--item) center/contain no-repeat;
+}
 #palette {
   margin: 2.1cqh 0 auto;
 }
@@ -936,7 +944,7 @@ nav,
 }
 #palette section div {
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
+  grid-template-columns: repeat(9, 1fr);
   gap: 1.35cqh 1cqw;
 }
 #lobby #palette div button {

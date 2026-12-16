@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { createOutfit } from './outfit.js'
 import { animateRig } from './hero.js'
-import { Sculpt, paint, signed, smooth, sin, cos } from './mesh.js'
+import { Sculpt, paint, snow, signed, smooth, sin, cos } from './mesh.js'
 
 // Each outline describes height, half-width and depth. Curved transitions
 // between sections give the vinyl pieces broad faces and soft bevels.
@@ -145,6 +145,7 @@ export function createChibiRig() {
       outgoingLight += diffuseColor.rgb * vec3(.12, .10, .14);
       outgoingLight += edge*edge * vec3(.33, .41, .58);
       outgoingLight += .25*shine*shine*shine*vec3(1.,.97,.89);
+      ${snow()}
     `,
   })
   material.color.set(0xffbe09)

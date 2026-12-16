@@ -178,6 +178,13 @@ export function paint({
   }
   return m
 }
+// Keep pure white neutral even under the pink sky and golden key light.
+export const snow = (base = 'diffuse') => `
+  if (min(${base}.r,min(${base}.g,${base}.b)) > .999) {
+    float light = dot(outgoingLight,vec3(.25,.6,.15));
+    outgoingLight = vec3(.25 + .48*light) + vec3(-.035,-.014,.025)*max(0.,1.35-light);
+  }
+`
 export const enamel = paint({ rim: 0.22, gloss: 0.105 })
 export const matte = paint({ rim: 0.085, gloss: 0.015 })
 export const plants = paint({
