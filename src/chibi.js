@@ -25,16 +25,19 @@ function shell(outline, power, shade) {
 }
 
 const face = [
-  [-0.158, 0.047, 0.043],
-  [-0.148, 0.176, 0.156],
-  [-0.116, 0.286, 0.26],
-  [-0.049, 0.384, 0.354],
-  [0.058, 0.444, 0.407],
-  [0.19, 0.463, 0.428],
-  [0.31, 0.456, 0.423],
-  [0.398, 0.43, 0.398],
-  [0.494, 0.35, 0.315],
-  [0.52, 0.05, 0.05],
+  [-0.158, 0.018, 0.016],
+  [-0.14, 0.16, 0.146],
+  [-0.102, 0.274, 0.248],
+  [-0.036, 0.368, 0.34],
+  [0.059, 0.434, 0.401],
+  [0.177, 0.463, 0.428],
+  [0.274, 0.456, 0.424],
+  [0.364, 0.426, 0.397],
+  [0.446, 0.368, 0.344],
+  [0.509, 0.282, 0.264],
+  [0.55, 0.18, 0.168],
+  [0.57, 0.083, 0.077],
+  [0.575, 0.012, 0.011],
 ]
 const chest = [
   [-0.282, 0.044],
@@ -135,14 +138,20 @@ function limb(parent, hinge, name, geometry, material, angle) {
 }
 
 export function createChibiRig() {
+  const gloss = { value: 0 }
   const material = paint({
-    rim: 0.32,
-    gloss: 0.19,
+    rim: 0,
+    gloss: 0,
+    declarations: 'uniform float vinyl;',
+    uniforms: { vinyl: gloss },
     fragment: `
-      // Broad tinted bounce and a narrow, cool vinyl reflection.
       outgoingLight += diffuseColor.rgb * vec3(.12, .10, .14);
-      outgoingLight += edge*edge * vec3(.33, .41, .58);
-      outgoingLight += .25*shine*shine*shine*vec3(1., .97, .89);
+      if (vinyl > .5) {
+        vec3 rim = .32*edge*(diffuseColor.rgb+.28)*vec3(1.,.86,.69)
+               + edge*edge * vec3(.33, .41, .58);
+        vec3 specular = .19*shine*vec3(1.,.95,.8) + .25*shine*shine*shine*vec3(1.,.97,.89);
+        outgoingLight += rim + specular;
+      }
     `,
   })
   material.color.set(0xffbe09)
@@ -160,7 +169,7 @@ export function createChibiRig() {
     parent.add(mesh)
     parts[name] = mesh
   }
-  solid(head, 'HeadShell', face, 0.86, (y) => 1 - 0.36 * smooth(0.27, 0.413, y))
+  solid(head, 'HeadShell', face, 0.93, (y) => 1 - 0.08 * smooth(0.32, 0.56, y))
   solid(spine, 'Torso', chest, 0.87, (y) => 1 - 0.44 * smooth(0.04, 0.28, y))
   parts.Torso.scale.y = 1.055
   const sides = [-1, 1].map((s) => {
@@ -205,13 +214,13 @@ export function createChibiRig() {
       legMesh: parts['Leg' + id],
     }
   })
-  return { body, hips, spine, head, sides, parts }
+  return { body, hips, spine, head, sides, parts, gloss }
 }
 export function createChibi() {
-  const { body, hips, spine, head, sides, parts } = createChibiRig()
+  const { body, hips, spine, head, sides, parts, gloss } = createChibiRig()
   const hero = animateRig({ body, hips, spine, head, sides })
 
-  const dress = createOutfit({ spine, head, sides, parts, bend })
+  const dress = createOutfit({ spine, head, sides, parts, bend, gloss })
   const spread = (4 * Math.PI) / 180
   const armSpread = (6 * Math.PI) / 180
   for (const { s, arm, thigh } of sides) {

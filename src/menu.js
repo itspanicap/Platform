@@ -183,6 +183,18 @@ for (const [key, title] of [
 ]) {
   const group = document.createElement('section')
   group.innerHTML = '<h2>' + title + '</h2><div></div>'
+  if (key === 'skin') {
+    const finish = document.createElement('button')
+    finish.id = 'gloss'
+    finish.tabIndex = -1
+    finish.textContent = 'Блеск'
+    finish.ariaPressed = outfit.glossy
+    finish.onclick = () => {
+      changeOutfit({ glossy: !outfit.glossy })
+      finish.ariaPressed = outfit.glossy
+    }
+    group.firstChild.append(finish)
+  }
   const row = group.lastChild
   colors[key].forEach((hex, i) => {
     const swatch = document.createElement('button')

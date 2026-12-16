@@ -3,6 +3,7 @@ export const items = [
   { id: 'black', slot: 'shirt', name: 'Чёрная футболка' },
   { id: 'jeans', slot: 'pants', name: 'Чёрные джинсы' },
   { id: 'wave', slot: 'hair', name: 'Вихрь' },
+  { id: 'fluffy', slot: 'hair', name: 'Облачко' },
   { id: 'shades', slot: 'eyes', name: 'Очки «Ночь»' },
   { id: 'scarf', slot: 'neck', name: 'Полосатый шарф' },
   { id: 'hat', slot: 'hat', name: 'Праздничная шапка' },
@@ -19,7 +20,12 @@ export const colors = {
 }
 
 export function readOutfit(saved) {
-  const outfit = { skin: 'ffbe09', hairColor: '714533', hat: 'hat' }
+  const outfit = {
+    skin: 'ffbe09',
+    hairColor: '714533',
+    hat: 'hat',
+    glossy: saved?.glossy === true,
+  }
   for (const [key, palette] of Object.entries(colors))
     if (palette.includes(saved?.[key])) outfit[key] = saved[key]
   for (const { slot, id } of items)

@@ -1,6 +1,7 @@
 import * as T from 'three'
-import { Sculpt, paint, signed, cos, sin, smooth } from './mesh.js'
-import { hairStyle, sunglasses, scarf } from './accessories.js'
+import { Sculpt, paint, signed, cos, sin, smooth, tint } from './mesh.js'
+import { sunglasses, scarf } from './accessories.js'
+import { hairGeometry } from './hair.js'
 
 // All cloth details live in rest coordinates so they bend with the player.
 // Fade the weave before its repeat drops below a pixel.
@@ -17,58 +18,89 @@ function fabric() {
   })
 }
 
-// Each profile starts just inside a hem and rolls around to the outside.
-function tee() {
-  const cloth = new Sculpt()
-  cloth.profile(
-    [
-      [-0.172, 0.28, 0.236, 0, 0, 0x888894],
-      [-0.178, 0.328, 0.28, 0, 0, 0xb7b7bd],
-      [-0.165, 0.341, 0.302],
-      [-0.149, 0.342, 0.302],
-      [-0.144, 0.336, 0.297, 0, 0, 0xd1cfd5],
-      [-0.139, 0.338, 0.299],
-      [-0.065, 0.335, 0.298],
-      [0.065, 0.314, 0.263],
-      [0.156, 0.299, 0.236],
-      [0.211, 0.271, 0.215],
-      [0.254, 0.231, 0.204],
-      [0.265, 0.178, 0.158, 0, 0, 0xcac9d2],
-      [0.278, 0.185, 0.163],
-      [0.302, 0.159, 0.141],
-      [0.305, 0.127, 0.115],
-      [0.28, 0.118, 0.105, 0, 0, 0x86838e],
-      [0.227, 0.114, 0.101, 0, 0, 0x595866],
-    ],
-    40,
-    0xffffff,
-    0.84,
-  )
-  return cloth.geometry()
+// Loose cuts with a rolled-under edge. The folds follow each panel in
+// rest space, so an elbow bend doesn't slide the pattern along the arm.
+function jersey(rows, segments, sleeve = 0) {
+  return new Sculpt()
+    .surface(rows.length, segments, (i, a) => {
+      const [height, width, depth, shade = 1] = rows[i]
+      const drop = 1 - smooth(-0.26, 0.17, height)
+      const phase = a + height * 0.38
+      const hem = sleeve
+        ? 0.012 * cos(a) * sleeve +
+          0.009 * sin(3 * a + 0.8) +
+          0.004 * cos(5 * a)
+        : 0.014 * sin(3 * a + 0.6) +
+          0.014 * cos(5 * a - 0.45) +
+          0.007 * sin(8 * a)
+      const angle = phase + 0.11 * sin(3 * a + 0.48)
+      const drape =
+        0.009 * cos(6 * angle + 0.75) + 0.006 * sin(9 * a - height * 3)
+      // Short creases start near the underarms and soften across the chest.
+      const crease =
+        smooth(0.25, 0.9, Math.abs(cos(a))) *
+        sin(19 * height + 2.5 * sin(3 * a)) *
+        (1 - smooth(0.08, 0.25, height))
+      const fold = drop * drape + 0.012 * crease
+      const bias = sleeve
+        ? 0
+        : 0.038 * cos(a) * sin(a + 0.8) * sin(drop * Math.PI)
+      const occlusion = sleeve ? 1 : 0.98 - 0.19 * smooth(0.12, 0.24, height)
+      return [
+        (width + fold) * signed(cos(a), 0.84),
+        height + drop * hem + bias,
+        (depth + fold) * signed(sin(a), 0.84),
+        tint(0xffffff, shade * occlusion * (1 + 8 * fold)),
+      ]
+    })
+    .geometry()
 }
 
-function sleeve() {
-  return new Sculpt()
-    .profile(
-      [
-        [-0.211, 0.144, 0.145, 0, 0, 0x898999],
-        [-0.22, 0.169, 0.178, 0, 0, 0xbab9c4],
-        [-0.212, 0.183, 0.192],
-        [-0.185, 0.181, 0.19],
-        [-0.18, 0.174, 0.184, 0, 0, 0xccc9d1],
-        [-0.174, 0.179, 0.188],
-        [-0.09, 0.179, 0.184],
-        [0.003, 0.176, 0.178],
-        [0.073, 0.166, 0.166],
-        [0.134, 0.128, 0.129],
-        [0.161, 0.069, 0.07],
-        [0.164, 0.018, 0.019],
-      ],
-      28,
-      0xffffff,
-      0.88,
-    )
-    .geometry()
+function tee() {
+  return jersey(
+    [
+      [-0.244, 0.298, 0.263, 0.41],
+      [-0.259, 0.361, 0.3, 0.67],
+      [-0.251, 0.383, 0.317, 0.94],
+      [-0.222, 0.382, 0.315],
+      [-0.176, 0.372, 0.308],
+      [-0.112, 0.375, 0.315],
+      [-0.049, 0.368, 0.314],
+      [0.026, 0.351, 0.294],
+      [0.092, 0.349, 0.273],
+      [0.165, 0.353, 0.254],
+      [0.212, 0.321, 0.235],
+      [0.253, 0.263, 0.208],
+      [0.271, 0.19, 0.161, 0.68],
+      [0.285, 0.184, 0.156],
+      [0.297, 0.163, 0.14],
+      [0.293, 0.132, 0.117, 0.85],
+      [0.278, 0.121, 0.108, 0.48],
+      [0.225, 0.11, 0.1, 0.22],
+    ],
+    64,
+  )
+}
+
+function sleeve(side) {
+  return jersey(
+    [
+      [-0.26, 0.149, 0.151, 0.34],
+      [-0.282, 0.195, 0.2, 0.58],
+      [-0.276, 0.209, 0.214, 0.93],
+      [-0.252, 0.212, 0.216],
+      [-0.195, 0.206, 0.215],
+      [-0.133, 0.198, 0.212],
+      [-0.064, 0.204, 0.208],
+      [0.012, 0.198, 0.198],
+      [0.079, 0.179, 0.18],
+      [0.131, 0.148, 0.147],
+      [0.163, 0.098, 0.099],
+      [0.174, 0.047, 0.051],
+    ],
+    36,
+    side,
+  )
 }
 
 const denim = 0x22232e,
@@ -177,7 +209,7 @@ function trouser(s) {
   return g.geometry()
 }
 
-export function createOutfit({ spine, head, sides, parts, bend }) {
+export function createOutfit({ spine, head, sides, parts, bend, gloss }) {
   const hat = head.getObjectByName('SantaHat')
   const cotton = fabric()
   const jeans = fabric()
@@ -203,6 +235,7 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
     for (const mesh of pieces[slot] ?? []) mesh.visible = !!active
   }
   return function dress({
+    glossy,
     skin,
     hairColor,
     shirt,
@@ -212,6 +245,7 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
     neck,
     hat: festive,
   }) {
+    gloss.value = glossy ? 1 : 0
     parts.HeadShell.material.color.set('#' + skin)
     parts.Torso.visible = !(shirt && pants)
     for (const { armMesh, legMesh } of sides) {
@@ -223,13 +257,13 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
     hat.visible = !!festive
     hat.scale.setScalar(hair ? 1.065 : 1)
     hat.position.y = hair ? 0.325 : 0.281
-    cotton.color.set(shirt === 'white' ? 0xf9fbff : 0x20212a)
+    cotton.color.set(shirt === 'white' ? 0xeff4ff : 0x22232d)
     show('shirt', shirt, () => [
       attach(spine, new T.Mesh(tee(), cotton)),
-      ...sides.map(({ armMesh, elbow }) =>
+      ...sides.map(({ s, armMesh, elbow }) =>
         fitted(
           armMesh,
-          sleeve(),
+          sleeve(s),
           cotton,
           Math.atan2(elbow.position.x, -elbow.position.y),
         ),
@@ -241,11 +275,27 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
     ])
     show('eyes', eyes, () => [attach(head, sunglasses())])
     show('neck', neck, () => [attach(spine, scarf())])
-    show('hair', hair, () => [attach(head, hairStyle())])
+    if (neck) pieces.neck[0].position.z = shirt ? 0.032 : 0
+    show('hair', hair, () => [
+      attach(
+        head,
+        new T.Mesh(
+          hairGeometry(hair),
+          paint({
+            rim: 0.22,
+            gloss: 0.074,
+            fragment:
+              'outgoingLight += .09*diffuseColor.rgb + edge*vec3(.042,.028,.056);',
+          }),
+        ),
+      ),
+    ])
     if (hair) {
       const [style] = pieces.hair
+      style.geometry = hairGeometry(hair)
       style.material.color.set('#' + hairColor)
-      if (festive) style.scale.set(0.93, 0.61, 0.945)
+      if (festive && hair === 'fluffy') style.scale.set(0.887, 0.49, 0.91)
+      else if (festive) style.scale.set(0.93, 0.61, 0.945)
       else style.scale.setScalar(1)
       style.position.y = festive ? 0.112 : 0
     }

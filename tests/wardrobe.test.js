@@ -98,3 +98,42 @@ test('equipping mid-dance shares the original limb bindings through locomotion',
     }
   }
 })
+
+test('old outfits default to matte, gloss and the second haircut survive a reload', () => {
+  assert.equal(readOutfit({ hair: 'wave' }).glossy, false)
+  const saved = { ...full, glossy: true, hair: 'fluffy' }
+  assert.deepEqual(readOutfit(JSON.parse(JSON.stringify(saved))), saved)
+  const { body, dress, parts } = createChibi()
+  const shader = { uniforms: {}, vertexShader: '', fragmentShader: '' }
+  parts.HeadShell.material.onBeforeCompile(shader)
+  dress(saved)
+  const hair = body.getObjectByName('hair')
+  const curls = hair.geometry
+  assert.equal(shader.uniforms.vinyl.value, 1)
+  dress(full)
+  assert.equal(shader.uniforms.vinyl.value, 0)
+  assert.notEqual(hair.geometry, curls)
+  dress({ ...saved, hat: null, hairColor: 'f97834' })
+  assert.equal(hair.geometry, curls)
+  assert.equal(hair.material.color.getHexString(), 'f97834')
+  assert.equal(hair.scale.y, 1)
+})
+
+test('haircuts are closed meshes with consistent triangle winding', () => {
+  const { body, dress } = createChibi()
+  for (const hair of ['wave', 'fluffy']) {
+    dress({ ...full, hair })
+    const geometry = body.getObjectByName('hair').geometry
+    const indices = geometry.index.array
+    const edges = new Set()
+    const count = geometry.attributes.position.count
+    for (let i = 0; i < indices.length; i += 3) {
+      for (let j = 0; j < 3; j++) {
+        const a = indices[i + j],
+          b = indices[i + ((j + 1) % 3)]
+        if (!edges.delete(b * count + a)) edges.add(a * count + b)
+      }
+    }
+    assert.equal(edges.size, 0, hair)
+  }
+})
