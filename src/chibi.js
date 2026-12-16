@@ -1,79 +1,161 @@
-import { createRig, animateRig } from './hero.js'
-import { smooth, sin, cos } from './mesh.js'
+import * as T from 'three'
+import { animateRig } from './hero.js'
+import { Sculpt, paint, signed, smooth, sin, cos } from './mesh.js'
 
-// Preserve the original closed surface and weights. Adjust the rest shape
-// before posing, blending each change out before it reaches the next joint.
-function tailor(geometry) {
-  const p = geometry.attributes.position
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i),
-      y = p.getY(i),
-      z = p.getZ(i)
-    const side = Math.sign(x),
-      width = Math.abs(x)
-    const trunk =
-      smooth(0.36, 0.78, y) *
-      (1 - smooth(1.09, 1.32, y)) *
-      (1 - smooth(0.28, 0.46, width))
-    const ankle = 1 - smooth(0.12, 0.31, y)
-    const hand = smooth(0.48, 0.62, width) * (1 - smooth(0.75, 0.93, y))
-    p.setXYZ(
-      i,
-      x * (1 - 0.135 * trunk) -
-        ankle * (x - 0.17 * side) * 0.16 -
-        hand * (x - 0.68 * side) * 0.23,
-      y + hand * (0.025 * (0.72 - y) - 0.018),
-      z * (1 - 0.16 * trunk) -
-        ankle * (z * 0.43 + 0.034) -
-        hand * (z - 0.066) * 0.31,
-    )
-  }
-  // Relax the old boot and mitten ridges across their incident triangles.
-  // No seams, extra limb meshes or changes to the bind weights.
-  const triangles = geometry.index.array
-  const neighbors = Array.from({ length: p.count }, () => [])
-  for (let j = 0; j < triangles.length; j += 3) {
-    const a = triangles[j],
-      b = triangles[j + 1],
-      c = triangles[j + 2]
-    neighbors[a].push(b)
-    neighbors[b].push(c)
-    neighbors[c].push(a)
-  }
-  const tip = []
-  for (let i = 0; i < p.count; i++) {
-    const y = p.getY(i),
-      x = Math.abs(p.getX(i))
-    const weight =
-      0.48 * (1 - smooth(0.18, 0.38, y)) +
-      0.33 * smooth(0.48, 0.64, x) * (1 - smooth(0.77, 0.97, y))
-    if (weight > 0) tip.push({ i, weight })
-  }
-  const prev = p.array.slice()
-  for (let pass = 0; pass < 9; pass++) {
-    prev.set(p.array)
-    for (const { i, weight } of tip) {
-      const ring = neighbors[i]
-      for (let k = 0; k < 3; k++) {
-        let sum = 0
-        for (const j of ring) sum += prev[3 * j + k]
-        p.array[3 * i + k] += weight * (sum / ring.length - prev[3 * i + k])
-      }
-    }
-  }
-  let floor = Infinity
-  for (const { i } of tip) floor = Math.min(floor, p.getY(i))
-  for (const { i } of tip)
-    p.setY(i, p.getY(i) - floor * (1 - smooth(0, 0.32, p.getY(i))))
-  geometry.computeVertexNormals()
+// Each outline describes height, half-width and depth. Curved transitions
+// between sections give the vinyl pieces broad faces and soft bevels.
+function shell(outline, power, shade) {
+  const path = new T.CatmullRomCurve3(
+    outline.map(([y, x, z = x]) => new T.Vector3(x, y, z)),
+  )
+  const rows = path.getPoints(outline === face ? 44 : 30)
+  const gold = new T.Color(0xffbd09)
+  const tone = new T.Color()
+  return new Sculpt()
+    .surface(rows.length, outline === face ? 56 : 36, (j, a) => {
+      const { x, y, z } = rows[j]
+      return [
+        x * signed(cos(a), power),
+        y,
+        z * signed(sin(a), power),
+        tone.copy(gold).multiplyScalar(shade(y)),
+      ]
+    })
+    .geometry()
 }
 
-export function createChibi(bytes) {
-  const rig = createRig(bytes)
-  const { body, spine, head, sides } = rig
-  tailor(body.geometry)
-  head.scale.setScalar(1.07)
-  const hero = animateRig(rig)
+const face = [
+  [-0.158, 0.047, 0.043],
+  [-0.148, 0.176, 0.156],
+  [-0.116, 0.286, 0.26],
+  [-0.049, 0.384, 0.354],
+  [0.058, 0.444, 0.407],
+  [0.19, 0.463, 0.428],
+  [0.31, 0.456, 0.423],
+  [0.398, 0.43, 0.398],
+  [0.494, 0.35, 0.315],
+  [0.52, 0.05, 0.05],
+]
+const chest = [
+  [-0.282, 0.044],
+  [-0.276, 0.155, 0.138],
+  [-0.243, 0.24, 0.204],
+  [-0.18, 0.285, 0.246],
+  [-0.076, 0.303, 0.254],
+  [0.061, 0.287, 0.237],
+  [0.172, 0.256, 0.212],
+  [0.235, 0.207, 0.178],
+  [0.267, 0.128, 0.108],
+  [0.271, 0.035],
+]
+const sleeve = [
+  [-0.451, 0.024],
+  [-0.441, 0.072],
+  [-0.41, 0.116],
+  [-0.356, 0.145],
+  [-0.271, 0.155, 0.16],
+  [-0.185, 0.15, 0.158],
+  [-0.091, 0.147, 0.154],
+  [0.007, 0.144, 0.148],
+  [0.078, 0.12],
+  [0.116, 0.074],
+  [0.13, 0.023],
+]
+const leg = [
+  [-0.47, 0.04],
+  [-0.465, 0.106, 0.115],
+  [-0.44, 0.144, 0.155],
+  [-0.389, 0.163, 0.177],
+  [-0.291, 0.169, 0.179],
+  [-0.165, 0.163, 0.168],
+  [-0.042, 0.158, 0.163],
+  [0.031, 0.137],
+  [0.087, 0.087],
+  [0.102, 0.024],
+]
+function joint(parent, name, x, y, z = 0) {
+  const b = new T.Bone()
+  b.name = name
+  b.position.set(x, y, z)
+  parent.add(b)
+  return b
+}
+
+// A limb is a detachable mesh with a two-bone bend. Its local rest axis
+// runs downwards, with a slight outward angle for the shoulders.
+function limb(parent, hinge, name, geometry, material, angle) {
+  const ids = [],
+    weights = [],
+    p = geometry.attributes.position
+  const mid = hinge.position.length()
+  for (let i = 0; i < p.count; i++) {
+    const w = smooth(mid - 0.15, mid + 0.15, -p.getY(i))
+    ids.push(0, 1, 0, 0)
+    weights.push(1 - w, w, 0, 0)
+  }
+  geometry.rotateZ(angle)
+  geometry.setAttribute('skinIndex', new T.Uint16BufferAttribute(ids, 4))
+  geometry.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4))
+  const part = new T.SkinnedMesh(geometry, material)
+  part.name = name
+  part.castShadow = part.receiveShadow = true
+  part.frustumCulled = false
+  parent.add(part)
+  parent.updateWorldMatrix(true, true)
+  part.bind(new T.Skeleton([parent, hinge]))
+  return part
+}
+
+export function createChibi() {
+  const material = paint({
+    rim: 0.35,
+    gloss: 0.16,
+    fragment: `
+ outgoingLight.g*=.77+.23*smoothstep(.25,1.,outgoingLight.r);
+ outgoingLight+=vec3(.12,.022,.002)+edge*vec3(.14,.11,.014);`,
+  })
+  const body = new T.Group()
+  body.name = 'Rick'
+  const hips = joint(body, 'Hips', 0, 0.47)
+  const spine = joint(hips, 'Chest', 0, 0.215)
+  const head = joint(spine, 'Head', 0, 0.545)
+  head.scale.setScalar(1.285)
+  const parts = {}
+  function solid(parent, name, profile, power, shade) {
+    const mesh = new T.Mesh(shell(profile, power, shade), material)
+    mesh.name = name
+    mesh.castShadow = mesh.receiveShadow = true
+    parent.add(mesh)
+    parts[name] = mesh
+  }
+  solid(head, 'HeadShell', face, 0.86, (y) => 1 - 0.36 * smooth(0.27, 0.413, y))
+  solid(spine, 'Torso', chest, 0.87, (y) => 1 - 0.44 * smooth(0.04, 0.28, y))
+  const sides = [-1, 1].map((s) => {
+    const id = s === 1 ? '.L' : '.R'
+    const arm = joint(spine, 'UpperArm' + id, s * 0.34, 0.129)
+    const elbow = joint(arm, 'Elbow' + id, s * 0.139, -0.17)
+    const thigh = joint(hips, 'Thigh' + id, s * 0.176, 0)
+    const knee = joint(thigh, 'Knee' + id, 0, -0.224, 0.009)
+    const foot = joint(knee, 'Foot' + id, 0, -0.172, -0.009)
+    parts['Arm' + id] = limb(
+      arm,
+      elbow,
+      'Arm' + id,
+      shell(sleeve, 0.91, (y) => 1 - 0.32 * smooth(-0.15, 0.135, y)),
+      material,
+      s * Math.atan2(0.139, 0.17),
+    )
+    parts['Leg' + id] = limb(
+      thigh,
+      knee,
+      'Leg' + id,
+      shell(leg, 0.83, (y) => 1 - 0.42 * smooth(-0.18, 0.08, y)),
+      material,
+      0,
+    )
+    return { s, arm, elbow, thigh, knee, foot }
+  })
+  const hero = animateRig({ body, hips, spine, head, sides })
 
   // Keep the lower body in the grounded rest pose. The rib cage leads
   // the inhale; shoulders, head and sleeves follow on slightly later beats.
@@ -95,7 +177,7 @@ export function createChibi(bytes) {
       1 + 0.044 * inhale + 0.034 * bounce,
       1 + 0.039 * inhale,
     )
-    spine.position.y = 0.27 + 0.011 * shoulder - 0.009 * emote
+    spine.position.y = 0.215 + 0.011 * shoulder - 0.009 * emote
     spine.rotation.set(
       0.025 - 0.027 * inhale + 0.054 * emote,
       0.041 * sway + 0.25 * groove,
@@ -115,5 +197,5 @@ export function createChibi(bytes) {
       elbow.rotation.x = -0.14 - 0.04 * shoulder - 0.63 * lift
     }
   }
-  return { ...hero, preview }
+  return { ...hero, preview, parts }
 }

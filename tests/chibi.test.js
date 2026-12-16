@@ -1,46 +1,64 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
-import { Vector3 } from 'three'
+import { Box3, Vector3 } from 'three'
 import { createChibi } from '../src/chibi.js'
-const load = () =>
-  createChibi(Uint8Array.from(readFileSync('src/body.bin')).buffer)
-test('Lobby uses the original indexed skin with fixed leg tips during breathing and emotes', () => {
-  const { body, preview } = load()
-  assert.ok(body.isSkinnedMesh)
-  const geometry = body.geometry
-  assert.equal(
-    geometry.attributes.position.count,
-    readFileSync('src/body.bin').readUInt16LE(),
-  )
-  const samples = []
-  for (let i = 0; i < geometry.attributes.position.count; i++)
-    if (geometry.attributes.position.getY(i) < 0.035) samples.push(i)
-  assert.ok(samples.length > 2)
-  let ground
-  const head = body.getObjectByName('Head'),
-    heights = []
-  for (let i = 0; i < 240; i++) {
-    preview(i / 10, 0.1)
-    body.updateMatrixWorld(true)
-    ground ??= samples.map((i) => body.getVertexPosition(i, new Vector3()))
-    samples.forEach((n, j) =>
-      assert.ok(
-        body.getVertexPosition(n, new Vector3()).distanceTo(ground[j]) < 1e-5,
-      ),
-    )
-    if (i < 100) heights.push(head.getWorldPosition(new Vector3()).y)
+
+function bounds(part) {
+  const box = new Box3()
+  const point = new Vector3()
+  for (let i = 0; i < part.geometry.attributes.position.count; i++) {
+    part.getVertexPosition(i, point).applyMatrix4(part.matrixWorld)
+    box.expandByPoint(point)
   }
-  assert.ok(Math.max(...heights) - Math.min(...heights) > 0.04)
+  return box
+}
+
+test('Rick has six separate meshes, a floating head and substantial limbs', () => {
+  const { body, parts, preview } = createChibi()
+  preview(0, 0)
+  body.updateMatrixWorld(true)
+  assert.equal(new Set(Object.values(parts)).size, 6)
+  const width = (p) => bounds(parts[p]).getSize(new Vector3()).x
+  assert.ok(width('HeadShell') > 1.8 * width('Torso'))
+  assert.ok(bounds(parts.HeadShell).min.y > bounds(parts.Torso).max.y)
+  for (const id of ['.L', '.R']) {
+    assert.ok(width('Arm' + id) > 0.48 * width('Torso'))
+    assert.ok(width('Leg' + id) > 0.51 * width('Torso'))
+  }
 })
-test('Short emote blends back into an idle pose', () => {
-  const { body, preview } = load()
-  const arm = body.getObjectByName('UpperArm.L')
+test('Breathing and occasional gestures leave both legs planted', () => {
+  const { body, parts, preview } = createChibi()
+  const heights = []
   let raised = false
   for (let i = 0; i < 230; i++) {
     preview(i / 10, 0.1)
+    body.updateMatrixWorld(true)
+    const arm = body.getObjectByName('UpperArm.L')
     if (i < 140 || i > 175) assert.ok(arm.rotation.z < -0.3)
     else if (arm.rotation.z > 0) raised = true
+    if (i < 100)
+      heights.push(
+        body.getObjectByName('Head').getWorldPosition(new Vector3()).y,
+      )
+    if (i % 10 === 0)
+      for (const leg of [parts['Leg.L'], parts['Leg.R']])
+        assert.ok(Math.abs(bounds(leg).min.y) < 0.005)
   }
   assert.ok(raised)
+  assert.ok(Math.max(...heights) - Math.min(...heights) > 0.04)
+})
+test('Individual skinned parts follow the player through turns, swimming and carrying', () => {
+  const { body, parts, animate } = createChibi()
+  for (let i = 0; i < 100; i++) {
+    body.position.set(i / 8, 0, -i / 6)
+    body.rotation.y = i / 12
+    animate(i / 60, 1 / 60, 1, i > 50, i > 25 && i < 75 ? 1 : 0, 1, 0.4, 0.7)
+    body.updateMatrixWorld(true)
+    for (const limb of Object.values(parts).filter((m) => m.isSkinnedMesh)) {
+      const p = limb
+        .getVertexPosition(i, new Vector3())
+        .applyMatrix4(limb.matrixWorld)
+      assert.ok(p.distanceTo(body.position) < 1.65)
+    }
+  }
 })

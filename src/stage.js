@@ -1,13 +1,10 @@
 import * as T from 'three'
 import { createChibi } from './chibi.js'
-import binary from './body.bin?url&inline'
 const canvas = document.querySelector('#stage canvas')
 const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
 const scene = new T.Scene(),
   camera = new T.OrthographicCamera(-2, 2, 3, -0.5, 0.1, 40)
-const hero = createChibi(
-  Uint8Array.from(atob(binary.split(',')[1]), (c) => c.charCodeAt(0)).buffer,
-)
+const hero = createChibi()
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const sun = new T.DirectionalLight(0xffedbd, 2.46)
 sun.position.set(-6, 10, 4)
@@ -44,9 +41,9 @@ new ResizeObserver(() => {
   if (!h) return
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
   renderer.setSize(w, h, false)
-  camera.left = (-1.57 * w) / h
+  camera.left = (-1.665 * w) / h
   camera.right = -camera.left
-  camera.top = 2.86
+  camera.top = 3.05
   camera.bottom = -0.28
   camera.updateProjectionMatrix()
 }).observe(canvas)

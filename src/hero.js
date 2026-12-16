@@ -114,6 +114,7 @@ export function createHero(bytes) {
 
 export function animateRig({ body, hips, spine, head, sides }) {
   const flexHat = santaHat(head)
+  const standingHeight = hips.position.y
   const swimArm = new T.Quaternion(),
     swimElbow = new T.Quaternion(),
     invSpine = new T.Quaternion()
@@ -151,7 +152,7 @@ export function animateRig({ body, hips, spine, head, sides }) {
       (0.061 * bounce + 0.012) * run -
       0.036 * Math.abs(kick) +
       swim * (0.037 * push + 0.017 * sin(t * 2.6))
-    hips.position.set(-0.046 * run * cos(step), 0.68 + lift, 0)
+    hips.position.set(-0.046 * run * cos(step), standingHeight + lift, 0)
     hips.rotation.set(
       0.023 * run * bounce + 0.72 * lean,
       -0.154 * wave * run * (0.4 + 0.6 * free),

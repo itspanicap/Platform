@@ -54,7 +54,8 @@ const fadeTrees = decorate(scene)
 const bytes = Uint8Array.from(atob(binary.split(',')[1]), (s) =>
   s.charCodeAt(0),
 ).buffer
-const hero = createChibi(bytes)
+const hero = createChibi()
+const carriedScale = 0.78
 const capacity = 5
 const ui = hud(capacity)
 scene.add(hero.body)
@@ -220,7 +221,7 @@ function frame(dt) {
       target.copy(b.slot.mesh.position)
       m.position.lerpVectors(b.from, target, f)
       m.position.y += sin(Math.PI * f) * 1.1
-      m.scale.setScalar(0.86 + (b.slot.size - 0.86) * f)
+      m.scale.setScalar(carriedScale + (b.slot.size - carriedScale) * f)
       m.rotation.y = b.initialYaw + (b.slot.mesh.rotation.y - b.initialYaw) * f
       if (f === 1) {
         b.state = 'cooldown'
@@ -242,15 +243,17 @@ function frame(dt) {
       pose.wave * i * 0.017 -
       pose.turn * (0.073 + i * 0.052)
     const f = smooth(0, 0.255, b.timer)
+    // Rest the base on the forearms and clear the larger head above it.
+    const reach = 0.615 + pose.reach + 0.16 * Math.min(i, 2) + 0.032 * i
     target.set(
-      x + (0.648 + pose.reach + 0.047 * i) * sin(yaw) + wave * cos(yaw),
-      y + 1.012 + pose.lift + i * 0.598 + 0.133 * swim,
-      z + (0.648 + pose.reach + 0.047 * i) * cos(yaw) - wave * sin(yaw),
+      x + reach * sin(yaw) + wave * cos(yaw),
+      y + 0.623 + pose.lift + i * 0.545 + 0.24 * swim,
+      z + reach * cos(yaw) - wave * sin(yaw),
     )
     m.position.lerpVectors(b.from, target, f)
     m.position.y += sin(Math.PI * f) * 0.27
     m.rotation.set(0.015 * pose.wave, yaw, -wave * 0.45, 'YXZ')
-    m.scale.setScalar(0.86)
+    m.scale.setScalar(carriedScale)
   })
   if (stack.length && padDist < delivery.r) {
     for (const [i, b] of stack.entries()) {
