@@ -121,7 +121,6 @@ async function navigate(next) {
   resetCatalog()
   resetCloset()
   const dressing = next === 'wardrobe'
-  $('#editor').hidden = true
   $('#closet').hidden = !dressing
   catalog.hidden = dressing
   $('#hanger').hidden = dressing
@@ -148,7 +147,6 @@ $('#hanger').onclick = () => go('wardrobe')
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return
   if (!$('#profile').hidden) closeProfile()
-  else if (!$('#editor').hidden) $('#done').click()
   else if (route === 'wardrobe') back()
 })
 const shelf = $('#shelf')
@@ -248,58 +246,5 @@ for (let i = 0; i < 23; i++) {
   $('#stars').append(particle)
 }
 
-const settings = JSON.parse(localStorage.getItem('rick-preview') || '{}')
-const defaults = {}
-function publish() {
-  localStorage.setItem('rick-preview', JSON.stringify(settings))
-  window.rickPreview = settings
-}
-for (const [key, title, min, max] of [
-  ['arms', 'Длина рук', 75, 135],
-  ['legs', 'Длина ног', 75, 135],
-  ['armAngle', 'Развод рук', -12, 40],
-  ['legAngle', 'Развод ног', -4, 24],
-  ['armOffset', 'Сдвиг рук', -25, 45],
-  ['legOffset', 'Сдвиг ног', -15, 45],
-  ['armWidth', 'Толщина рук', 75, 130],
-  ['legWidth', 'Толщина ног', 75, 115],
-  ['torso', 'Высота торса', 80, 120],
-  ['head', 'Голова', 80, 115],
-]) {
-  const angle = key.endsWith('Angle')
-  defaults[key] = min < 0 ? 0 : 100
-  const label = document.createElement('label')
-  label.innerHTML =
-    title +
-    '<output></output><input type="range" min="' +
-    min +
-    '" max="' +
-    max +
-    '">'
-  const slider = label.querySelector('input')
-  slider.value = settings[key] ?? defaults[key]
-  slider.oninput = () => {
-    settings[key] = Number(slider.value)
-    label.querySelector('output').textContent =
-      slider.value + (angle ? '°' : '%')
-    publish()
-  }
-  slider.oninput()
-  slider.dataset.key = key
-  $('#sliders').append(label)
-}
-$('#reset').onclick = () =>
-  document.querySelectorAll('#sliders input').forEach((el) => {
-    el.value = defaults[el.dataset.key]
-    el.oninput()
-  })
-$('#tune').onclick = () => {
-  closet.hidden = true
-  $('#editor').hidden = false
-}
-$('#done').onclick = () => {
-  closet.hidden = false
-  $('#editor').hidden = true
-}
 navigate(current())
 import('./stage.js')

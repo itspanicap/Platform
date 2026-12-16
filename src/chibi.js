@@ -116,7 +116,7 @@ export function createChibiRig() {
   })
   const body = new T.Group()
   body.name = 'Rick'
-  const hips = joint(body, 'Hips', 0, 0.5452)
+  const hips = joint(body, 'Hips', 0, 0.5495)
   const spine = joint(hips, 'Chest', 0, 0.23)
   const head = joint(spine, 'Head', 0, 0.56)
   head.scale.setScalar(1.285)
@@ -170,23 +170,23 @@ export function createChibi() {
   const { body, hips, spine, head, sides, parts } = createChibiRig()
   const hero = animateRig({ body, hips, spine, head, sides })
 
-  // Temporary wardrobe edits only change the preview meshes.
-  const rest = new Map()
-  function resize(part, angle, length, width) {
-    const geo = part.geometry
-    const key = length + ':' + width
-    if (rest.get(part)?.key === key) return
-    const original = rest.get(part)?.original ?? geo.clone()
-    geo
-      .copy(original)
-      .rotateZ(-angle)
-      .scale(width, length, width)
-      .rotateZ(angle)
-    rest.set(part, { original, key })
+  const spread = (4 * Math.PI) / 180
+  const armSpread = (6 * Math.PI) / 180
+  for (const { s, arm, thigh } of sides) {
+    arm.position.x = s * 0.34 * 0.91
+    thigh.position.x = s * 0.176 * 0.85
+  }
+  function animate(...args) {
+    const pose = hero.animate(...args)
+    for (const { s, arm, thigh } of sides) {
+      arm.rotation.z += s * armSpread
+      thigh.rotation.z = s * spread
+    }
+    return pose
   }
   // The rib cage leads
   // the inhale; shoulders, head and sleeves follow on slightly later beats.
-  function preview(t, dt, look = 0, quiet = false, options = {}) {
+  function preview(t, dt, look = 0, quiet = false) {
     hero.animate(t, dt, 0, false, 0, 0, 0, 0)
     const phase = t * 1.84 + 0.12 * sin(t * 0.84)
     const inhale = sin(phase)
@@ -215,59 +215,24 @@ export function createChibi() {
       0.065 * sin(t * 0.81) + look * 0.69 - 0.14 * groove,
       0.021 * sin(t * 1.28) - 0.102 * emote * sin(beat - 0.65),
     )
-    const {
-      arms = 100,
-      legs = 100,
-      armWidth = 100,
-      legWidth = 100,
-      armAngle = 0,
-      legAngle = 0,
-      armOffset = 0,
-      legOffset = 0,
-      head: headSize = 100,
-      torso = 100,
-    } = options
-    const spread = (legAngle * Math.PI) / 180
-    parts.Torso.scale.y = (1.055 * torso) / 100
-    spine.position.y += 0.0029 * (torso - 100)
-    head.scale.setScalar((1.285 * headSize) / 100)
-    head.position.y = 0.56 + 0.00285 * (torso - 100) + 0.002 * (headSize - 100)
     hips.position.x = 0.076 * groove
     hips.position.y =
-      (0.5452 * legs) / 100 -
-      0.37 * (1 - cos(spread)) -
-      0.019 * emote * (1 + cos(2 * beat))
+      0.5495 - 0.37 * (1 - cos(spread)) - 0.019 * emote * (1 + cos(2 * beat))
     for (const { s, arm, elbow, thigh, knee } of sides) {
-      const id = s === 1 ? '.L' : '.R'
-      resize(
-        parts['Arm' + id],
-        s * Math.atan2(0.139, 0.17),
-        arms / 100,
-        armWidth / 100,
-      )
-      resize(parts['Leg' + id], 0, legs / 100, legWidth / 100)
-      thigh.position.x = (s * 0.176 * (legWidth + legOffset)) / 100
       const step = Math.max(0, -s * groove) ** 2
       const bend = 0.34 * emote * cos(beat) ** 2
       thigh.rotation.z = s * spread - 0.14 * groove + s * 0.22 * step
       thigh.rotation.x = -bend - 0.83 * step
       knee.rotation.x = 0.045 + 2 * bend + 1.06 * step
       thigh.position.y = 0.074 * step
-      arm.position.y = 0.14 + 0.0014 * (torso - 100)
-      arm.position.x =
-        s * (0.34 + 0.0034 * armOffset + 0.0013 * (armWidth - 100))
       const lift = emote * (0.5 + 0.5 * s * sin(beat - 0.48))
       arm.rotation.z =
         s *
-        ((armAngle * Math.PI) / 180 -
-          0.432 +
-          0.032 * shoulder +
-          0.057 * s * sway +
-          0.73 * lift)
+        (armSpread - 0.432 + 0.032 * shoulder + 0.057 * s * sway + 0.73 * lift)
       arm.rotation.x =
         -0.04 + 0.042 * sin(phase - 0.65) + 0.04 * s * sway - 0.51 * lift
       elbow.rotation.x = -0.14 - 0.04 * shoulder - 0.63 * lift
     }
   }
-  return { ...hero, preview, parts }
+  return { body, animate, preview, parts }
 }

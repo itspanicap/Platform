@@ -34,7 +34,8 @@ test('Feet stay planted at rest and alternate during gestures', () => {
     preview(i / 10, 0.1)
     body.updateMatrixWorld(true)
     const arm = body.getObjectByName('UpperArm.L')
-    if (i < 140 || i > 175) assert.ok(arm.rotation.z < -0.3)
+    if (i < 140 || i > 175)
+      assert.ok(Math.abs(arm.rotation.z + 0.432 - Math.PI / 30) < 0.091)
     else if (arm.rotation.z > 0) raised = true
     if (i < 100)
       heights.push(

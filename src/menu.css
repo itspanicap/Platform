@@ -565,57 +565,59 @@ nav,
   opacity: 1;
   pointer-events: auto;
 }
+
+/* Keep the same animation alive until the whole layer is invisible. */
+#load {
+  visibility: hidden;
+  transition:
+    opacity 0.33s,
+    visibility 0s 0.33s;
+}
+.loading #load {
+  visibility: visible;
+  transition-delay: 0s;
+}
 .orbit {
   position: relative;
-  width: clamp(54px, 8cqh, 82px);
-  aspect-ratio: 1;
+  width: 50px;
+  height: 50px;
+  animation: orbit 1.48s linear infinite;
 }
 .orbit i {
   position: absolute;
-  width: 100%;
-  height: 100%;
+  inset: 0;
   rotate: calc(var(--i) * 60deg);
 }
 .orbit i:before {
   content: '';
   position: absolute;
-  width: 19%;
-  height: 19%;
-  left: 40.5%;
-  top: 40.5%;
+  top: 0;
+  left: 20px;
+  width: 10px;
+  height: 10px;
+  background: white;
   border-radius: 50%;
-  background: #fff;
-  transform: translateY(-190%);
-}
-.loading .orbit {
-  animation: orbit 2.4s linear infinite;
-}
-.loading .orbit i:before {
-  animation: pulseDot 1.2s cubic-bezier(0.45, 0, 0.3, 1) infinite;
-  animation-delay: calc(var(--i) * -0.2s);
+  animation: breatheDot 1.1s ease-in-out infinite;
+  animation-delay: calc(var(--i) * -0.183333s);
 }
 @keyframes orbit {
   to {
     transform: rotate(360deg);
   }
 }
-@keyframes pulseDot {
+@keyframes breatheDot {
   0%,
   100% {
-    transform: translateY(-195%) scale(0.62);
-    opacity: 0.5;
+    transform: translateY(3px) scale(0.5);
+    opacity: 0.32;
   }
-  38% {
-    transform: translateY(-44%) scale(1.13);
+  50% {
+    transform: scale(1.08);
     opacity: 1;
-  }
-  65% {
-    transform: translateY(-208%) scale(0.95);
-    opacity: 0.95;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .loading .orbit i:before {
+  .orbit {
     animation: none;
   }
 }
@@ -779,55 +781,6 @@ nav,
     border-radius: 30%;
   }
 }
-#lobby #tune,
-.editbar button {
-  font-size: clamp(13px, 1.15cqw, 20px);
-  background: #ffffff14;
-  padding: 0.65em 1em;
-  letter-spacing: 0;
-}
-#tune {
-  margin-left: auto;
-}
-#editor {
-  padding: 2cqh 1cqw 3cqh var(--left);
-  overflow: auto;
-  align-self: center;
-  max-height: 100%;
-  scrollbar-width: none;
-}
-.editbar,
-#sliders label,
-#leave div {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-#sliders {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2cqh 1.2cqw;
-  margin-top: 2cqh;
-}
-#sliders label {
-  flex-wrap: wrap;
-  background: #ffffff0b;
-  border-radius: 17px;
-  padding: 1.65cqh 1.2cqw;
-  font-size: clamp(12px, 1.4cqw, 21px);
-}
-#sliders output {
-  font-variant-numeric: tabular-nums;
-  color: #ffcf65;
-}
-#lobby #sliders input {
-  appearance: auto;
-  accent-color: white;
-  width: 100%;
-  height: clamp(23px, 4.2cqh, 40px);
-  margin: 0;
-  touch-action: none;
-}
 #profile {
   animation: veilIn 0.23s both;
 }
@@ -907,76 +860,22 @@ nav,
   background: #eb3946;
   color: white;
 }
-@container (max-height:420px) {
-  #editor {
-    padding-block: 1cqh;
-  }
-  .editbar button {
-    padding: 0.4em 0.85em;
-  }
-  #sliders {
-    gap: 1cqh 1cqw;
-    margin-top: 1cqh;
-  }
-  #sliders label {
-    padding: 0.95cqh 1.2cqw;
-  }
-  #leave img {
-    width: 36px;
-  }
+
+#leave div {
+  display: flex;
+  gap: 10px;
 }
-#sliders,
-#sliders label,
-#sliders input {
-  min-width: 0;
+#leave img {
+  width: clamp(74px, 21cqh, 118px);
+  height: auto;
+  display: block;
+  margin: auto;
 }
-#lobby .editbar button {
-  padding: 0.55em 0.95em;
-  background: #ffffff12;
-}
-#lobby #editor {
-  padding-left: max(3.5cqw, var(--l));
-}
-@container (max-height:480px) {
-  #lobby #editor {
-    padding-block: 0;
+@container (max-height:370px) {
+  #leave p {
+    margin-bottom: 12px;
   }
-  #lobby .editbar button {
-    padding: 0.27em 0.8em;
-  }
-  #sliders label {
-    padding: 0.55cqh 1.2cqw;
-  }
-  #lobby #sliders input {
-    height: clamp(18px, 5.7cqh, 25px);
-  }
-}
-#lobby #editor {
-  padding-block: 0;
-  min-height: 0;
-}
-#sliders {
-  gap: 1.25cqh 1.2cqw;
-  margin-top: 1.25cqh;
-}
-#sliders label {
-  padding: 1.1cqh 1.2cqw;
-}
-@container (max-height:540px) {
-  #sliders label {
-    display: grid;
-    grid-template-columns: auto 1fr auto;
-    gap: 5px;
-    padding: 1.2cqh 1cqw;
-    font-size: clamp(10px, 1.42cqw, 14px);
-  }
-  #sliders output {
-    grid-column: 3;
-    grid-row: 1;
-  }
-  #lobby #sliders input {
-    grid-column: 2;
-    grid-row: 1;
-    height: 7.4cqh;
+  #profile dialog {
+    padding: 14px 22px;
   }
 }

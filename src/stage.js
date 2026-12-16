@@ -96,25 +96,7 @@ function loop(now) {
     )
   gaze = T.MathUtils.damp(gaze, look, 4, dt)
   hero.body.rotation.y = T.MathUtils.damp(hero.body.rotation.y, yaw, 14, dt)
-  const editing = !document.getElementById('editor').hidden
-  const settings = window.rickPreview
-  hero.preview(
-    editing ? 0 : time,
-    dt,
-    editing ? 0 : gaze,
-    reduced.matches,
-    settings,
-  )
-  const extra =
-    0.00545 * (settings.legs - 100) +
-    0.0058 * (settings.torso - 100) +
-    0.017 * (settings.head - 100)
-  camera.top = 3.15 + Math.max(0, extra - 0.08)
-  camera.right =
-    ((camera.top - camera.bottom) * canvas.clientWidth) /
-    (2 * canvas.clientHeight)
-  camera.left = -camera.right
-  camera.updateProjectionMatrix()
+  hero.preview(time, dt, gaze, reduced.matches)
   renderer.render(scene, camera)
   canvas.classList.add('ready')
 }
