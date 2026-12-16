@@ -30,6 +30,13 @@ document
   .querySelectorAll('[data-icon]')
   .forEach((b) => b.insertAdjacentHTML('afterbegin', icon(b.dataset.icon)))
 setupDisplay()
+document.querySelectorAll('#app button').forEach((button) => {
+  button.tabIndex = -1
+})
+document.addEventListener('keydown', (event) => {
+  if (event.key !== ' ' && event.key !== 'Enter') return
+  if (event.target.closest('#app button')) event.preventDefault()
+})
 document.addEventListener('dragstart', (e) => {
   if (!e.target.closest('input')) e.preventDefault()
 })
@@ -63,7 +70,7 @@ function render(favorites) {
     if (favorites && !liked.has(i)) return
     const card = document.createElement('article')
     card.style.setProperty('--delay', grid.childElementCount * 55 + 'ms')
-    card.innerHTML = `<button class="game"><div class="cover"><span class="art" style="background-image:url(./${i}.webp)"></span>${icon('play')}</div><strong>${title}</strong><small>${n.toLocaleString('ru-RU')} онлайн</small></button><button class="like" aria-label="В избранное — ${title}" aria-pressed="${liked.has(i)}">${icon('heart')}</button>`
+    card.innerHTML = `<button tabindex="-1" class="game"><div class="cover"><span class="art" style="background-image:url(./${i}.webp)"></span>${icon('play')}</div><strong>${title}</strong><small>${n.toLocaleString('ru-RU')} онлайн</small></button><button tabindex="-1" class="like" aria-label="В избранное — ${title}" aria-pressed="${liked.has(i)}">${icon('heart')}</button>`
     const button = card.firstElementChild
     let pressedAt = null
     button.onpointerdown = (e) => {
@@ -183,6 +190,7 @@ for (const [title, colors] of [
   const row = group.lastChild
   colors.split(' ').forEach((hex, i) => {
     const swatch = document.createElement('button')
+    swatch.tabIndex = -1
     swatch.style.setProperty(
       '--delay',
       (i % 8) * 15 + Math.floor(i / 8) * 35 + 'ms',
@@ -220,6 +228,7 @@ document.querySelectorAll('.categories button').forEach((category, index) => {
     if (colors) return
     for (let i = 0; i < 20; i++) {
       const slot = document.createElement('button')
+      slot.tabIndex = -1
       slot.setAttribute(
         'aria-label',
         category.textContent.trim() + ', праздничная шапка ' + (i + 1),

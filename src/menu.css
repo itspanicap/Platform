@@ -88,9 +88,8 @@ body {
       color 0.25s,
       transform 0.42s var(--spring);
   }
-  button:focus-visible {
-    outline: 2px solid white;
-    outline-offset: 2px;
+  button:focus {
+    outline: none;
   }
   button:active {
     transform: scale(0.9);
