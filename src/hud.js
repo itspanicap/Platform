@@ -10,7 +10,10 @@ export function hud(limit) {
     [latin, 'U+0000-024F, U+2000-206F'],
     [cyrillic, 'U+0400-045F, U+0490-0491, U+2116'],
   ]) {
-    const face = new FontFace('Montserrat', 'url(' + font + ')', { weight: '900', unicodeRange })
+    const face = new FontFace('Montserrat', 'url(' + font + ')', {
+      weight: '900',
+      unicodeRange,
+    })
     document.fonts.add(face)
     face.load().catch(console.warn)
   }
@@ -24,13 +27,20 @@ export function hud(limit) {
       node.previousElementSibling.animate(
         [
           { transform: 'rotate(-15deg)' },
-          { transform: 'rotate(22deg) scale(1.4)', filter: 'brightness(1.7) drop-shadow(0 0 8px gold)' },
+          {
+            transform: 'rotate(22deg) scale(1.4)',
+            filter: 'brightness(1.7) drop-shadow(0 0 8px gold)',
+          },
           { transform: 'rotate(0)' },
         ],
         { duration: 430 },
       )
     node.parentElement.animate?.(
-      [{ transform: 'scale(1)' }, { transform: 'scale(1.14)' }, { transform: 'scale(1)' }],
+      [
+        { transform: 'scale(1)' },
+        { transform: 'scale(1.14)' },
+        { transform: 'scale(1)' },
+      ],
       { duration: 260 },
     )
   }
@@ -42,7 +52,7 @@ export function hud(limit) {
   }
 
   const totals = types.map(() => 0)
-  const canvas = document.querySelector('canvas')
+  const canvas = document.querySelector('#world canvas')
   const overlay = document.getElementById('overlay')
   const toolbar = document.getElementById('hud')
   const items = document.getElementById('items')
@@ -78,8 +88,12 @@ export function hud(limit) {
       ['Собери полную стопку', best, limit],
       ['Доставь все виды подарков', found, types.length],
     ]
-    const completed = goals.filter(([, value, target]) => value >= target).length
-    document.getElementById('panelIcon').className = album ? 'sprite book' : 'sprite cup'
+    const completed = goals.filter(
+      ([, value, target]) => value >= target,
+    ).length
+    document.getElementById('panelIcon').className = album
+      ? 'sprite book'
+      : 'sprite cup'
     document.getElementById('heading').textContent = button.textContent.trim()
     document.getElementById('progress').textContent = album
       ? found + ' / ' + types.length
@@ -112,10 +126,16 @@ export function hud(limit) {
       closingFrom = transitionBlur(0, 175)
       const panel = overlay.querySelector('section')
       const exit = panel.animate(
-        [{ transform: getComputedStyle(panel).transform }, { transform: 'translateY(.52em) scale(.78)' }],
+        [
+          { transform: getComputedStyle(panel).transform },
+          { transform: 'translateY(.52em) scale(.78)' },
+        ],
         { duration: 175, easing: 'ease-in' },
       )
-      overlay.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 175, easing: 'ease-in' })
+      overlay.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 175,
+        easing: 'ease-in',
+      })
       await exit.finished.catch(() => {})
     }
     blur?.cancel()
@@ -134,7 +154,7 @@ export function hud(limit) {
     if (e.target === overlay) hide()
   }
   addEventListener('keydown', (e) => {
-    if (!overlay.hidden && e.key === 'Escape') hide()
+    if (!overlay.closest('[hidden]') && e.key === 'Escape') hide()
   })
   let previous = 0
   return {
@@ -163,7 +183,10 @@ export function hud(limit) {
               cell.animate(
                 [
                   { transform: 'scale(1)' },
-                  { transform: 'translateY(-45%) scale(0)', marginInline: '-.595em' },
+                  {
+                    transform: 'translateY(-45%) scale(0)',
+                    marginInline: '-.595em',
+                  },
                 ],
                 {
                   duration: 180,

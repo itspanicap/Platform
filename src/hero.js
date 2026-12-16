@@ -4,7 +4,10 @@ import { santaHat } from './hat.js'
 
 export function createRig(bytes, neighbor = false) {
   const count = new Uint16Array(bytes, 0, 1)[0]
-  const pos = Float32Array.from(new Int16Array(bytes, 2, 3 * count), (i) => i / 12000)
+  const pos = Float32Array.from(
+    new Int16Array(bytes, 2, 3 * count),
+    (i) => i / 12000,
+  )
   // Tuck the hidden crown under the fixed cuff. This preserves the closed
   // surface and keeps the head inside the hat through every cloth pose.
   for (let j = 0; j < pos.length; j += 3) {
@@ -65,7 +68,8 @@ export function createRig(bytes, neighbor = false) {
       base = pos[i] < 0 ? 3 : 8
     // Lock the ribs to the chest and start the blend only inside the socket.
     // The inside elbow and forearm are separated from the trunk in the bind pose.
-    const arm = y < 0.5 ? 0 : smooth(0.306, 0.403, x) * (1 - smooth(1.247, 1.309, y))
+    const arm =
+      y < 0.5 ? 0 : smooth(0.306, 0.403, x) * (1 - smooth(1.247, 1.309, y))
     if (neighbor) {
       const c = new T.Color(arm > 0.5 && y < 0.882 ? 0xff4028 : 0x14cde4)
       colors.push(c.r, c.g, c.b)
@@ -74,7 +78,9 @@ export function createRig(bytes, neighbor = false) {
     const neck = smooth(1.204, 1.37, y)
     const upper = smooth(0.72, 1.1, y)
     const elbow =
-        1 - smooth(0.878, 0.951, y) * (1 - smooth(-0.096, 0.095, (x - 0.535) * 0.63 - (y - 0.971) * 0.78)),
+        1 -
+        smooth(0.878, 0.951, y) *
+          (1 - smooth(-0.096, 0.095, (x - 0.535) * 0.63 - (y - 0.971) * 0.78)),
       knee = 1 - smooth(0.26, 0.48, y),
       foot = 1 - smooth(0.103, 0.236, y)
     const torso = (1 - arm) * (1 - lower)
@@ -95,14 +101,18 @@ export function createRig(bytes, neighbor = false) {
   }
   geo.setAttribute('skinIndex', new T.Uint16BufferAttribute(ids, 4))
   geo.setAttribute('skinWeight', new T.Float32BufferAttribute(weights, 4))
-  if (neighbor) geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  if (neighbor)
+    geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
   body.normalizeSkinWeights()
   body.bind(new T.Skeleton(bones))
   return { body, hips, spine, head, sides }
 }
 
 export function createHero(bytes) {
-  const { body, hips, spine, head, sides } = createRig(bytes)
+  return animateRig(createRig(bytes))
+}
+
+export function animateRig({ body, hips, spine, head, sides }) {
   const flexHat = santaHat(head)
   const swimArm = new T.Quaternion(),
     swimElbow = new T.Quaternion(),
@@ -138,17 +148,30 @@ export function createHero(bytes) {
     const free = 1 - carry
     // At mid-stance the supporting knee compresses. At toe-off the hips lift.
     const lift =
-      (0.061 * bounce + 0.012) * run - 0.036 * Math.abs(kick) + swim * (0.037 * push + 0.017 * sin(t * 2.6))
+      (0.061 * bounce + 0.012) * run -
+      0.036 * Math.abs(kick) +
+      swim * (0.037 * push + 0.017 * sin(t * 2.6))
     hips.position.set(-0.046 * run * cos(step), 0.68 + lift, 0)
     hips.rotation.set(
       0.023 * run * bounce + 0.72 * lean,
       -0.154 * wave * run * (0.4 + 0.6 * free),
       0.055 * run * cos(step) - 0.095 * turn,
     )
-    spine.scale.set(1 + 0.015 * idle * breath, 1 + 0.016 * idle * breath, 1 + 0.023 * idle * breath)
+    spine.scale.set(
+      1 + 0.015 * idle * breath,
+      1 + 0.016 * idle * breath,
+      1 + 0.023 * idle * breath,
+    )
     spine.rotation.set(
-      0.022 + 0.216 * run - 0.129 * carry + 0.28 * lean + 0.079 * swim + 0.123 * kick + 0.032 * run * bounce,
-      0.36 * sin(step - 0.21) * run * (0.21 + 0.79 * free) + 0.011 * idle * breath,
+      0.022 +
+        0.216 * run -
+        0.129 * carry +
+        0.28 * lean +
+        0.079 * swim +
+        0.123 * kick +
+        0.032 * run * bounce,
+      0.36 * sin(step - 0.21) * run * (0.21 + 0.79 * free) +
+        0.011 * idle * breath,
       -0.105 * cos(step - 0.3) * run - 0.164 * turn + 0.006 * idle * breath,
     )
     head.rotation.set(
@@ -161,7 +184,8 @@ export function createHero(bytes) {
       0.019 * sin(t * 0.94) * idle - 0.177 * wave * run * free + 0.24 * turn,
       0.004 * idle * breath + 0.064 * run * cos(step - 0.44) + 0.112 * turn,
     )
-    if (swim > 0) invSpine.copy(hips.quaternion).multiply(spine.quaternion).invert()
+    if (swim > 0)
+      invSpine.copy(hips.quaternion).multiply(spine.quaternion).invert()
     flexHat(dt, t, step, run, turn, kick, dx, dz)
     for (const { s, arm, elbow, thigh, knee, foot } of sides) {
       const stride = wave * s * run
@@ -169,17 +193,28 @@ export function createHero(bytes) {
       const bend = Math.max(0, s * cos(step + 0.36)) * run
       const plant = Math.max(0, -s * cos(step)) * run
       thigh.rotation.x =
-        -0.82 * stride - 0.65 * swing - 0.168 * plant + swim * (0.19 + s * 0.32 * sin(stroke * 2))
-      knee.rotation.x = 0.045 + 1.34 * bend + 0.31 * plant + swim * (0.35 + 0.29 * s * cos(stroke * 2))
-      foot.rotation.x = -0.04 - 0.37 * bend + 0.42 * stride - 0.17 * plant + 0.29 * swim
+        -0.82 * stride -
+        0.65 * swing -
+        0.168 * plant +
+        swim * (0.19 + s * 0.32 * sin(stroke * 2))
+      knee.rotation.x =
+        0.045 +
+        1.34 * bend +
+        0.31 * plant +
+        swim * (0.35 + 0.29 * s * cos(stroke * 2))
+      foot.rotation.x =
+        -0.04 - 0.37 * bend + 0.42 * stride - 0.17 * plant + 0.29 * swim
       const pump = s * sin(step - 0.18) * run
       arm.rotation.set(
-        (0.88 * pump - 0.048 + 0.21 * run + 0.011 * idle * breath) * free - 1.053 * carry - 0.25 * swim,
+        (0.88 * pump - 0.048 + 0.21 * run + 0.011 * idle * breath) * free -
+          1.053 * carry -
+          0.25 * swim,
         -s * (carry * 0.16 + run * free * 0.14),
         s * (-0.43 + 0.008 * idle * breath + 0.084 * run * free - 0.12 * carry),
       )
       elbow.rotation.y = elbow.rotation.z = 0
-      elbow.rotation.x = -0.12 - (0.57 * run + 0.275 * Math.max(0, -pump)) * free - 0.6 * carry
+      elbow.rotation.x =
+        -0.12 - (0.57 * run + 0.275 * Math.max(0, -pump)) * free - 0.6 * carry
       // Breaststroke: reach straight ahead, sweep out and back, fold the
       // elbows inward for recovery. A loaded swimmer holds the parcels high.
       if (swim > 0) {
@@ -189,21 +224,42 @@ export function createHero(bytes) {
         const recover = Math.max(0, -push)
         const depth = 0.11 + 0.28 * recover + 0.08 * (1 - reach)
         direction
-          .set(s * (0.38 + 0.52 * spread - 0.27 * reach), -depth, 0.19 + 0.78 * reach)
+          .set(
+            s * (0.38 + 0.52 * spread - 0.27 * reach),
+            -depth,
+            0.19 + 0.78 * reach,
+          )
           .normalize()
           .applyQuaternion(invSpine)
-        swimArm.setFromUnitVectors(bind.copy(elbow.position).normalize(), direction)
+        swimArm.setFromUnitVectors(
+          bind.copy(elbow.position).normalize(),
+          direction,
+        )
         direction
-          .set(s * (0.71 * push - 0.13), -0.08 + 0.19 * recover, 0.82 + 0.11 * reach)
+          .set(
+            s * (0.71 * push - 0.13),
+            -0.08 + 0.19 * recover,
+            0.82 + 0.11 * reach,
+          )
           .normalize()
           .applyQuaternion(invSpine)
         direction.applyQuaternion(swimElbow.copy(swimArm).invert())
-        swimElbow.setFromUnitVectors(bind.set(0.147 * s, -0.232, 0.088).normalize(), direction)
+        swimElbow.setFromUnitVectors(
+          bind.set(0.147 * s, -0.232, 0.088).normalize(),
+          direction,
+        )
         arm.quaternion.slerp(swimArm, swim * free)
         elbow.quaternion.slerp(swimElbow, swim * free)
       }
     }
-    return { wave: wave * run, lift, step, turn, stroke, reach: swim * (0.23 + 0.14 * pace) }
+    return {
+      wave: wave * run,
+      lift,
+      step,
+      turn,
+      stroke,
+      reach: swim * (0.23 + 0.14 * pace),
+    }
   }
   return { body, animate }
 }

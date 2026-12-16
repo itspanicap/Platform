@@ -90,7 +90,14 @@ export function sound(canvas) {
   canvas.addEventListener('pointerdown', unlock)
   canvas.addEventListener('pointerup', unlock)
   addEventListener('keydown', (e) => {
-    if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return
+    if (
+      canvas.closest('[hidden]') ||
+      e.repeat ||
+      e.ctrlKey ||
+      e.altKey ||
+      e.metaKey
+    )
+      return
     if (e.code === 'KeyM') {
       muted = !muted
       localStorage.setItem('deck-muted', muted)
@@ -118,6 +125,10 @@ export function sound(canvas) {
   }
   const vary = () => 0.955 + 0.09 * Math.random()
   return {
+    restorePreference() {
+      muted = localStorage.getItem('deck-muted') === 'true'
+      sync()
+    },
     enable(value) {
       if (enabled === value) return
       enabled = value

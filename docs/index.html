@@ -6,85 +6,168 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <meta name="theme-color" content="#101013" />
+    <meta name="theme-color" content="#101012" />
     <link rel="icon" href="./logo.svg" />
-    <title>Playdeck</title>
-    <script type="module" crossorigin src="./assets/index-DYm0uNsD.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-B5Qt9EMX.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-5mV-Eq0x.css">
+    <title>Bopiko</title>
+    <script type="module" crossorigin src="./assets/index-Du8FQjV3.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-4WaDbfbo.css">
   </head>
   <body>
-    <header>
-      <div class="brand">
-        <svg viewBox="0 0 44 40" fill="currentColor" stroke="none">
-          <path
-            d="M9 6Q10 3 14 3H19L10 34Q9 37 5 37H0ZM24 3Q25 1 28 3L43 17Q46 20 42 23L18 37Q14 39 15 34Z"
-          /></svg
-        >Playdeck
-      </div>
-      <nav>
-        <button id="all" data-icon="games" aria-pressed="true">Игры</button
-        ><button id="fav" data-icon="heart" aria-pressed="false">
-          Избранное
-        </button>
-      </nav>
-      <div class="actions">
-        <button id="sound" aria-label="Звук игры"></button
-        ><button
-          id="settings"
-          data-icon="settings"
-          aria-label="Настройки"
+    <div id="app">
+      <div id="lobby">
+        <header>
+          <div class="brand"><img src="./logo.svg" alt="" />Bopiko</div>
+          <nav>
+            <i></i>
+            <button id="all" data-icon="games" aria-pressed="true">Игры</button
+            ><button id="fav" data-icon="heart" aria-pressed="false">
+              Избранное
+            </button>
+          </nav>
+          <div class="actions">
+            <button id="sound" aria-label="Звук игры"></button
+            ><button
+              id="expand"
+              data-icon="expand"
+              aria-label="На весь экран"
+              hidden
+            ></button>
+          </div>
+        </header>
+        <main>
+          <section id="catalog">
+            <h1>Все игры</h1>
+            <div id="grid"></div>
+          </section>
+          <section hidden id="closet">
+            <button id="back" data-icon="back">Назад</button>
+            <h1>Гардероб</h1>
+            <div class="categories">
+              <button data-icon="hat">Головные уборы</button
+              ><button data-icon="shirt">Одежда</button
+              ><button data-icon="glasses">Аксессуары</button>
+            </div>
+            <div id="shelf"></div>
+          </section>
+          <section id="stage" aria-label="Персонаж">
+            <button id="nick" aria-label="Изменить никнейм">
+              <span></span><i data-icon="edit"></i>
+            </button>
+            <div class="floor"></div>
+            <div id="stars"></div>
+            <canvas aria-label="Перетащите, чтобы повернуть героя"></canvas>
+          </section>
+        </main>
+        <button
+          id="hanger"
+          data-icon="hanger"
+          title="Гардероб"
+          aria-label="Гардероб"
         ></button>
       </div>
-    </header>
-    <main>
-      <section id="catalog">
-        <h1>Все игры</h1>
-        <div id="grid"></div>
-      </section>
-      <section hidden id="closet">
-        <button id="back" data-icon="back">Назад</button>
-        <h1>Гардероб</h1>
-        <div class="categories">
-          <button data-icon="hat">Головные уборы</button
-          ><button data-icon="shirt">Одежда</button
-          ><button data-icon="glasses">Аксессуары</button>
-        </div>
-        <div id="shelf"></div>
-        <button id="dance" data-icon="music">Танцевать</button>
-      </section>
-      <section id="stage" aria-label="Персонаж">
-        <button id="nick" aria-label="Изменить никнейм">
-          <span></span><i data-icon="edit"></i>
-        </button>
-        <canvas aria-label="Перетащите, чтобы повернуть героя"></canvas>
-      </section>
-    </main>
-    <button
-      id="hanger"
-      data-icon="hanger"
-      title="Гардероб"
-      aria-label="Гардероб"
-    ></button>
-    <dialog>
-      <form>
-        <h2>Настройки</h2>
-        <label
-          >Никнейм<input
-            required
-            maxlength="16"
-            pattern=".*\S.*"
-            autocomplete="off"
-        /></label>
-        <label class="check"
-          ><input type="checkbox" id="motion" />Автоматические танцы</label
-        >
-        <div>
-          <button type="button" id="cancel">Отмена</button
-          ><button class="save">Сохранить</button>
-        </div>
-      </form>
-    </dialog>
-    <div id="load" role="status" aria-label="Загрузка игры"></div>
+      <div id="profile" hidden>
+        <dialog open aria-label="Профиль">
+          <form>
+            <h2>Профиль</h2>
+            <label
+              >Никнейм<input
+                required
+                maxlength="16"
+                pattern=".*\S.*"
+                autocomplete="off"
+            /></label>
+
+            <div>
+              <button type="button" id="cancel">Отмена</button
+              ><button class="save">Сохранить</button>
+            </div>
+          </form>
+        </dialog>
+      </div>
+      <div id="game" hidden>
+        <main>
+          <div id="world">
+            <canvas
+              aria-label="Двигайтесь с помощью WASD, стрелок или перетаскивания по игровому полю. Соберите подарки и отнесите их в белый круг."
+            ></canvas>
+            <div id="greeting" hidden>
+              <svg
+                viewBox="0 0 120 70"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M5 19 Q6 4 23 6 Q32 -2 47 5 Q60 -3 73 5 Q88 -2 97 6 Q114 4 115 19
+          Q124 29 115 39 Q114 54 97 52 Q88 60 73 53 Q70 55 69 55 L60 69 L51 55
+          Q50 55 47 53 Q32 60 23 52 Q6 54 5 39 Q-4 29 5 19Z"
+                />
+              </svg>
+              <span style="--letter: 1">H</span
+              ><span style="--letter: 2">i</span
+              ><span style="--letter: 3">i</span
+              ><span style="--letter: 4">i</span>
+            </div>
+          </div>
+          <div id="stick" aria-hidden="true"><i></i></div>
+          <div id="hud">
+            <div id="tools">
+              <button aria-label="Вернуться в меню" id="home">
+                <svg
+                  width="58%"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="white"
+                  stroke-width="2.4"
+                  stroke-linejoin="round"
+                >
+                  <path d="M3 10 12 3 21 10V21H15V14H9V21H3Z" />
+                </svg>
+              </button>
+              <button
+                id="mute"
+                aria-label="Выключить звук"
+                aria-pressed="false"
+              >
+                <i></i>
+              </button>
+              <button id="fullscreen" hidden aria-label="На весь экран">
+                <span aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+              </button>
+            </div>
+            <div id="stats">
+              <div class="stat" title="Подарки в руках">
+                <i></i
+                ><output id="held" aria-label="Подарки в руках">0/5</output>
+              </div>
+              <div class="stat" id="score" title="Доставлено">
+                <i></i><output id="delivered" aria-label="Доставлено">0</output>
+              </div>
+            </div>
+            <button id="album" class="tile glossy">
+              <i class="sprite book"></i><span class="outline">Альбом</span>
+            </button>
+            <button id="goals" class="tile glossy">
+              <i class="sprite cup"></i><span class="outline">Цели</span>
+            </button>
+            <div id="slots" aria-hidden="true"></div>
+          </div>
+          <div id="overlay" hidden>
+            <section role="dialog" aria-modal="true" aria-labelledby="heading">
+              <header>
+                <i id="panelIcon"></i>
+                <h2 id="heading" class="outline"></h2>
+                <strong class="outline" id="progress"></strong>
+                <button class="glossy" id="close" aria-label="Закрыть">
+                  <span aria-hidden="true"></span>
+                </button>
+              </header>
+              <div id="items"></div>
+              <footer></footer>
+            </section>
+          </div>
+        </main>
+      </div>
+      <div id="load" role="status" aria-label="Загрузка игры"></div>
+    </div>
   </body>
 </html>

@@ -2,13 +2,16 @@ import { readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 
 export default defineConfig(({ mode }) => ({
-  build: { rollupOptions: { input: ['index.html', 'game.html'] } },
   plugins: [
     {
       name: 'portal-assets',
       generateBundle() {
         const emit = (fileName, source) =>
           this.emitFile({ type: 'asset', fileName, source })
+        emit(
+          'nunito-license.txt',
+          readFileSync('node_modules/@fontsource-variable/nunito/LICENSE'),
+        )
         emit('three-license.txt', readFileSync('node_modules/three/LICENSE'))
         emit(
           'montserrat-license.txt',

@@ -7,16 +7,16 @@ import { crates } from './crates.js'
 import * as T from 'three'
 import { batchDisks, clock, vec, disk, cos, sin, smooth } from './mesh.js'
 import { ground, pond, swimmer, lawn } from './ground.js'
-import { createHero } from './hero.js'
+import { createChibi } from './chibi.js'
 import { decorate, trees } from './scenery.js'
 import { pad, packages, delivery } from './gifts.js'
 import { effects } from './effects.js'
 import { controls } from './controls.js'
 import { platform } from './platform.js'
-import { setupDisplay, viewport } from './display.js'
+import { viewport } from './display.js'
 
-setupDisplay()
-const canvas = document.querySelector('canvas')
+import './game.css'
+const canvas = document.querySelector('#world canvas')
 const audio = sound(canvas)
 const sdk = platform(audio.enable)
 const renderer = new T.WebGLRenderer({
@@ -54,7 +54,7 @@ const fadeTrees = decorate(scene)
 const bytes = Uint8Array.from(atob(binary.split(',')[1]), (s) =>
   s.charCodeAt(0),
 ).buffer
-const hero = createHero(bytes)
+const hero = createChibi()
 const capacity = 5
 const ui = hud(capacity)
 scene.add(hero.body)
@@ -333,13 +333,16 @@ function loop(now) {
 gifts.forEach((b) => (b.timer = 1))
 frame(0)
 sdk.ready()
-requestAnimationFrame(() =>
-  requestAnimationFrame(() => {
-    const veil = document.querySelector('#veil')
-    veil.style.opacity = 0
-    setTimeout(() => veil.remove(), 500)
-  }),
-)
+export function setPlaying(active) {
+  canvas.dispatchEvent(new Event('suspendinput'))
+  audio.restorePreference()
+  sdk.pause(!active)
+  if (active) {
+    resize()
+    render()
+  }
+}
+sdk.pause(true)
 requestAnimationFrame(loop)
 if (import.meta.env.DEV)
   window.debugGame = {

@@ -1,33 +1,40 @@
-import '@fontsource/montserrat/latin-700.css'
-import '@fontsource/montserrat/cyrillic-700.css'
-import '@fontsource/montserrat/latin-600.css'
-import '@fontsource/montserrat/cyrillic-600.css'
-import '@fontsource/montserrat/latin-800.css'
+import { scrollPane } from './scroll.js'
+import '@fontsource-variable/nunito'
+import { setupDisplay } from './display'
 const $ = (s) => document.querySelector(s)
 const paths = {
   games:
-    'M8 5h8q4 0 5 5l1.3 7q.4 4-3.2 2L16 16H8l-3.1 3q-3.6 2-3.2-2L3 10q1-5 5-5ZM6 10.5h4M8 8.5v4M15 11.5h.1M18 9h.1',
+    'M7 4.5Q12 3.6 17 4.5C20 5 21.4 7.7 22.5 15.4C23.2 20.8 19.7 21.8 16.9 18.4L15.6 17H8.4L7.1 18.4C4.3 21.8.8 20.8 1.5 15.4C2.6 7.7 4 5 7 4.5ZM5 10a1 1 0 0 0 0 2h1v1a1 1 0 0 0 2 0v-1h1a1 1 0 0 0 0-2H8V9a1 1 0 0 0-2 0v1Zm9 2a1.3 1.3 0 1 0 2.6 0 1.3 1.3 0 0 0-2.6 0m3-3a1.3 1.3 0 1 0 2.6 0 1.3 1.3 0 0 0-2.6 0',
   heart:
-    'M12 21C9 18 2 14 2 8.5A5.5 5.5 0 0 1 12 5.4 5.5 5.5 0 0 1 22 8.5C22 14 15 18 12 21Z',
-  sound: 'M3 9h4l5-4v14l-5-4H3ZM16 9q3 3 0 6M19 5.5q6 6.5 0 13',
-  mute: 'M3 9h4l5-4v14l-5-4H3ZM16 10l5 5m0-5-5 5',
-  settings:
-    'M10 2h4l.7 2.4 2 .9 2.3-1 2.3 3.5-1.7 2 .1 3.8 1.7 2.2-2.2 3.6-2.6-.8-2 1.1L14 22h-4l-.7-2.3-2-1.1-2.5.8-2.2-3.6 1.7-2.2V10L2.6 8l2.3-3.6 2.4.9 2-.9ZM15.4 12a3.4 3.4 0 1 1-6.8 0 3.4 3.4 0 1 1 6.8 0',
+    'M12 6C6.4.1-.8 6.1 2.9 13.2 4.4 16.2 9.8 20.6 12 20.6S19.6 16.2 21.1 13.2C24.8 6.1 17.6.1 12 6Z',
+  sound:
+    'M6 8Q1.7 7.7 2 12T6 16L10 19Q13 21 13 17V7Q13 3 10 5ZM16 9Q18.7 12 16 15M19.5 6Q25 12 19.5 18',
+  mute: 'M6 8Q1.7 7.7 2 12T6 16L10 19Q13 21 13 17V7Q13 3 10 5ZM17 10L21 14M17 14L21 10',
+  expand:
+    'M4 9V7Q4 4 7 4H9M15 4H17Q20 4 20 7V9M20 15V17Q20 20 17 20H15M9 20H7Q4 20 4 17V15',
+  shrink:
+    'M9 4V6Q9 9 6 9H4M15 4V6Q15 9 18 9H20M4 15H6Q9 15 9 18V20M15 20V18Q15 15 18 15H20',
   hanger:
-    'M9.6 6.3a2.4 2.4 0 1 1 3.6 2.1Q12 9 12 10.3v1L2.5 17a1.4 1.4 0 0 0 .7 2.6h17.6a1.4 1.4 0 0 0 .7-2.6L12 11.3',
-  edit: 'M4 16 16 4q2-2 4 0t0 4L8 20l-5 1ZM14 6l4 4',
-  back: 'M20 12H4m7-7-7 7 7 7',
-  hat: 'M5 14a7 7 0 0 1 14 0M3 14h18v5H3ZM10 6a2 2 0 1 1 4 0',
-  shirt: 'M9 4q3 5 6 0l7 4-3 5-2-1v9H7v-9l-2 1-3-5Z',
+    'M9.5 6.4C9.5 2.6 15 2.8 14.6 6.5 14.4 8.6 12 8.2 12 10.5V11M12 11L3.6 16C1 17.6 1.7 20 4.7 20H19.3C22.3 20 23 17.6 20.4 16Z',
+  edit: 'M4 15 15 4q2.5-2.5 5 0t0 5L9 20l-6 1ZM13 6l5 5',
+  back: 'M20 12H4m7-7-6 6q-1 1 0 2l6 6',
+  hat: 'M5 14a7 7 0 0 1 14 0M5 14h14q2 0 2 2v1q0 2-2 2H5q-2 0-2-2v-1q0-2 2-2ZM10 6a2 2 0 1 1 4 0',
+  shirt:
+    'M9 4q3 5 6 0l6 3q2 1 0 4l-1 2-3-1v7q0 2-2 2H9q-2 0-2-2v-7l-3 1-1-2Q1 8 3 7Z',
   glasses: 'M2 10h8v4q-4 6-8 0Zm12 0h8v4q-4 6-8 0Zm-4 2h4M2 10l2-4m18 4-2-4',
-  music:
-    'M9 17V5l11-2v12M9 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0M20 15a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  play: 'M6 5Q6 1 10 3L21 10Q24 12 21 14L10 21Q6 23 6 19Z',
 }
 const icon = (k) =>
-  `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[k]}"/></svg>`
+  `<svg class="${k}" aria-hidden="true" viewBox="0 0 24 24"><path fill-rule="evenodd" d="${paths[k]}"/></svg>`
 document
   .querySelectorAll('[data-icon]')
   .forEach((b) => b.insertAdjacentHTML('afterbegin', icon(b.dataset.icon)))
+setupDisplay()
+document.addEventListener('fullscreenchange', () => {
+  $('#expand').innerHTML = icon(
+    document.fullscreenElement ? 'shrink' : 'expand',
+  )
+})
 const games = [
   ['Throw Treats', 1248],
   ['Neon Drift', 856],
@@ -36,51 +43,113 @@ const games = [
   ['Slime Valley', 1572],
 ]
 const liked = new Set(JSON.parse(localStorage.getItem('deck-stars') || '[]'))
-let favorites = false
-function render() {
+const catalog = $('#catalog'),
+  grid = $('#grid'),
+  lobby = $('#lobby'),
+  game = $('#game')
+const motion = matchMedia('(prefers-reduced-motion: reduce)')
+function render(favorites) {
   $('#all').ariaPressed = !favorites
   $('#fav').ariaPressed = favorites
+  $('nav').classList.toggle('favorites', favorites)
   $('h1').textContent = favorites ? 'Избранное' : 'Все игры'
-  $('#grid').replaceChildren()
+  $('h1').dataset.count = favorites ? liked.size : games.length
+  grid.replaceChildren()
   games.forEach(([title, n], i) => {
     if (favorites && !liked.has(i)) return
     const card = document.createElement('article')
-    card.style.setProperty('--delay', i * 55 + 'ms')
-    card.innerHTML = `<button class="game"><div class="cover"><img alt="" src="./${i}.webp"></div><strong>${title}</strong><small>${n.toLocaleString('ru-RU')} онлайн</small></button><button class="like" aria-label="В избранное — ${title}" aria-pressed="${liked.has(i)}">${icon('heart')}</button>`
-    card.firstChild.onclick = () => {
-      document.body.classList.add('loading')
-      setTimeout(() => location.assign('./game.html'), 950)
-    }
+    card.style.setProperty('--delay', grid.childElementCount * 55 + 'ms')
+    card.innerHTML = `<button class="game"><div class="cover"><img alt="" draggable="false" src="./${i}.webp">${icon('play')}</div><strong>${title}</strong><small>${n.toLocaleString('ru-RU')} онлайн</small></button><button class="like" aria-label="В избранное — ${title}" aria-pressed="${liked.has(i)}">${icon('heart')}</button>`
+    card.firstChild.onclick = () => go('play')
     card.lastChild.onclick = (e) => {
       if (liked.has(i)) liked.delete(i)
       else liked.add(i)
       localStorage.setItem('deck-stars', JSON.stringify([...liked]))
       e.currentTarget.ariaPressed = liked.has(i)
-      if (favorites) render()
+      if (favorites) render(true)
     }
-    $('#grid').append(card)
+    grid.append(card)
   })
-  if (!$('#grid').children.length)
-    $('#grid').innerHTML =
+  if (!grid.children.length)
+    grid.innerHTML =
       '<p>Нажмите на сердечко на обложке, чтобы добавить игру в избранное.</p>'
 }
-addEventListener('pageshow', () => document.body.classList.remove('loading'))
-function closet(open) {
-  $('#closet').hidden = !open
-  $('#catalog').hidden = open
-  $('#hanger').hidden = open
-  document.body.classList.toggle('dressing', open)
-  scrollTo(0, 0)
+const delay = (ms) => new Promise((r) => setTimeout(r, ms))
+let route = '',
+  moduleGame,
+  transition = 0
+function go(next) {
+  if (next === route) return
+  history.pushState({ from: route }, '', next ? '#' + next : location.pathname)
+  navigate(next)
 }
-$('#all').onclick = $('#fav').onclick = (e) => {
-  favorites = e.currentTarget.id === 'fav'
-  closet(false)
-  render()
+async function navigate(next) {
+  const ticket = ++transition
+  const previous = route
+  route = next
+  closeProfile()
+  if (next === 'play' || previous === 'play') {
+    document.body.classList.add('loading')
+    lobby.inert = game.inert = true
+    await delay(330)
+    if (ticket !== transition) return
+    try {
+      if (next === 'play') {
+        moduleGame = await import('./main.js')
+        if (ticket !== transition) return
+        game.hidden = false
+        lobby.hidden = true
+        moduleGame.setPlaying(true)
+        await delay(340)
+      } else {
+        moduleGame?.setPlaying(false)
+        game.hidden = true
+        lobby.hidden = false
+        audio()
+      }
+    } catch (error) {
+      console.error(error)
+      game.hidden = true
+      lobby.hidden = false
+      history.replaceState(null, '', location.pathname)
+      next = route = ''
+      alert(
+        'Не удалось запустить игру. Проверьте подключение и поддержку WebGL 2.',
+      )
+    }
+    if (ticket !== transition) return
+    lobby.inert = game.inert = false
+    document.body.classList.remove('loading')
+  }
+  if (next === 'play') return
+  const dressing = next === 'wardrobe'
+  $('#closet').hidden = !dressing
+  catalog.hidden = dressing
+  $('#hanger').hidden = dressing
+  lobby.classList.toggle('dressing', dressing)
+  if (
+    !dressing &&
+    (!grid.children.length ||
+      ($('#fav').ariaPressed === 'true') !== (next === 'favorites'))
+  ) {
+    catalog.scrollTop = 0
+    render(next === 'favorites')
+  }
 }
-$('#hanger').onclick = () => closet(true)
-$('#back').onclick = () => closet(false)
+function back() {
+  if (history.state?.from != null) history.back()
+  else go('')
+}
+const current = () => location.hash.slice(1)
+addEventListener('popstate', () => navigate(current()))
+$('#home').onclick = $('#back').onclick = back
+$('#all').onclick = () => go('')
+$('#fav').onclick = () => go('favorites')
+$('#hanger').onclick = () => go('wardrobe')
 addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !$('dialog').open) closet(false)
+  if (e.key !== 'Escape') return
+  if (!$('#profile').hidden) closeProfile()
+  else if (route === 'wardrobe') back()
 })
 document.querySelectorAll('.categories button').forEach(
   (b, i) =>
@@ -91,6 +160,14 @@ document.querySelectorAll('.categories button').forEach(
       $('#shelf').innerHTML = i
         ? icon(b.dataset.icon) + 'Скоро здесь появятся новые вещи'
         : icon('hat') + 'Праздничная шапка <small>Надето</small>'
+      if (!motion.matches)
+        $('#shelf').animate(
+          [
+            { opacity: 0, transform: 'translateY(8px)' },
+            { opacity: 1, transform: 'none' },
+          ],
+          { duration: 320 },
+        )
     }),
 )
 $('.categories button').click()
@@ -101,22 +178,35 @@ function audio(toggle) {
   $('#sound').ariaPressed = !muted
 }
 $('#sound').onclick = () => audio(true)
-audio(false)
+audio()
 const name = $('#nick span'),
   input = $('form input')
 name.textContent = localStorage.getItem('deck-name') || 'Player_01'
-$('#nick').onclick = $('#settings').onclick = (e) => {
+$('#nick').onclick = () => {
   input.value = name.textContent
-  $('#motion').checked = localStorage.getItem('deck-motion') !== 'false'
-  $('dialog').showModal()
-  if (e.currentTarget.id === 'nick') input.select()
+  $('#profile').hidden = false
+  lobby.inert = true
+  input.focus()
+  input.select()
 }
-$('#cancel').onclick = () => $('dialog').close()
+function closeProfile() {
+  $('#profile').hidden = true
+  lobby.inert = false
+}
+$('#cancel').onclick = closeProfile
+$('#profile').onclick = (e) => {
+  if (e.target.id === 'profile') closeProfile()
+}
 $('form').onsubmit = (e) => {
   e.preventDefault()
   localStorage.setItem('deck-name', (name.textContent = input.value.trim()))
-  localStorage.setItem('deck-motion', $('#motion').checked)
-  $('dialog').close()
+  closeProfile()
 }
-render()
+for (let i = 0; i < 23; i++) {
+  const particle = document.createElement('i')
+  particle.style.cssText = `left:${(i * 59) % 99}%;top:${((i * 31) % 81) + 12}%;animation-delay:-${i * 0.71}s`
+  $('#stars').append(particle)
+}
+for (const pane of [catalog, $('#closet')]) scrollPane(pane)
+navigate(current())
 import('./stage.js')

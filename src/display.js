@@ -1,45 +1,3 @@
-// The offline download shares the Pages bundle. Only the hosted game owns fullscreen.
-export function setupDisplay() {
-  if (import.meta.env.MODE !== 'production' || location.hostname !== 'itspanicap.github.io') return
-  const button = document.getElementById('fullscreen')
-  const root = document.documentElement
-  function orient() {
-    root.classList.toggle('sideways', navigator.maxTouchPoints > 0 && innerHeight > innerWidth)
-  }
-  orient()
-  addEventListener('resize', orient)
-
-  // Fullscreen requires a trusted gesture. A touch grants activation on release.
-  let started = false
-  async function enter() {
-    started = true
-    try {
-      if (!document.fullscreenElement) await root.requestFullscreen?.({ navigationUI: 'hide' })
-    } catch {
-      // Embedded browsers may disallow fullscreen.
-    }
-    try {
-      if (navigator.maxTouchPoints) await screen.orientation?.lock?.('landscape')
-    } catch {
-      // Portrait-only browsers use the rotated viewport above.
-    }
-  }
-  function firstGesture(e) {
-    if (started || (e.type === 'keydown' && !/^(Key[WASD]|Arrow)/.test(e.code))) return
-    enter()
-  }
-  document.querySelector('canvas').addEventListener('pointerup', firstGesture)
-  addEventListener('keydown', firstGesture)
-  button.hidden = !document.fullscreenEnabled
-  button.onclick = () => (document.fullscreenElement ? document.exitFullscreen() : enter())
-  document.addEventListener('fullscreenchange', () => {
-    const active = !!document.fullscreenElement
-    button.setAttribute('aria-label', active ? 'Выйти из полноэкранного режима' : 'На весь экран')
-    button.setAttribute('aria-pressed', String(active))
-    if (!active) screen.orientation?.unlock?.()
-  })
-}
-
 export function viewport() {
   const rotated = document.documentElement.classList.contains('sideways')
   return rotated
@@ -48,5 +6,52 @@ export function viewport() {
 }
 
 export function gamePoint(event, view) {
-  return view.rotated ? [event.clientY, view.height - event.clientX] : [event.clientX, event.clientY]
+  return view.rotated
+    ? [event.clientY, view.height - event.clientX]
+    : [event.clientX, event.clientY]
+}
+
+export function setupDisplay() {
+  const root = document.documentElement
+  const buttons = ['expand', 'fullscreen'].map((id) =>
+    document.getElementById(id),
+  )
+  function orient() {
+    root.classList.toggle('sideways', innerHeight > innerWidth)
+  }
+  orient()
+  addEventListener('resize', orient)
+  let attempted = false
+  async function enter() {
+    attempted = true
+    try {
+      if (!document.fullscreenElement)
+        await root.requestFullscreen?.({ navigationUI: 'hide' })
+      if (navigator.maxTouchPoints)
+        await screen.orientation?.lock?.('landscape')
+    } catch {
+      /* CSS also handles browsers without fullscreen or orientation lock. */
+    }
+  }
+  function update() {
+    const active = !!document.fullscreenElement
+    for (const b of buttons) {
+      b.hidden = !document.fullscreenEnabled
+      b.ariaPressed = active
+      b.setAttribute(
+        'aria-label',
+        active ? 'Выйти из полноэкранного режима' : 'На весь экран',
+      )
+    }
+    if (!active) screen.orientation?.unlock?.()
+  }
+  for (const b of buttons)
+    b.onclick = () =>
+      document.fullscreenElement ? document.exitFullscreen() : enter()
+  document.addEventListener('fullscreenchange', update)
+  update()
+  addEventListener('pointerup', (e) => {
+    if (!attempted && !e.target.closest('#nick,#profile,#expand,#fullscreen'))
+      enter()
+  })
 }

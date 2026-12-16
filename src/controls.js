@@ -3,7 +3,8 @@ import { gamePoint, viewport } from './display.js'
 // All distances, including knob radius, are in CSS pixels.
 export function joystick(ox, oy, radius, width, height) {
   const followDistance = 1.25 * radius
-  const clamp = (x, size) => Math.max(radius + 2, Math.min(size - radius - 2, x))
+  const clamp = (x, size) =>
+    Math.max(radius + 2, Math.min(size - radius - 2, x))
   return (px, py) => {
     const dx = px - ox,
       dy = py - oy
@@ -17,7 +18,8 @@ export function joystick(ox, oy, radius, width, height) {
       oy = py - y * followDistance
     }
     const magnitude = Math.min(1, length / radius)
-    const strength = magnitude < 0.095 ? 0 : (magnitude - 0.095) / (0.905 * magnitude)
+    const strength =
+      magnitude < 0.095 ? 0 : (magnitude - 0.095) / (0.905 * magnitude)
     return {
       left: clamp(ox, width),
       top: clamp(oy, height),
@@ -54,7 +56,15 @@ export function controls(canvas) {
     keys.clear()
   }
   addEventListener('keydown', (e) => {
-    if (canvas.inert || !valid.test(e.code) || e.ctrlKey || e.metaKey || e.altKey) return
+    if (
+      canvas.closest('[hidden]') ||
+      canvas.inert ||
+      !valid.test(e.code) ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey
+    )
+      return
     e.preventDefault()
     keys.add(e.code)
   })
@@ -78,7 +88,8 @@ export function controls(canvas) {
     axis = track(...gamePoint(e, view))
     stick.style.left = axis.left + 'px'
     stick.style.top = axis.top + 'px'
-    knob.style.transform = 'translate(' + axis.knobX + 'px,' + axis.knobY + 'px)'
+    knob.style.transform =
+      'translate(' + axis.knobX + 'px,' + axis.knobY + 'px)'
   }
   canvas.addEventListener('pointermove', move)
   for (const type of ['lostpointercapture', 'pointerup', 'pointercancel'])

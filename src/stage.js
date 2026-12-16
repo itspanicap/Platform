@@ -1,13 +1,10 @@
 import * as T from 'three'
-import { createHero } from './hero'
-import binary from './body.bin?inline&url'
-const canvas = document.querySelector('canvas')
+import { createChibi } from './chibi.js'
+const canvas = document.querySelector('#stage canvas')
 const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
 const scene = new T.Scene(),
   camera = new T.OrthographicCamera(-2, 2, 3, -0.5, 0.1, 40)
-const hero = createHero(
-  Uint8Array.from(atob(binary.split(',')[1]), (c) => c.charCodeAt(0)).buffer,
-)
+const hero = createChibi()
 const sun = new T.DirectionalLight(0xffedbd, 2.46)
 sun.position.set(-6, 10, 4)
 scene.add(
@@ -45,66 +42,61 @@ new ResizeObserver(() => {
   renderer.setSize(w, h, false)
   camera.left = (-1.57 * w) / h
   camera.right = -camera.left
-  camera.top = 2.83
-  camera.bottom = -0.31
+  camera.top = 2.86
+  camera.bottom = -0.28
   camera.updateProjectionMatrix()
 }).observe(canvas)
-let yaw = -0.32,
+let yaw = -0.21,
   start,
   last = 0,
   time = 0,
-  dance = -10,
-  next = 12
+  look = 0,
+  drag = false
+const axis = (e) =>
+  document.documentElement.classList.contains('sideways')
+    ? e.clientY
+    : e.clientX
 canvas.onpointerdown = (e) => {
   canvas.setPointerCapture(e.pointerId)
-  start = e.clientX
+  start = axis(e)
+  drag = true
 }
 canvas.onpointermove = (e) => {
   if (canvas.hasPointerCapture(e.pointerId)) {
-    yaw += (e.clientX - start) * 0.017
-    start = e.clientX
+    yaw += (axis(e) - start) * 0.015
+    start = axis(e)
   }
 }
-const bone = (n) => hero.body.skeleton.getBoneByName(n)
-const hips = bone('Hips'),
-  chest = bone('Chest')
-function boogie() {
-  dance = time
-  next = time + 18
+canvas.onlostpointercapture = () => {
+  drag = false
 }
-document.querySelector('#dance').onclick = boogie
-const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+const lobby = document.querySelector('#lobby')
+lobby.onpointermove = (e) => {
+  if (e.pointerType !== 'mouse') return
+  const rect = canvas.getBoundingClientRect()
+  const center = document.documentElement.classList.contains('sideways')
+    ? rect.top + rect.height / 2
+    : rect.left + rect.width / 2
+  look = T.MathUtils.clamp((axis(e) - center) / canvas.clientWidth, -0.38, 0.38)
+}
+let gaze = 0
 function loop(now) {
   requestAnimationFrame(loop)
-  const dt = Math.min(0.05, (now - last) / 1000)
+  const dt = Math.min(0.065, (now - last) / 1000)
   last = now
-  if (document.hidden || document.body.classList.contains('loading')) return
+  if (document.hidden || lobby.hidden) return
   time += dt
-  if (
-    time > next &&
-    !reduced.matches &&
-    localStorage.getItem('deck-motion') !== 'false'
-  )
-    boogie()
-  hero.animate(time, dt, 0, false, 0, 0, 0, 0)
-  const t = time - dance,
-    f =
-      T.MathUtils.smoothstep(t, 0, 0.45) *
-      (1 - T.MathUtils.smoothstep(t, 3, 3.6))
-  const beat = Math.sin(t * 7),
-    bounce = beat * beat
-  hips.position.x = 0.105 * f * beat
-  hips.position.y += f * (0.05 - 0.09 * bounce)
-  chest.rotation.z += f * beat * 0.23
-  chest.rotation.y += f * 0.34 * Math.cos(t * 7)
-  for (const s of [-1, 1]) {
-    const side = s > 0 ? '.L' : '.R'
-    bone('UpperArm' + side).rotation.z += s * f * (1.27 + s * beat * 0.93)
-    bone('Elbow' + side).rotation.x -= f * 0.55
-    bone('Thigh' + side).rotation.x -= f * 0.52 * Math.max(0, s * beat)
-    bone('Knee' + side).rotation.x += f * 0.75 * Math.max(0, s * beat)
-  }
-  hero.body.rotation.y = T.MathUtils.damp(hero.body.rotation.y, yaw, 13, dt)
+  if (!drag)
+    yaw = T.MathUtils.damp(
+      yaw,
+      Math.round(yaw / (2 * Math.PI)) * 2 * Math.PI - 0.21,
+      1.8,
+      dt,
+    )
+  gaze = T.MathUtils.damp(gaze, look, 4, dt)
+  hero.body.rotation.y = T.MathUtils.damp(hero.body.rotation.y, yaw, 14, dt)
+  hero.dance(time, dt, gaze)
   renderer.render(scene, camera)
+  canvas.classList.add('ready')
 }
 requestAnimationFrame(loop)

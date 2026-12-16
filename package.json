@@ -1,5 +1,5 @@
 {
-  "name": "playdeck",
+  "name": "bopiko",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,6 +9,7 @@
     "pages": "npm run build -- --outDir docs"
   },
   "dependencies": {
+    "@fontsource-variable/nunito": "^5.3.1",
     "@fontsource/montserrat": "5.3.1",
     "@playgama/bridge": "2.5.3",
     "cannon-es": "0.20.0",
