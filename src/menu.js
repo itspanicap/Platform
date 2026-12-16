@@ -14,10 +14,12 @@ const paths = {
     'M9.5 6.4C9.5 2.6 15 2.8 14.6 6.5 14.4 8.6 12 8.2 12 10.5V11M12 11L3.6 16C1 17.6 1.7 20 4.7 20H19.3C22.3 20 23 17.6 20.4 16Z',
   edit: 'M3 15L13.4 4.6l6 6L9 21l-5.2 1A1.5 1.5 0 0 1 2 20.2ZM14.8 3.2l1-1q2.1-2.1 4.3 0l1.7 1.7q2.1 2.2 0 4.3l-1 1Z',
   back: 'M20 12H4m7-7-6 6q-1 1 0 2l6 6',
-  hat: 'M5 14a7 7 0 0 1 14 0M5 14h14q2 0 2 2v1q0 2-2 2H5q-2 0-2-2v-1q0-2 2-2ZM10 6a2 2 0 1 1 4 0',
+  hair: 'M3 16C1 8 6 3 12 3s10 5 9 13c-4-1-6-4-7-7-1 3-4 5-7 6l1-4q-3 4-5 5ZM5 15v4M19 15v4',
+  pants: 'M6 3h12l2 18h-6l-2-10-2 10H4ZM6 7h12',
+  colors:
+    'M12 3a9 9 0 1 0 0 18q3 0 2-3c-1-3 1-4 4-4q4 0 3-4a9 9 0 0 0-9-7ZM7 12h.1M10 8h.1M15 8h.1',
   shirt:
     'M9 4q3 5 6 0l6 3q2 1 0 4l-1 2-3-1v7q0 2-2 2H9q-2 0-2-2v-7l-3 1-1-2Q1 8 3 7Z',
-  glasses: 'M2 10h8v4q-4 6-8 0Zm12 0h8v4q-4 6-8 0Zm-4 2h4M2 10l2-4m18 4-2-4',
   play: 'M6 5Q6 1 10 3L21 10Q24 12 21 14L10 21Q6 23 6 19Z',
 }
 const icon = (k) =>
@@ -66,7 +68,8 @@ function render(favorites) {
       pressedAt = e.pointerType === 'touch' ? e.timeStamp : null
     }
     button.onclick = (e) => {
-      if (e.detail && pressedAt !== null && e.timeStamp - pressedAt >= 500) return
+      if (e.detail && pressedAt !== null && e.timeStamp - pressedAt >= 500)
+        return
       go('play')
     }
     card.lastChild.onclick = (e) => {
@@ -162,6 +165,40 @@ addEventListener('keydown', (e) => {
   else if (route === 'wardrobe') back()
 })
 const shelf = $('#shelf')
+const palette = $('#palette')
+for (const [title, colors] of [
+  [
+    'Цвет кожи',
+    'fff0df ffdabf efba94 d7976c b77550 915537 673a2a 42261f ffbe09 ff9364 f689a2 d19bff 8f9cff 72d5ff 65dbba b3e575',
+  ],
+  [
+    'Цвет волос',
+    '26232b 48332f 714533 a46742 c28755 e6b977 f5dfa8 f5f2e9 e44447 f97834 ff80ba a865ec 5967ef 39b8ff 1cc5a9 74bf48',
+  ],
+]) {
+  const group = document.createElement('section')
+  group.innerHTML = '<h2>' + title + '</h2><div></div>'
+  const row = group.lastChild
+  colors.split(' ').forEach((hex, i) => {
+    const swatch = document.createElement('button')
+    swatch.style.backgroundColor = '#' + hex
+    swatch.setAttribute('aria-label', title + ' #' + hex)
+    swatch.ariaPressed = false
+    swatch.onclick = () => {
+      row
+        .querySelector('[aria-pressed=true]')
+        ?.setAttribute('aria-pressed', false)
+      swatch.ariaPressed = true
+    }
+    row.append(swatch)
+  })
+  palette.append(group)
+}
+palette.insertAdjacentHTML(
+  'beforeend',
+  '<p>Пока цвета можно только выбрать. Внешность персонажа не изменится.</p>',
+)
+shelf.oncontextmenu = (e) => e.preventDefault()
 const chosen = [-1, -1, -1]
 document.querySelectorAll('.categories button').forEach((category, index) => {
   category.onclick = () => {
@@ -170,12 +207,15 @@ document.querySelectorAll('.categories button').forEach((category, index) => {
       .forEach((t) => (t.ariaPressed = t === category))
     resetCloset()
     closet.scrollTop = 0
+    palette.hidden = index !== 3
+    shelf.hidden = index === 3
     shelf.replaceChildren()
+    if (index === 3) return
     for (let i = 0; i < 20; i++) {
       const slot = document.createElement('button')
       slot.setAttribute(
         'aria-label',
-        category.textContent.trim() + ', ячейка ' + (i + 1),
+        category.textContent.trim() + ', праздничная шапка ' + (i + 1),
       )
       slot.ariaPressed = chosen[index] === i
       slot.style.setProperty('--delay', Math.min(i, 10) * 23 + 'ms')

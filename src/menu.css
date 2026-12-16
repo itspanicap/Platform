@@ -324,8 +324,8 @@ nav,
 #lobby small:before {
   content: '';
   width: 1em;
-  height: .94em;
-  transform: translateY(-.09em) rotate(-13deg);
+  height: 0.94em;
+  transform: translateY(-0.09em) rotate(-13deg);
   background: url('./online.svg') center / contain no-repeat;
 }
 #lobby .like {
@@ -889,4 +889,71 @@ nav,
   #profile dialog {
     padding: 14px 22px;
   }
+}
+#lobby .categories {
+  gap: 0.35cqw;
+  flex-wrap: nowrap;
+}
+#lobby .categories button {
+  font-size: clamp(12px, 1.28cqw, 20px);
+  padding: 0.8em 0.9em;
+  gap: 0.46em;
+}
+@container (max-width:900px) {
+  #lobby .categories button {
+    padding: 0.8em 0.62em;
+  }
+}
+@container (max-width:735px) {
+  #lobby .categories svg {
+    display: none;
+  }
+}
+#shelf button:before {
+  content: '';
+  position: absolute;
+  inset: 3%;
+  background: url('./hat.webp') center/contain no-repeat;
+  filter: drop-shadow(0 6px 6px #0003);
+  transition: transform 0.35s var(--ease);
+}
+#shelf button:hover:before {
+  transform: translateY(-3%) rotate(-5deg);
+}
+#palette {
+  margin: 2.5cqh 0 auto;
+  max-width: 700px;
+}
+#palette h2 {
+  margin: 0 0 0.6em;
+  font-size: clamp(15px, 1.5cqw, 23px);
+}
+#palette section {
+  margin-bottom: 3cqh;
+}
+#palette section div {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: clamp(7px, 1cqw, 16px);
+}
+#lobby #palette button {
+  aspect-ratio: 1.2;
+  border-radius: 35%;
+  transition: transform 0.24s var(--ease);
+}
+#palette button:hover {
+  transform: scale(1.06);
+}
+#palette button[aria-pressed='true']:after {
+  content: '';
+  width: 22%;
+  height: 42%;
+  border: solid white;
+  border-width: 0 3px 3px 0;
+  transform: translateY(-10%) rotate(45deg);
+  filter: drop-shadow(0 1px 2px #0009);
+}
+#palette p {
+  font-size: clamp(12px, 1.1cqw, 16px);
+  color: #aaaab3;
 }
