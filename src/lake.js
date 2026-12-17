@@ -153,7 +153,6 @@ function createPeers() {
         bubble,
         bubbleAnim: null,
         bubblePos: null,
-        bubbleTilt: 0,
         shadow: pShadow,
         rippleAt: 0,
         lastX: '',
@@ -179,7 +178,6 @@ function createPeers() {
       if (!peer || peer.leaving) return
       peer.bubbleAnim?.cancel()
       peer.bubblePos = null
-      peer.bubbleTilt = 0
       peer.bubble.hidden = false
       peer.bubble.querySelector('span').textContent = text
       const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -431,17 +429,12 @@ function createPeers() {
           const ty = 50 - 50 * proj.y
           if (!peer.bubblePos || dt <= 0) {
             peer.bubblePos = { x: tx, y: ty }
-            peer.bubbleTilt = 0
           } else {
-            const lagX = tx - peer.bubblePos.x
             peer.bubblePos.x = damp(peer.bubblePos.x, tx, 15, dt)
             peer.bubblePos.y = damp(peer.bubblePos.y, ty, 18, dt)
-            const targetTilt = clamp(lagX * 4.2, -11, 11)
-            peer.bubbleTilt = damp(peer.bubbleTilt, targetTilt, 11, dt)
           }
           bubble.style.setProperty('--sx', peer.bubblePos.x.toFixed(2) + 'cqw')
           bubble.style.setProperty('--sy', peer.bubblePos.y.toFixed(2) + 'cqh')
-          bubble.style.setProperty('--tilt', peer.bubbleTilt.toFixed(2) + 'deg')
         }
       }
     }
@@ -596,7 +589,6 @@ function frame(dt) {
 }
 
 let heroBubblePos = null
-let heroBubbleTilt = 0
 
 function render(dt = 0) {
   pivot.set(camX, 0.72, camZ)
@@ -622,20 +614,14 @@ function render(dt = 0) {
     const ty = 50 - 50 * anchor.y
     if (!heroBubblePos || dt <= 0) {
       heroBubblePos = { x: tx, y: ty }
-      heroBubbleTilt = 0
     } else {
-      const lagX = tx - heroBubblePos.x
       heroBubblePos.x = damp(heroBubblePos.x, tx, 15, dt)
       heroBubblePos.y = damp(heroBubblePos.y, ty, 18, dt)
-      const targetTilt = clamp(lagX * 4.2 + vx * 1.65, -11, 11)
-      heroBubbleTilt = damp(heroBubbleTilt, targetTilt, 10, dt)
     }
     speech.style.setProperty('--sx', heroBubblePos.x.toFixed(2) + 'cqw')
     speech.style.setProperty('--sy', heroBubblePos.y.toFixed(2) + 'cqh')
-    speech.style.setProperty('--tilt', heroBubbleTilt.toFixed(2) + 'deg')
   } else {
     heroBubblePos = null
-    heroBubbleTilt = 0
   }
 }
 
@@ -679,7 +665,6 @@ function resetWorld() {
   yaw = -0.47
   strokeIndex = -1
   heroBubblePos = null
-  heroBubbleTilt = 0
   jump.reset()
   fx.reset()
 }
