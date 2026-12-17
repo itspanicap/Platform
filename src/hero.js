@@ -123,7 +123,7 @@ export function animateRig({ body, hips, spine, head, sides }) {
   let stroke = 0
   const { damp } = T.MathUtils
   let step = 0,
-    carry = 0,
+    carry,
     turn = 0,
     pace = 0,
     previousSpeed = 0,
@@ -135,7 +135,7 @@ export function animateRig({ body, hips, spine, head, sides }) {
     kick = damp(kick, T.MathUtils.clamp(acceleration * 0.14, -1, 1), 15, dt)
     pace = damp(pace, speed, 23, dt)
     turn = damp(turn, T.MathUtils.clamp(yawVelocity * 0.074, -1, 1), 12, dt)
-    carry = damp(carry, +loaded, 17, dt)
+    carry = damp(carry ?? +loaded, +loaded, 17, dt)
     const run = pace * (1 - swim) * ground
     const drive = kick * ground
     if (!flight?.height)
@@ -257,6 +257,7 @@ export function animateRig({ body, hips, spine, head, sides }) {
       }
     }
     return {
+      free,
       wave: wave * run,
       lift,
       step,

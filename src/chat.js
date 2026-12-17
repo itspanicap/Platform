@@ -1,22 +1,32 @@
 import { t, language } from './i18n.js'
-import { viewport } from './display.js'
+import { watchEditor } from './display.js'
 
 const $ = (s) => document.querySelector(s)
-let reply, locale
+let reply, locale, closing
 export function closeChat() {
   const panel = $('#chat')
-  if (panel.hidden) return
-  $('#composer input').blur()
-  panel.hidden = true
+  if (panel.hidden || panel.inert) return
   $('#chatToggle').ariaExpanded = false
+  panel.inert = true
+  $('#composer input').blur()
+  const finish = () => {
+    panel.hidden = true
+    panel.inert = false
+    closing = null
+  }
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return finish()
+  closing = panel.animate(
+    [{ opacity: 0, transform: 'translateY(.65em) scale(.965)' }],
+    { duration: 175, easing: 'ease-in' },
+  )
+  closing.onfinish = finish
 }
 
 export function initChat() {
   const panel = $('#chat'),
     toggle = $('#chatToggle'),
     input = $('#composer input')
-  const log = $('#messages'),
-    vv = window.visualViewport
+  const log = $('#messages')
   function append(author, message, mine = false) {
     const row = document.createElement('div'),
       label = document.createElement('b')
@@ -24,6 +34,14 @@ export function initChat() {
     label.textContent = author
     row.append(label, document.createTextNode(message))
     log.append(row)
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
+      row.animate(
+        [
+          { opacity: 0, transform: 'translateY(.45em)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 180, easing: 'ease-out' },
+      )
     if (log.childElementCount > 40) log.firstElementChild.remove()
     log.scrollTop = log.scrollHeight
   }
@@ -40,19 +58,7 @@ export function initChat() {
           : 'Увидимся у круга!'
     reply = setTimeout(() => append('Mochi', t(response)), 850)
   }
-  // Express the visible rectangle in the same axes as the rotated game.
-  function fit() {
-    if (panel.hidden) return
-    const { width, height, rotated } = viewport()
-    const left = rotated ? vv?.offsetTop : vv?.offsetLeft
-    const top = rotated ? height - (vv?.offsetLeft + vv?.width) : vv?.offsetTop
-    const w = (rotated ? vv?.height : vv?.width) || width
-    const h = (rotated ? vv?.width : vv?.height) || height
-    const room = Math.max(0, h - 16)
-    panel.style.setProperty('--vw', w + 'px')
-    panel.style.setProperty('--vh', room + 'px')
-    panel.style.setProperty('--x', (left || 0) + 'px')
-    panel.style.setProperty('--y', (top || 0) + 'px')
+  const fit = watchEditor(panel, (w, room) => {
     panel.classList.toggle(
       'compact',
       room < 280 || (w < 530 && input === document.activeElement),
@@ -60,10 +66,20 @@ export function initChat() {
     panel.classList.toggle('narrow', w < 480 && room >= 180)
     panel.classList.toggle('short', room < 130)
     log.scrollTop = log.scrollHeight
-  }
+  })
+  panel.addEventListener('transitionend', (e) => {
+    if (e.target === panel && e.propertyName === 'height')
+      log.scrollTop = log.scrollHeight
+  })
   function open() {
     if ($('#game').closest('[hidden],[inert]')) return
     $('#world canvas').dispatchEvent(new Event('suspendinput'))
+    if (closing) {
+      closing.onfinish = null
+      closing.cancel()
+      closing = null
+      panel.inert = false
+    }
     panel.hidden = false
     toggle.ariaExpanded = true
     if (locale !== language) {
@@ -74,7 +90,7 @@ export function initChat() {
     }
     fit()
   }
-  toggle.onclick = () => (panel.hidden ? open() : closeChat())
+  toggle.onclick = () => (panel.hidden || panel.inert ? open() : closeChat())
   $('#chatClose').onclick = closeChat
   // Don't let a keyboard resize move the send target mid-tap.
   panel.addEventListener('pointerdown', (event) => {
@@ -89,15 +105,11 @@ export function initChat() {
     if (navigator.maxTouchPoints) input.blur()
     else input.focus({ preventScroll: true })
   }
-  for (const button of $('#phrases').children)
-    button.onclick = () => send(button.textContent)
   input.onfocus = () => {
     $('#world canvas').dispatchEvent(new Event('suspendinput'))
     fit()
   }
   input.onblur = () => requestAnimationFrame(fit)
-  for (const target of [window, vv]) target?.addEventListener('resize', fit)
-  vv?.addEventListener('scroll', fit)
   document.addEventListener(
     'pointerdown',
     (e) => {

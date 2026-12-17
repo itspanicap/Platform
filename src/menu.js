@@ -6,11 +6,10 @@ import { platform } from './platform.js'
 import { items, colors, shop } from './wardrobe.js'
 import { scrollPane } from './scroll.js'
 import '@fontsource-variable/nunito'
-import { setupDisplay } from './display'
+import { setupDisplay, watchEditor } from './display'
 const $ = (s) => document.querySelector(s)
 const paths = {
-  gear: 'M8.15 5.33 9.62 4.68 10.09 2.18 13.91 2.18 14.38 4.68 15.85 5.33 17.15 6.28 19.55 5.44 21.46 8.74 19.53 10.40 19.70 12.00 19.53 13.60 21.46 15.26 19.55 18.56 17.15 17.72 15.85 18.67 14.38 19.32 13.91 21.82 10.09 21.82 9.62 19.32 8.15 18.67 6.85 17.72 4.45 18.56 2.54 15.26 4.47 13.60 4.30 12.00 4.47 10.40 2.54 8.74 4.45 5.44 6.85 6.28Z M15.6 12a3.6 3.6 0 1 1-7.2 0 3.6 3.6 0 1 1 7.2 0',
-
+  gear: 'M9.6 3.8Q9.9 1 12 1T14.4 3.8Q14.7 5.4 16.1 4.5Q18.4 2.7 20 4.3T19.5 7.9Q18.6 9.3 20.2 9.6Q23 9.9 23 12T20.2 14.4Q18.6 14.7 19.5 16.1Q21.3 18.4 19.7 20T16.1 19.5Q14.7 18.6 14.4 20.2Q14.1 23 12 23T9.6 20.2Q9.3 18.6 7.9 19.5Q5.6 21.3 4 19.7T4.5 16.1Q5.4 14.7 3.8 14.4Q1 14.1 1 12T3.8 9.6Q5.4 9.3 4.5 7.9Q2.7 5.6 4.3 4T7.9 4.5Q9.3 5.4 9.6 3.8Z M16 12a4 4 0 1 0-8 0 4 4 0 1 0 8 0',
   games:
     'M7 4.5Q12 3.6 17 4.5C20 5 21.4 7.7 22.5 15.4C23.2 20.8 19.7 21.8 16.9 18.4L15.6 17H8.4L7.1 18.4C4.3 21.8.8 20.8 1.5 15.4C2.6 7.7 4 5 7 4.5ZM5 10a1 1 0 0 0 0 2h1v1a1 1 0 0 0 2 0v-1h1a1 1 0 0 0 0-2H8V9a1 1 0 0 0-2 0v1Zm9 2a1.3 1.3 0 1 0 2.6 0 1.3 1.3 0 0 0-2.6 0m3-3a1.3 1.3 0 1 0 2.6 0 1.3 1.3 0 0 0-2.6 0',
   heart:
@@ -193,7 +192,11 @@ $('#fav').onclick = () => go('favorites')
 $('#hanger').onclick = () => go('wardrobe')
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || e.defaultPrevented) return
-  if (!$('#profile').hidden && !$('#preferences').hidden && !locales.hidden)
+  if (
+    !$('#profile').hidden &&
+    !$('#preferences').hidden &&
+    !languagePage.hidden
+  )
     expandLanguages(false)
   else if (!$('#profile').hidden) closeProfile()
   else if (shop.fitting) shop.cancel()
@@ -336,11 +339,23 @@ for (const category of categories) {
 categories[0].click()
 const locales = $('#languages')
 const localeButton = $('#locale')
+const languagePage = $('#languagePage')
 function expandLanguages(open) {
-  locales.hidden = !open
+  languagePage.hidden = !open
+  $('#settingsPage').inert = open
+  if (open) {
+    $('#languageBack').focus({ preventScroll: true })
+    locales
+      .querySelector('[aria-pressed=true]')
+      ?.scrollIntoView({ block: 'nearest' })
+  }
   localeButton.ariaExpanded = open
 }
-localeButton.onclick = () => expandLanguages(locales.hidden)
+localeButton.onclick = () => expandLanguages(true)
+$('#languageBack').onclick = () => {
+  expandLanguages(false)
+  localeButton.focus({ preventScroll: true })
+}
 function refreshSettings() {
   expandLanguages(false)
   for (const b of locales.children) {
@@ -393,6 +408,14 @@ const name = $('#nick span'),
   input = $('#profile form input')
 name.textContent = localStorage.getItem('deck-name') || 'Player_01'
 const panel = $('#profile')
+const fitName = watchEditor(panel, (w, h) => {
+  panel.classList.toggle('compact', h < 255)
+  panel.classList.toggle('short', h < 146)
+})
+input.form.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('button') && document.activeElement === input)
+    e.preventDefault()
+})
 let closing = false
 platform().ready()
 const coins = 50
@@ -453,6 +476,7 @@ function showPanel(mode) {
           ? t('Выйти из игры?')
           : t('Сменить никнейм'),
   )
+  panel.classList.toggle('editing', mode === 'name')
   panel.hidden = false
   lobby.inert = game.inert = true
   if (settings) {
@@ -466,7 +490,8 @@ function showPanel(mode) {
     $('#stay').focus()
   } else {
     input.value = name.textContent
-    input.focus()
+    fitName()
+    input.focus({ preventScroll: true })
     input.select()
   }
 }
@@ -484,6 +509,7 @@ async function closeProfile(resume = true) {
   viewing = null
   const exit = !$('#leave').hidden
   panel.classList.add('closing')
+  input.blur()
   await delay(matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220)
   panel.hidden = true
   panel.classList.remove('closing')

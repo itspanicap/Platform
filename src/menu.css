@@ -855,7 +855,10 @@ nav,
 #profile input {
   color: white;
   font-size: 1.2em;
-  outline-color: #fffd;
+  outline: 2px solid transparent;
+}
+#profile input:focus {
+  outline-color: #af8fff;
 }
 #leave {
   text-align: center;
@@ -1128,7 +1131,31 @@ nav,
 #settings svg {
   width: 1.65em;
   height: 1.65em;
-  stroke-width: 2;
+  fill: currentColor;
+  stroke: none;
+}
+#preferences {
+  position: relative;
+  isolation: isolate;
+}
+#settingsPage[inert] {
+  visibility: hidden;
+}
+#languagePage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  animation: arrive 0.22s var(--ease);
+}
+#profile #languageBack {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2.05em;
+  height: 2.05em;
+  padding: 0;
+  background: #ffffff12;
 }
 #preferences h2 {
   text-align: center;
@@ -1167,13 +1194,12 @@ nav,
 #locale svg {
   width: 1em;
 }
-#locale[aria-expanded='true'] svg {
-  transform: rotate(180deg);
-}
+
 #languages {
   display: grid;
   gap: 0.25em;
-  max-height: 23cqh;
+  min-height: 0;
+  align-content: start;
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -1185,9 +1211,12 @@ nav,
   background: #9168f530;
 }
 #languages [aria-pressed='true']:after {
-  content: '✓';
+  content: '';
   margin-left: auto;
-  color: #c4acff;
+  width: 0.64em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #c4adff;
 }
 #preferences #languages button:hover {
   background: #ffffff1c;
@@ -1267,7 +1296,6 @@ nav,
   background: #ffffff25;
 }
 .chat-title,
-#phrases,
 #composer {
   display: flex;
   align-items: center;
@@ -1312,14 +1340,6 @@ nav,
 #messages .mine b {
   color: #c6abff;
 }
-#phrases {
-  overflow: auto;
-  scrollbar-width: none;
-  font-size: 0.92em;
-}
-#phrases button {
-  flex: 1;
-}
 #composer {
   background: #ffffff14;
   padding: 0.25em;
@@ -1357,9 +1377,7 @@ nav,
   gap: 0.25em;
   padding: 0.45em;
 }
-#chat.compact #phrases {
-  display: none;
-}
+
 #chat.compact .chat-title {
   font-size: 0.86em;
 }
@@ -1372,9 +1390,8 @@ nav,
 #chat.compact.short {
   left: calc(var(--x) + 6px);
   width: calc(var(--vw) - 12px);
-  top: auto;
-  bottom: calc(100% - var(--y) - var(--vh) - 10px);
-  height: auto;
+  top: calc(var(--y) + var(--vh) - 50px);
+  height: 56px;
 }
 #chat.short .chat-title,
 #chat.short #messages {
@@ -1400,5 +1417,86 @@ nav,
   }
   #chat:not(.compact) .chat-title {
     font-size: 0.87em;
+  }
+}
+
+#profile.editing dialog {
+  position: absolute;
+  inset: auto;
+  top: calc(var(--y) + var(--vh) / 2 + 8px);
+  left: calc(var(--x) + var(--vw) / 2);
+  translate: -50% -50%;
+  width: min(24em, calc(var(--vw) - 24px));
+  max-height: var(--vh);
+}
+#profile.editing input {
+  font-size: max(16px, 1.2em);
+}
+#profile.editing.compact dialog {
+  padding: 0.75em 1.1em;
+  border-radius: 1.4em;
+}
+#profile.editing.compact h2 {
+  font-size: 1.12em;
+  margin-bottom: 0.4em;
+}
+#profile.editing label span {
+  display: block;
+  overflow: hidden;
+  max-height: 1.4em;
+}
+#profile.editing.compact label span {
+  max-height: 0;
+  opacity: 0;
+}
+#profile.editing.compact input {
+  padding: 0.56em 0.8em;
+  margin: 0 0 0.52em;
+}
+#profile.editing.compact button {
+  padding: 0.6em;
+}
+#profile.editing.short h2 {
+  display: none;
+}
+#profile.editing.short dialog {
+  width: min(34em, calc(var(--vw) - 20px));
+  padding: 0.5em;
+}
+#profile.editing.short form {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+}
+#profile.editing.short label {
+  flex: 1;
+  min-width: 0;
+}
+#profile.editing.short input {
+  margin: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #chat,
+  #profile.editing dialog {
+    transition-property:
+      top, left, width, height, max-height, padding, border-radius;
+    transition-duration: 0.21s;
+    transition-timing-function: cubic-bezier(0.22, 0.76, 0.25, 1);
+  }
+  #profile.editing label span {
+    transition:
+      max-height 0.2s var(--ease),
+      opacity 0.14s;
+  }
+  #profile.editing input,
+  #profile.editing button,
+  #profile.editing h2 {
+    transition:
+      padding 0.2s var(--ease),
+      margin 0.2s var(--ease),
+      font-size 0.2s var(--ease);
+  }
+  #messages {
+    scroll-behavior: smooth;
   }
 }

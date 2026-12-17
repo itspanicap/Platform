@@ -1,59 +1,58 @@
-// Ballistic arc integrated analytically, including frames spanning touchdown.
+// Integrate the arc analytically. Pose timing uses the same clock on both
+// sides of touchdown so the rig never passes through a standing frame.
+const gravity = 21,
+  launch = 7,
+  duration = (2 * launch) / gravity
+function ease(start, end, time) {
+  const x = Math.min(1, Math.max(0, (time - start) / (end - start)))
+  return x * x * (3 - 2 * x)
+}
+const rest = {
+  height: 0,
+  velocity: 0,
+  landed: false,
+  compression: 0,
+  ground: 1,
+  air: 0,
+  reach: 0,
+  fall: 0,
+}
 export function jumpMotion() {
-  const gravity = 21,
-    launch = 7
-  const state = {
-    height: 0,
-    velocity: 0,
-    landed: false,
-    compression: 0,
-    ground: 1,
-    air: 0,
+  const state = { ...rest },
+    start = { ...rest }
+  let time = Infinity
+  function reset() {
+    time = Infinity
+    Object.assign(state, rest)
   }
-  const ease = (x) => x * x * (3 - 2 * x)
-  const duration = (2 * launch) / gravity
-  let impact = 0,
-    takeoff = 1
   return {
-    reset() {
-      impact = state.height = state.velocity = state.compression = 0
-      state.landed = false
-      state.ground = 1
-      state.air = 0
-    },
+    reset,
     step(dt, requested, swimming = false) {
-      state.landed = false
-      if (
-        requested &&
-        !swimming &&
-        state.height === 0 &&
-        state.velocity === 0
-      ) {
-        takeoff = state.ground
-        state.velocity = launch
-        impact = 0
+      if (requested && !swimming && time >= duration) {
+        // Preserve any remaining follow-through for consecutive jumps.
+        Object.assign(start, state)
+        time = 0
       }
-      if (state.velocity || state.height) {
-        state.height += dt * (state.velocity - (gravity * dt) / 2)
-        state.velocity -= gravity * dt
-        if (state.height <= 1e-6 && state.velocity < 0) {
-          impact = Math.max(0, 0.18 - (-state.velocity - launch) / gravity)
-          state.height = state.velocity = 0
-          state.landed = true
-        }
-      }
-      // Hold the gait through touchdown. Bring it back as the knees recover.
-      if (!state.landed) impact = Math.max(0, impact - dt)
-      state.compression = Math.sin((Math.PI * impact) / 0.18) ** 2
-      if (state.height || state.velocity) {
-        const time = (launch - state.velocity) / gravity
-        const push = ease(Math.min(1, time / 0.115))
-        state.ground = takeoff * (1 - push)
-        state.air = push * ease(Math.min(1, (duration - time) / 0.145))
-      } else {
-        state.air = 0
-        state.ground = 1 - ease(Math.min(1, impact / 0.15))
-      }
+      if (!Number.isFinite(time)) return state
+      const flying = time < duration
+      time += dt
+      if (Math.abs(time - duration) < 1e-8) time = duration
+      const contact = time - duration
+      state.landed = flying && contact >= 0
+      state.height = Math.max(0, time * (launch - (gravity * time) / 2))
+      state.velocity = contact < 0 ? launch - gravity * time : 0
+      const push = ease(0, 0.115, time)
+      state.ground = start.ground * (1 - push) + ease(0.045, 0.235, contact)
+      state.air =
+        (start.air + (1 - start.air) * push) * (1 - ease(-0.17, 0.09, contact))
+      state.reach =
+        (start.reach + (1 - start.reach) * push) *
+        (1 - ease(-0.155, 0.19, contact))
+      state.fall = start.fall * (1 - push) + ease(0.23, 0.51, time)
+      state.compression =
+        start.compression * (1 - push) +
+        ease(-0.085, 0.065, contact) * (1 - ease(0.065, 0.235, contact))
+      if (contact >= 0.235) reset()
       return state
     },
   }

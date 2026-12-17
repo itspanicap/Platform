@@ -72,3 +72,31 @@ test('flight holds the stride and suppresses torso bob until the landing settles
   for (let i = 41; i <= 53; i++) tick(i, jump.step(dt, false))
   assert.ok(tick(54, jump.step(dt, false)).step > start)
 })
+
+test('the falling pose flows into bent knees and does not snap upright at contact', () => {
+  for (const fps of [20, 30, 60, 120]) {
+    const hero = createChibi(),
+      jump = jumpMotion()
+    const knees = [],
+      arms = []
+    hero.body.traverse((o) => {
+      if (o.name.startsWith('Knee')) knees.push(o)
+      if (o.name.startsWith('UpperArm')) arms.push(o)
+    })
+    let sawLanding = false
+    for (let i = 1; i <= fps; i++) {
+      const s = jump.step(1 / fps, i === 1)
+      hero.animate(i / fps, 1 / fps, 0, false, 0, 0, 0, 0, s)
+      if (!s.landed) continue
+      sawLanding = true
+      assert.ok(knees.every((k) => k.rotation.x > 0.45))
+      assert.ok(arms.every((a) => Math.abs(a.rotation.z) > 0.1))
+      const before = { ...s }
+      const next = jump.step(0, true)
+      for (const field of ['ground', 'air', 'reach', 'fall', 'compression'])
+        assert.equal(next[field], before[field])
+      break
+    }
+    assert.ok(sawLanding)
+  }
+})

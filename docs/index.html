@@ -9,8 +9,8 @@
     <meta name="theme-color" content="#101012" />
     <link rel="icon" href="./logo.png" />
     <title>Bopiko</title>
-    <script type="module" crossorigin src="./assets/index-B07EmOKB.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-v-km1GrQ.css">
+    <script type="module" crossorigin src="./assets/index-D_Qd2MC0.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BDFanvl4.css">
   </head>
   <body>
     <div id="app">
@@ -96,7 +96,10 @@
           <form>
             <h2>Сменить никнейм</h2>
             <label
-              >До 16 символов<input
+              ><span>До 16 символов</span
+              ><input
+                enterkeyhint="done"
+                aria-label="Сменить никнейм"
                 required
                 maxlength="16"
                 pattern=".*\S.*"
@@ -109,34 +112,49 @@
             </div>
           </form>
           <section id="preferences" hidden>
-            <h2>Настройки</h2>
-            <div class="preference">
-              <span>Язык</span>
+            <div id="settingsPage">
+              <h2>Настройки</h2>
+              <div class="preference">
+                <span>Язык</span>
+                <button
+                  id="locale"
+                  aria-controls="languagePage"
+                  aria-expanded="false"
+                >
+                  <span></span
+                  ><svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m9 6 6 6-6 6" />
+                  </svg>
+                </button>
+              </div>
+
+              <div class="preference">
+                <span>Звук игры</span
+                ><button
+                  role="switch"
+                  id="sound"
+                  aria-label="Звук игры"
+                ></button>
+              </div>
+              <div class="preference">
+                <span>Звуки меню</span
+                ><button
+                  role="switch"
+                  id="soundsUI"
+                  aria-label="Звуки меню"
+                ></button>
+              </div>
+              <button id="settingsDone">Готово</button>
+            </div>
+            <div id="languagePage" hidden>
               <button
-                id="locale"
-                aria-controls="languages"
-                aria-expanded="false"
-              >
-                <span></span
-                ><svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="m6 9 6 6 6-6" />
-                </svg>
-              </button>
-            </div>
-            <div id="languages" role="group" aria-label="Язык" hidden></div>
-            <div class="preference">
-              <span>Звук игры</span
-              ><button role="switch" id="sound" aria-label="Звук игры"></button>
-            </div>
-            <div class="preference">
-              <span>Звуки меню</span
-              ><button
-                role="switch"
-                id="soundsUI"
-                aria-label="Звуки меню"
+                id="languageBack"
+                data-icon="back"
+                aria-label="Назад"
               ></button>
+              <h2>Язык</h2>
+              <div id="languages" role="group" aria-label="Язык"></div>
             </div>
-            <button id="settingsDone">Готово</button>
           </section>
           <section id="leave" hidden>
             <img draggable="false" src="./question.png" width="110" alt="" />
@@ -295,10 +313,6 @@
           ><button id="chatClose" aria-label="Закрыть">×</button>
         </div>
         <div id="messages" role="log" aria-live="polite"></div>
-        <div id="phrases">
-          <button>Привет!</button><button>За мной!</button
-          ><button>Спасибо!</button>
-        </div>
         <form id="composer">
           <input
             maxlength="160"

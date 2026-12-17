@@ -747,12 +747,12 @@
   content: '';
   position: absolute;
   inset: 0;
-  mask: url('./burst.svg') center/contain no-repeat;
-  background: #201d31ac;
+  mask: url('./pad.svg') center/contain no-repeat;
+  background: #201d318c;
   z-index: -1;
 }
 #game #jump:before {
-  background: #201d31c9;
+  background: #201d3199;
 }
 #game.split #stick:not(.active) {
   opacity: 0.78;
