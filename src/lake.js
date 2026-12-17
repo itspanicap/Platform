@@ -357,7 +357,7 @@ function createPeers() {
       const invDt = body.visible && dt ? 1 / dt : 0
       const moveVx = (sm.x - pos.x) * invDt
       const moveVz = (sm.z - pos.z) * invDt
-      const moveSpeed = Math.min(1, Math.hypot(moveVx, moveVz) / 4.56)
+      const moveSpeed = Math.min(1, Math.hypot(moveVx, moveVz) / 5.93)
       const animSpeed = Math.max(sm.speed, moveSpeed)
       const animHeight = sm.height > 0.015 ? sm.height : 0
       const yawDelta = sm.yaw - body.rotation.y
@@ -504,7 +504,7 @@ function frame(dt) {
   const [dx, dz, jumpNow] = input()
   const depth = swimmer(x, z)
   if (dx || dz || jumpNow) sdk.playing()
-  const maxSpeed = 4.56 - depth * 1.93
+  const maxSpeed = (4.56 - depth * 1.93) * 1.3
   vx = damp(vx, maxSpeed * dx, 16, dt)
   vz = damp(vz, maxSpeed * dz, 16, dt)
   const beforeX = x,

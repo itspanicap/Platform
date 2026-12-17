@@ -819,11 +819,28 @@
   padding: 0.36em 1.05em 0.4em;
   border-radius: 1.5em;
   corner-shape: round;
+  border: none;
+  outline: none;
   background: #17171ce6;
   overflow-wrap: anywhere;
   text-wrap: balance;
-  box-shadow: 0 0.22em 0.7em #09081266;
+  box-shadow: none;
   transform-origin: 50% calc(100% + 0.4em);
+}
+#speech div::after,
+.peer-speech div::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  width: 0.9em;
+  height: 0.42em;
+  transform: translateX(-50%);
+  background: inherit;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 12'%3E%3Cpath d='M0 0 C5 0 8 11 12 11 C16 11 19 0 24 0 Z'/%3E%3C/svg%3E")
+    center/100% 100% no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 12'%3E%3Cpath d='M0 0 C5 0 8 11 12 11 C16 11 19 0 24 0 Z'/%3E%3C/svg%3E")
+    center/100% 100% no-repeat;
 }
 #speech svg,
 .peer-speech svg {
