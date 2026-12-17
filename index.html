@@ -9,8 +9,8 @@
     <meta name="theme-color" content="#101012" />
     <link rel="icon" href="./logo.png" />
     <title>Bopiko</title>
-    <script type="module" crossorigin src="./assets/index-BE1Emv-l.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-DQaPaW29.css">
+    <script type="module" crossorigin src="./assets/index-Cz0d3D_N.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Dpvla1Au.css">
   </head>
   <body>
     <div id="app">
@@ -37,7 +37,14 @@
                 <svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16" /></svg>
               </button>
             </div>
-            <button id="sound" aria-label="Звук игры"></button>
+            <button id="settings" aria-label="Настройки" aria-haspopup="dialog">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M9.6 3.2Q12 1 14.4 3.2l.7 1.7 1.8.9 1.9-.2q2.3.8 2.4 3.7l-1.3 1.6v2.2l1.3 1.6q-.1 2.9-2.4 3.7l-1.9-.2-1.8.9-.7 1.7q-2.4 2.2-4.8 0l-.7-1.7-1.8-.9-1.9.2q-2.3-.8-2.4-3.7l1.3-1.6v-2.2L2.8 9.3q.1-2.9 2.4-3.7l1.9.2 1.8-.9Z"
+                />
+                <circle cx="12" cy="12" r="3.55" />
+              </svg>
+            </button>
           </div>
         </header>
         <main>
@@ -103,6 +110,37 @@
               ><button class="save">Сохранить</button>
             </div>
           </form>
+          <section id="preferences" hidden>
+            <h2>Настройки</h2>
+            <div class="preference">
+              <span>Язык</span>
+              <div role="group" aria-label="Язык">
+                <button data-lang="ru">Русский</button
+                ><button data-lang="en">English</button>
+              </div>
+            </div>
+            <div class="preference">
+              <span>Управление</span>
+              <div role="group" aria-label="Управление">
+                <button data-mode="classic">Классика</button
+                ><button data-mode="jump">С прыжком</button>
+              </div>
+            </div>
+            <p id="modeHint"></p>
+            <div class="preference">
+              <span>Звук игры</span
+              ><button role="switch" id="sound" aria-label="Звук игры"></button>
+            </div>
+            <div class="preference">
+              <span>Звуки меню</span
+              ><button
+                role="switch"
+                id="soundsUI"
+                aria-label="Звуки меню"
+              ></button>
+            </div>
+            <button id="settingsDone">Готово</button>
+          </section>
           <section id="leave" hidden>
             <img draggable="false" src="./question.png" width="110" alt="" />
             <h2>Выйти из игры?</h2>
@@ -112,7 +150,12 @@
           </section>
           <section id="reward" hidden>
             <div id="offer">
-              <img class="tv-cat" src="./assets/tv-cat-BQkYKMLC.webp" alt="" draggable="false" />
+              <img
+                class="tv-cat"
+                src="./assets/tv-cat-BQkYKMLC.webp"
+                alt=""
+                draggable="false"
+              />
               <h2 id="prompt" aria-live="polite"></h2>
               <div class="prize">
                 <i></i><span><small>Получишь</small><strong></strong></span>
@@ -121,10 +164,19 @@
             <div id="promo" hidden>
               <small>Реклама · Bopiko</small>
               <div class="promo-items">
-                <img src="./assets/kitty-4xpjJ7ZX.webp" alt="" /><img
+                <img
+                  draggable="false"
+                  src="./assets/kitty-4xpjJ7ZX.webp"
+                  alt=""
+                /><img
+                  draggable="false"
                   src="./assets/tails-DuMN_L11.webp"
                   alt=""
-                /><img src="./assets/round-C4Rph1xb.webp" alt="" />
+                /><img
+                  draggable="false"
+                  src="./assets/round-C4Rph1xb.webp"
+                  alt=""
+                />
               </div>
               <h2>Примерь новый образ<br />в гардеробе</h2>
               <progress
@@ -170,20 +222,47 @@
               ><span style="--letter: 4">i</span>
             </div>
           </div>
+          <div id="tools" role="group" aria-label="Игровое меню">
+            <button aria-label="Вернуться в меню" id="home">
+              <img draggable="false" src="./logo.png" width="72%" alt="" />
+            </button>
+            <button
+              id="chatToggle"
+              aria-label="Чат"
+              aria-controls="chat"
+              aria-expanded="false"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="white"
+                  d="M3 5Q3 2 7 2H17Q22 2 22 7V14Q22 18 18 18H11L5 22Q4 22 4 21V17Q2 16 2 13V7Z"
+                />
+                <path
+                  stroke="#25232d"
+                  stroke-width="2.6"
+                  stroke-linecap="round"
+                  d="M7.5 10h.01M12 10h.01M16.5 10h.01"
+                />
+              </svg>
+            </button>
+            <button id="mute" aria-label="Выключить звук" aria-pressed="false">
+              <i></i>
+            </button>
+          </div>
           <div id="stick" aria-hidden="true"><i></i></div>
           <div id="hud">
-            <div id="tools">
-              <button aria-label="Вернуться в меню" id="home">
-                <img draggable="false" src="./logo.png" width="72%" alt="" />
-              </button>
-              <button
-                id="mute"
-                aria-label="Выключить звук"
-                aria-pressed="false"
-              >
-                <i></i>
-              </button>
-            </div>
+            <button id="jump" aria-label="Прыжок" hidden>
+              <svg viewBox="0 0 48 48" aria-hidden="true">
+                <path
+                  d="M10 23 24 9l14 14M24 12v21M13 40h22"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="5.5"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
             <div id="stats">
               <div class="stat" title="Подарки в руках">
                 <i></i
@@ -217,6 +296,34 @@
           </div>
         </main>
       </div>
+      <aside id="chat" aria-label="Чат" hidden>
+        <div class="chat-title">
+          <b>Чат</b><small>Демо</small
+          ><button id="chatClose" aria-label="Закрыть">×</button>
+        </div>
+        <div id="messages" role="log" aria-live="polite"></div>
+        <div id="phrases">
+          <button>Привет!</button><button>За мной!</button
+          ><button>Спасибо!</button>
+        </div>
+        <form id="composer">
+          <input
+            maxlength="160"
+            autocomplete="off"
+            placeholder="Сообщение…"
+            aria-label="Сообщение"
+            enterkeyhint="send"
+          />
+          <button aria-label="Отправить">
+            <svg viewBox="0 0 24 24">
+              <path
+                fill="currentColor"
+                d="M2 4Q1 1 4 2L22 11Q24 12 22 13L4 22Q1 23 2 20L4 13 15 12 4 11Z"
+              />
+            </svg>
+          </button>
+        </form>
+      </aside>
       <div id="load" role="status" aria-label="Загрузка игры">
         <div class="orbit" aria-hidden="true">
           <i style="--i: 0"></i><i style="--i: 1"></i><i style="--i: 2"></i
