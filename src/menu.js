@@ -371,6 +371,7 @@ for (const [id, key] of [
 ]) {
   $(id).onclick = () => {
     localStorage.setItem(key, localStorage.getItem(key) !== 'true')
+    if (route === 'play') moduleGame.refreshSound()
     refreshSettings()
   }
 }
@@ -453,12 +454,14 @@ $('#watch').onclick = async () => {
   viewing = null
   offer(result)
 }
-function showPanel(mode) {
-  if (!panel.hidden) return
+$('#pauseSettings').onclick = () => showPanel('settings', true)
+function showPanel(mode, switching = false) {
+  if (closing || (!panel.hidden && !switching)) return
   const settings = mode === 'settings'
   $('#preferences').hidden = !settings
   const exit = mode === 'exit'
   const reward = mode === 'reward'
+  $('#pauseSettings').hidden = !exit
   $('#leave').hidden = !exit
   $('#reward').hidden = !reward
   $('#profile form').hidden = exit || reward || settings
@@ -482,7 +485,7 @@ function showPanel(mode) {
     offer()
     $('#watch').focus()
   } else if (exit) {
-    moduleGame.confirmExit()
+    if (!switching) moduleGame.confirmExit()
     $('#stay').focus()
   } else {
     input.value = name.textContent
@@ -500,6 +503,11 @@ $('#home').onclick = () => {
 }
 async function closeProfile(resume = true) {
   if (panel.hidden || closing) return
+  if (resume && route === 'play' && !$('#preferences').hidden) {
+    showPanel('exit', true)
+    $('#pauseSettings').focus()
+    return
+  }
   closing = true
   viewing?.abort()
   viewing = null

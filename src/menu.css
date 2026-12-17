@@ -1128,6 +1128,17 @@ nav,
   border-radius: 50%;
   corner-shape: round;
 }
+#profile #pauseSettings {
+  position: absolute;
+  right: var(--right);
+  top: calc(var(--t) + (var(--bar) - var(--icon)) / 2);
+  width: var(--icon);
+  height: var(--icon);
+  padding: 0;
+  font-size: calc(var(--icon) * 0.33);
+  background: #ffffff20;
+}
+#pauseSettings svg,
 #settings svg {
   width: 1.65em;
   height: 1.65em;

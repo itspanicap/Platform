@@ -326,6 +326,9 @@ let prev = performance.now(),
   samples = 0,
   elapsed = 0
 let confirmingExit = false
+export function refreshSound() {
+  audio.restorePreference()
+}
 export function confirmExit() {
   canvas.dispatchEvent(new Event('suspendinput'))
   confirmingExit = true

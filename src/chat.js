@@ -98,7 +98,7 @@ export function initChat() {
         { opacity: 1, offset: reduced ? 1 : 0.93, transform: 'none' },
         { opacity: 0, offset: 1, transform: 'none' },
       ],
-      { duration: Math.min(9500, 3500 + text.length * 48) },
+      { duration: Math.min(11000, 5000 + text.length * 48) },
     )
     bubbleAnimation.onfinish = () => {
       bubble.hidden = true

@@ -34,10 +34,10 @@
     transform: translate(-50%, -50%);
     border-radius: 50%;
     opacity: 0;
-    transition: opacity 0.14s;
+    transition: opacity 190ms ease-out;
   }
   #stick.active {
-    transition-duration: 60ms;
+    transition-duration: 140ms;
     opacity: 1;
   }
   #stick i {
@@ -763,8 +763,9 @@
   display: grid;
   place-items: center;
 }
-#game #jump:active {
-  transform: scale(0.92);
+#game #jump.pressed {
+  transition-duration: 65ms;
+  transform: scale(0.86);
 }
 #game #jump svg {
   width: 52%;

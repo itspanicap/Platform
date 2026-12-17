@@ -50,9 +50,22 @@ export function controls(canvas) {
     jump.hidden = !split
     reset()
   }
+  let jumpPointer = null
+  function releaseJump() {
+    jumpPointer = null
+    jump.classList.remove('pressed')
+  }
   jump.addEventListener('pointerdown', (e) => {
-    if (e.button === 0 && split && !blocked()) requested = true
+    if (e.button !== 0 || !split || blocked() || jumpPointer !== null) return
+    jumpPointer = e.pointerId
+    jump.setPointerCapture(jumpPointer)
+    jump.classList.add('pressed')
+    requested = true
   })
+  for (const type of ['lostpointercapture', 'pointerup', 'pointercancel'])
+    jump.addEventListener(type, (e) => {
+      if (jumpPointer === e.pointerId) releaseJump()
+    })
   jump.addEventListener('click', (e) => {
     if (e.detail === 0 && split && !blocked()) requested = true
   })
@@ -67,9 +80,6 @@ export function controls(canvas) {
     pointer = null
     axis = track = null
     stick.classList.remove('active')
-    stick.style.removeProperty('left')
-    stick.style.removeProperty('top')
-    knob.style.transform = ''
     view = viewport()
     const short = Math.min(view.width, view.height)
     radius = Math.min(short * 0.108, 82)
@@ -78,6 +88,7 @@ export function controls(canvas) {
   release()
   function reset() {
     release()
+    releaseJump()
     keys.clear()
     requested = false
   }
