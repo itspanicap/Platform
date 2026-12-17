@@ -9,8 +9,8 @@
     <meta name="theme-color" content="#101012" />
     <link rel="icon" href="./logo.png" />
     <title>Bopiko</title>
-    <script type="module" crossorigin src="./assets/index-Cz0d3D_N.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-Dpvla1Au.css">
+    <script type="module" crossorigin src="./assets/index-B07EmOKB.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-v-km1GrQ.css">
   </head>
   <body>
     <div id="app">
@@ -37,14 +37,12 @@
                 <svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16" /></svg>
               </button>
             </div>
-            <button id="settings" aria-label="Настройки" aria-haspopup="dialog">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path
-                  d="M9.6 3.2Q12 1 14.4 3.2l.7 1.7 1.8.9 1.9-.2q2.3.8 2.4 3.7l-1.3 1.6v2.2l1.3 1.6q-.1 2.9-2.4 3.7l-1.9-.2-1.8.9-.7 1.7q-2.4 2.2-4.8 0l-.7-1.7-1.8-.9-1.9.2q-2.3-.8-2.4-3.7l1.3-1.6v-2.2L2.8 9.3q.1-2.9 2.4-3.7l1.9.2 1.8-.9Z"
-                />
-                <circle cx="12" cy="12" r="3.55" />
-              </svg>
-            </button>
+            <button
+              id="settings"
+              data-icon="gear"
+              aria-label="Настройки"
+              aria-haspopup="dialog"
+            ></button>
           </div>
         </header>
         <main>
@@ -114,19 +112,18 @@
             <h2>Настройки</h2>
             <div class="preference">
               <span>Язык</span>
-              <div role="group" aria-label="Язык">
-                <button data-lang="ru">Русский</button
-                ><button data-lang="en">English</button>
-              </div>
+              <button
+                id="locale"
+                aria-controls="languages"
+                aria-expanded="false"
+              >
+                <span></span
+                ><svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>
             </div>
-            <div class="preference">
-              <span>Управление</span>
-              <div role="group" aria-label="Управление">
-                <button data-mode="classic">Классика</button
-                ><button data-mode="jump">С прыжком</button>
-              </div>
-            </div>
-            <p id="modeHint"></p>
+            <div id="languages" role="group" aria-label="Язык" hidden></div>
             <div class="preference">
               <span>Звук игры</span
               ><button role="switch" id="sound" aria-label="Звук игры"></button>
@@ -254,12 +251,8 @@
             <button id="jump" aria-label="Прыжок" hidden>
               <svg viewBox="0 0 48 48" aria-hidden="true">
                 <path
-                  d="M10 23 24 9l14 14M24 12v21M13 40h22"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="5.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
+                  fill="currentColor"
+                  d="M20 6q4-4 8 0l14 15q3 4-1 7-2 2-5 0l-7-7v15q0 5-5 5t-5-5V21l-7 7q-3 2-5 0-4-3-1-7Z"
                 />
               </svg>
             </button>
