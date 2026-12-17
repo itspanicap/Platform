@@ -438,7 +438,8 @@ const peers = createPeers()
 let resized = true
 let lastShadow = -Infinity
 let distance = 13.3
-let pixelBudget = 1400000
+let running = false
+const pixelBudget = 2450000
 
 function resize() {
   resized = true
@@ -453,9 +454,10 @@ function resize() {
     )
   camera.updateProjectionMatrix()
   renderer.setPixelRatio(
-    Math.min(devicePixelRatio, 1.5, Math.sqrt(pixelBudget / (w * h))),
+    Math.min(devicePixelRatio, 2, Math.sqrt(pixelBudget / (w * h))),
   )
   renderer.setSize(w, h, false)
+  if (running) render()
 }
 resize()
 addEventListener('resize', resize)
@@ -609,10 +611,7 @@ function render() {
 }
 
 let prev = performance.now()
-let samples = 0
-let elapsed = 0
 let pausedModal = false
-let running = false
 let loopId
 
 export function refreshSound() {
@@ -635,24 +634,11 @@ function loop(now) {
   prev = now
   if (!document.hidden && !sdk.suspended) {
     if (pausedModal) {
-      if (resized) render()
+      render()
       loopId = requestAnimationFrame(loop)
       return
     }
     frame(dt)
-    if (dt > 0 && t > 2) {
-      elapsed += dt
-      if (++samples === 80) {
-        if (elapsed > 2.45 && canvas.width * canvas.height > 680000) {
-          pixelBudget = Math.max(
-            640000,
-            Math.floor(canvas.width * canvas.height * 0.72),
-          )
-          resize()
-        }
-        samples = elapsed = 0
-      }
-    }
   }
   loopId = requestAnimationFrame(loop)
 }
@@ -660,7 +646,7 @@ function loop(now) {
 function resetWorld() {
   speech.hidden = true
   x = z = vx = vz = camX = camZ = stepIndex = rippleTimer = 0
-  samples = elapsed = t = 0
+  t = 0
   yaw = -0.47
   strokeIndex = -1
   wasAirborne = false

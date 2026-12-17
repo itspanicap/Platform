@@ -7,7 +7,7 @@ export const lengths = {
   step: 0.225,
   grass: 0.29,
   splash: 0.55,
-  jump: 0.24,
+  jump: 0.19,
   wood: 0.49,
   pickup: 0.84,
   land: 0.31,
@@ -95,9 +95,24 @@ export function synthesize(name, variant = 0) {
     }
   }
   if (name === 'jump') {
-    mode(0, 395 * pitch, 0.62, 0.072, -0.48, 0.005)
-    mode(0.006, 595 * pitch, 0.22, 0.052, -0.36, 0.007)
-    noise(0, 180, 920, 0.15, 0.012, 0.038)
+    // Clean, consistent upward pitch-swept hop with a soft airy push-off.
+    const fStart = 215
+    const fEnd = 540
+    let phase = 0
+    for (let i = 0; i < data.length; i++) {
+      const t = i / rate
+      const u = Math.min(1, t / 0.145)
+      // Fast ease-out frequency glide for a classic bouncy cartoon hop
+      const glide = 1 - (1 - u) * (1 - u) * (1 - u)
+      const hz = fStart * (fEnd / fStart) ** glide
+      phase += (tau * hz) / rate
+      const attack = 1 - exp(-t / 0.0055)
+      const env = attack * exp(-t / 0.056)
+      const harmEnv = attack * exp(-t / 0.032)
+      data[i] += 0.72 * env * sin(phase) + 0.16 * harmEnv * sin(phase * 2)
+    }
+    // Gentle soft air push right at takeoff
+    noise(0, 260, 1050, 0.12, 0.006, 0.028)
   }
   if (name === 'splash') {
     mode(0, 95, 0.35, 0.055, 0.68)
@@ -158,14 +173,16 @@ export function synthesize(name, variant = 0) {
     noise(0.089, 1700, 7200, 0.047, 0.079, 0.145)
   }
   // A very short diffusion tail gives each impact a sense of space.
-  for (const [ms, gain] of [
-    [17.4, 0.092],
-    [27.3, 0.071],
-    [43.7, 0.058],
-    [61.1, 0.042],
-  ]) {
-    const lag = Math.floor((ms * rate) / 1000)
-    for (let i = data.length - 1; i >= lag; i--) data[i] += gain * data[i - lag]
+  if (name !== 'jump') {
+    for (const [ms, gain] of [
+      [17.4, 0.092],
+      [27.3, 0.071],
+      [43.7, 0.058],
+      [61.1, 0.042],
+    ]) {
+      const lag = Math.floor((ms * rate) / 1000)
+      for (let i = data.length - 1; i >= lag; i--) data[i] += gain * data[i - lag]
+    }
   }
   let peak = 0.001
   for (const sample of data) peak = Math.max(peak, Math.abs(sample))

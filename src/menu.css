@@ -1660,12 +1660,15 @@ nav,
       var(--y) + max(var(--tool-inset), var(--t)) + min(5cqw, 10.5cqh) +
         min(1cqw, 1.8cqh)
     );
-    font-size: clamp(13px, min(1.25cqw, 2.25cqh), 20px);
+    font-size: min(1.18cqw, 2.1cqh);
     width: min(26em, 38cqw, calc(var(--vw) - var(--chat-left) - var(--r) - 12px));
     height: min(
       17em,
       40cqh,
       calc(var(--vh) - min(10cqw, 18cqh) - var(--t) - var(--b))
     );
+  }
+  #chat #composer input {
+    font-size: 1em;
   }
 }

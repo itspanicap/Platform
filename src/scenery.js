@@ -250,7 +250,6 @@ export function decorate(scene) {
         m.material.transparent = fading
         m.material.depthWrite = !fading
         m.renderOrder = fading ? 11 : 0
-        m.material.needsUpdate = true
       }
       nearest.visible = fading
     }

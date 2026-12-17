@@ -26,7 +26,6 @@ export function sound(canvas) {
   function prepare() {
     const queue = ['step', 'grass', 'splash', 'jump']
     for (let i = 1; i < 4; i++) queue.push('step', 'grass', 'splash')
-    queue.push('jump')
     const seen = {}
     const idle =
       window.requestIdleCallback?.bind(window) ?? ((fn) => setTimeout(fn, 60))
@@ -142,7 +141,7 @@ export function sound(canvas) {
       )
     },
     jump() {
-      play('jump', 0.145, 0.96 + 0.08 * Math.random(), 0, 2)
+      play('jump', 0.15, 0.985 + 0.03 * Math.random(), 0, 1)
     },
     stopAll() {
       if (!context) return
