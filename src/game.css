@@ -808,10 +808,11 @@
   line-height: 1.18;
   color: white;
   text-align: center;
+  opacity: 0.92;
   transform-origin: 50% 100%;
   transform: translate(
       calc(var(--sx) - 50%),
-      max(6px, calc(var(--sy) - 100% - 0.6em))
+      calc(var(--sy) - 100% - 0.6em)
     )
     rotate(var(--tilt, 0deg));
   will-change: transform;
@@ -826,7 +827,7 @@
   corner-shape: round;
   border: none;
   outline: none;
-  background: #17171ce6;
+  background: #17171c;
   overflow-wrap: anywhere;
   text-wrap: balance;
   box-shadow: none;
@@ -840,14 +841,14 @@
   content: '';
   position: absolute;
   left: 50%;
-  top: 100%;
-  width: 0.9em;
-  height: 0.42em;
+  top: calc(100% - 2px);
+  width: 0.92em;
+  height: 0.48em;
   transform: translateX(-50%);
-  background: inherit;
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 12'%3E%3Cpath d='M0 0 C5 0 8 11 12 11 C16 11 19 0 24 0 Z'/%3E%3C/svg%3E")
+  background: #17171c;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 14'%3E%3Cpath d='M0 0 H24 V2 C19 2 16 13 12 13 C8 13 5 2 0 2 Z'/%3E%3C/svg%3E")
     center/100% 100% no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 12'%3E%3Cpath d='M0 0 C5 0 8 11 12 11 C16 11 19 0 24 0 Z'/%3E%3C/svg%3E")
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 14'%3E%3Cpath d='M0 0 H24 V2 C19 2 16 13 12 13 C8 13 5 2 0 2 Z'/%3E%3C/svg%3E")
     center/100% 100% no-repeat;
 }
 #speech svg,
@@ -874,7 +875,7 @@
   will-change: transform;
   color: #ffffff;
   font:
-    900 clamp(14px, min(2.05cqw, 3.6cqh), 21px)/1.1 'Nunito Variable',
+    900 0.42em/1.1 'Nunito Variable',
     sans-serif;
   white-space: nowrap;
   paint-order: stroke fill;
@@ -896,7 +897,7 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .peer {
-    font-size: clamp(14px, min(1.5cqw, 2.8cqh), 18px);
+    font-size: 0.3em;
   }
   #game #speech,
   #game .peer-speech {

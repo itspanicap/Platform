@@ -39,30 +39,36 @@ export function pushSpeechBubble(container, text) {
   const h = item.getBoundingClientRect().height
   const hasOlder = container.childElementCount > 1
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-  if (!reduced && h > 0) {
+  if (!reduced && h > 0 && hasOlder) {
     item.animate(
-      [
-        {
-          marginTop: hasOlder ? -h + 'px' : '0px',
-          opacity: 0,
-          transform: 'translateY(0.45em) scale(0.92)',
-        },
-        {
-          marginTop: hasOlder ? '0.32em' : '0px',
-          opacity: 1,
-          transform: 'none',
-        },
-      ],
+      [{ marginTop: -h + 'px' }, { marginTop: '0.32em' }],
       { duration: 240, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' },
     )
   }
   const lifetime = item.animate(
     [
-      { opacity: 1, offset: 0, transform: 'none' },
-      { opacity: 1, offset: reduced ? 1 : 0.96, transform: 'none' },
-      { opacity: 0, offset: 1, transform: 'translateY(-0.35em) scale(0.96)' },
+      {
+        opacity: 0,
+        offset: 0,
+        transform: 'translateY(0.45em) scale(0.92)',
+      },
+      {
+        opacity: 1,
+        offset: reduced ? 0 : 0.025,
+        transform: 'none',
+      },
+      {
+        opacity: 1,
+        offset: reduced ? 1 : 0.96,
+        transform: 'none',
+      },
+      {
+        opacity: 0,
+        offset: 1,
+        transform: 'translateY(-0.35em) scale(0.96)',
+      },
     ],
-    { duration: 10000 },
+    { duration: 10000, easing: 'ease-out' },
   )
   lifetime.onfinish = () => {
     item.remove()

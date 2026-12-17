@@ -143,6 +143,7 @@ function createPeers() {
   const handlers = {
     ready() {
       lastPacket = null
+      document.querySelector('#messages')?.replaceChildren()
     },
     leave: startLeave,
     clear() {
@@ -645,6 +646,7 @@ function loop(now) {
 function resetWorld() {
   speech.replaceChildren()
   speech.hidden = true
+  document.querySelector('#messages')?.replaceChildren()
   x = z = vx = vz = camX = camZ = stepIndex = rippleTimer = 0
   t = 0
   yaw = -0.47

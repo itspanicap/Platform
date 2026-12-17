@@ -55,9 +55,28 @@ export function catBadge() {
   svg.setAttribute('viewBox', '0 0 24 24')
   svg.setAttribute('class', 'verified-cat')
   svg.setAttribute('aria-hidden', 'true')
+  // 8-pointed heavily rounded star seal with a crisp white checkmark
+  const n = 8
+  const rOut = 10.8
+  const rIn = 8.45
+  const pts = []
+  for (let i = 0; i < n * 2; i++) {
+    const a = (i * Math.PI) / n - Math.PI / 2
+    const r = i % 2 === 0 ? rOut : rIn
+    pts.push([12 + r * Math.cos(a), 12 + r * Math.sin(a)])
+  }
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
+  let d = `M ${mid(pts[pts.length - 1], pts[0])[0].toFixed(2)} ${mid(pts[pts.length - 1], pts[0])[1].toFixed(2)}`
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i]
+    const next = pts[(i + 1) % pts.length]
+    const m = mid(p, next)
+    d += ` Q ${p[0].toFixed(2)} ${p[1].toFixed(2)} ${m[0].toFixed(2)} ${m[1].toFixed(2)}`
+  }
+  d += ' Z'
   svg.innerHTML =
-    '<path fill="#2ca5ff" d="M5.2 9.4 4.1 4.2c-.3-1.2.9-2.2 2-1.5l3.7 2.2c.7-.2 1.4-.3 2.2-.3s1.5.1 2.2.3l3.7-2.2c1.1-.7 2.3.3 2 1.5l-1.1 5.2c.8 1.2 1.2 2.7 1.2 4.3 0 4.6-3.4 8-8 8s-8-3.4-8-8c0-1.6.4-3.1 1.2-4.3Z"/>' +
-    '<path fill="none" stroke="#fff" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round" d="m8.5 14 2.3 2.3 4.8-5"/>'
+    `<path fill="#2ca5ff" d="${d}"/>` +
+    '<path fill="none" stroke="#fff" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round" d="m8.3 12.3 2.4 2.4 5-5.2"/>'
   return svg
 }
 

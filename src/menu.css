@@ -1405,7 +1405,7 @@ nav,
   overflow-wrap: anywhere;
 }
 #messages div {
-  margin-bottom: 0.6em;
+  margin-bottom: 0.28em;
 }
 #messages b {
   color: #90defe;
@@ -1656,19 +1656,18 @@ nav,
     padding: 1.45em;
   }
   #chat:not(.compact) {
-    --tool-inset: calc(min(5.1cqw, 9.2cqh) * 0.45);
+    --unit: min(5.1cqw, 9.2cqh);
+    --tool-inset: calc(var(--unit) * 0.45);
     --chat-left: max(var(--tool-inset), var(--l));
     left: calc(var(--x) + var(--chat-left));
     top: calc(
-      var(--y) + max(var(--tool-inset), var(--t)) + min(5cqw, 10.5cqh) +
-        min(1cqw, 1.8cqh)
+      var(--y) + max(var(--tool-inset), var(--t)) + var(--unit) * 1.24
     );
-    font-size: min(1.18cqw, 2.1cqh);
-    width: min(26em, 38cqw, calc(var(--vw) - var(--chat-left) - var(--r) - 12px));
+    font-size: calc(var(--unit) * 0.24);
+    width: min(26em, calc(var(--vw) - var(--chat-left) - var(--r) - 16px));
     height: min(
       17em,
-      40cqh,
-      calc(var(--vh) - min(10cqw, 18cqh) - var(--t) - var(--b))
+      calc(var(--vh) - var(--unit) * 1.8 - var(--t) - var(--b))
     );
   }
   #chat #composer input {
