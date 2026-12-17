@@ -1,11 +1,18 @@
+import { headwear } from './headwear.js'
 import * as T from 'three'
 import { Sculpt, paint, snow, signed, cos, sin, smooth, tint } from './mesh.js'
 import { sunglasses, scarf, rounds, tie, catEar } from './accessories.js'
+import { knitwear, knittedTop } from './knits.js'
 import { hairGeometry } from './hair.js'
 
 // Head-local base of each ear (mirrored X, Y, Z) and outward tilt.
 const earFit = {
   bare: [0.287, 0.411, 0.147, 0.35],
+  coils: [0.35, 0.645, 0.19, 0.38],
+  quiff: [0.35, 0.612, 0.178, 0.36],
+  ringlets: [0.36, 0.617, 0.175, 0.41],
+  braids: [0.35, 0.598, 0.176, 0.38],
+  bob: [0.35, 0.598, 0.176, 0.38],
   wave: [0.348, 0.586, 0.168, 0.35],
   fluffy: [0.348, 0.684, 0.216, 0.38],
   frost: [0.348, 0.664, 0.19, 0.4],
@@ -94,10 +101,17 @@ function sleeve() {
   )
 }
 
-const denim = 0x22232e,
-  seam = 0x525360,
-  ink = 0x151622
-function waist() {
+const pantsColors = {
+  jeans: [0x22232e, 0x525360, 0x151622],
+  denim: [0x315a9c, 0x709bdd, 0x203c71],
+  ice: [0x9ac9ee, 0xd8f5ff, 0x5885ba],
+  cargo: [0x717543, 0xb1ab7c, 0x444c33],
+  sand: [0xc68f60, 0xf5d392, 0x996035],
+  track: [0x292840, 0xff674a, 0x19192b],
+  lavender: [0xa379df, 0xffedfa, 0x6c4b9f],
+}
+function waist(id) {
+  const [denim, seam, ink] = pantsColors[id]
   const g = new Sculpt().profile(
     [
       [-0.313, 0.136, 0.119],
@@ -107,7 +121,7 @@ function waist() {
       [-0.135, 0.32, 0.27],
       [-0.13, 0.323, 0.274, 0, 0, seam],
       [-0.124, 0.322, 0.274, 0, 0, ink],
-      [-0.078, 0.319, 0.269],
+      [-0.078, 0.319, 0.269, 0, 0, ink],
       [-0.072, 0.313, 0.267, 0, 0, seam],
       [-0.074, 0.272, 0.229],
     ],
@@ -132,7 +146,7 @@ function waist() {
         [s * 0.13, -0.068, 0.255, 0.014, 0.008],
       ],
       8,
-      0x363743,
+      ink,
       [1, 0, 0],
       0.5,
     )
@@ -153,18 +167,22 @@ function waist() {
   return geometry
 }
 
-function trouser(s) {
+function trouser(id, s) {
+  const [denim, seam, ink] = pantsColors[id]
+  const cargo = id === 'cargo' || id === 'sand'
+  const sport = id === 'track' || id === 'lavender'
+  const cuff = sport ? ink : tint(denim, 1.47)
   const g = new Sculpt()
   const rows = [
     [-0.409, 0.15, 0.164, ink],
     [-0.413, 0.188, 0.201, ink],
-    [-0.401, 0.199, 0.211, 0x454755],
-    [-0.343, 0.199, 0.212, 0x414352],
+    [-0.401, 0.199, 0.211, cuff],
+    [-0.343, 0.199, 0.212, cuff],
     [-0.336, 0.195, 0.207, seam],
     [-0.331, 0.183, 0.193, ink],
-    [-0.302, 0.189, 0.199, 0x292a38],
+    [-0.302, 0.189, 0.199, tint(denim, 1.1)],
     [-0.264, 0.189, 0.196, denim],
-    [-0.193, 0.185, 0.191, 0x292b38],
+    [-0.193, 0.185, 0.191, tint(denim, 1.12)],
     [-0.095, 0.183, 0.188, denim],
     [-0.012, 0.178, 0.182, denim],
     [0.041, 0.146, 0.155, ink],
@@ -177,7 +195,14 @@ function trouser(s) {
       sin(2 * a + 0.4) *
       smooth(-0.34, -0.27, y) *
       (1 - smooth(-0.27, -0.14, y))
-    return [w * signed(cos(a), 0.8), y + fold, d * signed(sin(a), 0.8), c]
+    const ease = sport && i < 6 ? 0.95 : cargo ? 1.045 : 1
+    const stripe = sport && i >= 5 && Math.abs(sin(a)) < 0.26 && cos(a) * s > 0
+    return [
+      ease * w * signed(cos(a), 0.8),
+      y + fold,
+      ease * d * signed(sin(a), 0.8),
+      stripe ? seam : c,
+    ]
   })
   g.sweep(
     [
@@ -188,6 +213,30 @@ function trouser(s) {
     6,
     seam,
   )
+  if (cargo) {
+    g.profile(
+      [
+        [-0.298, 0.033, 0.088, s * 0.184, 0.043, ink],
+        [-0.288, 0.044, 0.107, s * 0.183, 0.043],
+        [-0.167, 0.049, 0.106, s * 0.18, 0.043],
+        [-0.165, 0.056, 0.112, s * 0.182, 0.043, ink],
+        [-0.158, 0.059, 0.117, s * 0.182, 0.043, seam],
+        [-0.105, 0.052, 0.114, s * 0.182, 0.043],
+      ],
+      16,
+      tint(denim, 1.23),
+      0.34,
+    )
+    g.sweep(
+      [
+        [s * 0.221, -0.139, 0.033, 0.014],
+        [s * 0.246, -0.139, 0.033, 0.014],
+      ],
+      8,
+      ink,
+      [0, 1, 0],
+    )
+  }
   // Patch pocket with folded lip on the back.
   g.profile(
     [
@@ -197,31 +246,100 @@ function trouser(s) {
       [-0.1, 0.093, 0.015, 0, -0.18, seam],
     ],
     14,
-    0x343543,
+    tint(denim, 1.24),
     0.46,
   )
   return g.geometry()
 }
 
+const tees = {
+  white: 0xeff4ff,
+  black: 0x22232d,
+  sky: 0x38aff7,
+  astro: 0x282653,
+  sunset: 0xffb441,
+  berry: 0xff91b7,
+}
+const prints = {
+  astro: new URL('./astro.svg', import.meta.url),
+  sunset: new URL('./sunset.svg', import.meta.url),
+  berry: new URL('./berry.svg', import.meta.url),
+}
+const textures = new Map()
+function printTexture(id) {
+  if (!prints[id] || typeof document === 'undefined') return null
+  if (!textures.has(id)) {
+    const map = new T.TextureLoader().load(prints[id].href)
+    map.colorSpace = T.SRGBColorSpace
+    textures.set(id, map)
+  }
+  return textures.get(id)
+}
+
+// The cut and bone weights are identical across rigs. Bind each player's
+// meshes separately and share only their immutable geometry buffers.
+const cuts = new Map()
+function cut(id, build) {
+  if (!cuts.has(id)) cuts.set(id, build())
+  return cuts.get(id)
+}
+function printedTee() {
+  const geometry = tee()
+  const p = geometry.attributes.position,
+    uv = []
+  for (let i = 0; i < p.count; i++) {
+    uv.push(
+      p.getZ(i) > 0 ? 0.5 + p.getX(i) / 0.45 : 0,
+      0.475 + p.getY(i) / 0.45,
+    )
+  }
+  geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  return geometry
+}
 const tieColors = { tieBlack: 0x20202a, tieWhite: 0xf7fbff, tieRed: 0xef1a38 }
 
 export function createOutfit({ spine, head, sides, parts, bend }) {
   const hat = head.getObjectByName('SantaHat')
   const cotton = fabric()
+  const chest = fabric()
   const jeans = fabric()
   const pieces = {}
+  const dipDye = { value: false }
   function attach(parent, mesh) {
     mesh.castShadow = mesh.receiveShadow = true
     parent.add(mesh)
     return mesh
   }
   // Reuse the limb's original bind matrix even if first equipped mid-dance.
-  function fitted(source, geometry, material, angle) {
-    bend(geometry, source.skeleton.bones[1], angle)
+  function fitted(source, geometry, material) {
     const mesh = new T.SkinnedMesh(geometry, material)
     mesh.bind(source.skeleton, source.bindMatrix)
     mesh.frustumCulled = false
     return attach(source.parent, mesh)
+  }
+  function garment(slot, id, torso, limb, cloth, sleeves = cloth) {
+    const shapes =
+      id &&
+      cut(id, () => [
+        torso(),
+        ...sides.map(({ s, elbow, knee }) => {
+          const geo = limb(s)
+          const arm = slot === 'shirt'
+          bend(
+            geo,
+            arm ? elbow : knee,
+            arm ? Math.atan2(elbow.position.x, -elbow.position.y) : 0,
+          )
+          return geo
+        }),
+      ])
+    show(slot, id, () => [
+      attach(spine, new T.Mesh(shapes[0], cloth)),
+      ...sides.map(({ armMesh, legMesh }, i) =>
+        fitted(slot === 'shirt' ? armMesh : legMesh, shapes[i + 1], sleeves),
+      ),
+    ])
+    if (id) pieces[slot].forEach((mesh, i) => (mesh.geometry = shapes[i]))
   }
   function show(slot, active, build) {
     if (active && !pieces[slot]) {
@@ -241,13 +359,13 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
         0.12 * sin(t * 2) +
           0.45 * speed * sin(t * 9) +
           0.68 * dance * sin(t * 6) -
-          0.45 * turn,
+          0.86 * turn,
         9,
         dt,
       )
       trail = damp(
         trail,
-        speed * (0.74 + 0.18 * sin(t * 12)) + 0.22 * dance,
+        speed * (0.87 + 0.18 * sin(t * 12)) + 0.22 * dance,
         7,
         dt,
       )
@@ -277,7 +395,7 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
     hair,
     eyes,
     neck,
-    hat: festive,
+    hat: hatId,
   }) {
     parts.HeadShell.material.color.set('#' + skin)
     parts.Torso.visible = !(shirt && pants)
@@ -287,29 +405,47 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
       arm.setDrawRange(0, shirt ? arm.userData.exposed : Infinity)
       leg.setDrawRange(0, pants ? leg.userData.exposed : Infinity)
     }
-    hat.visible = !!festive
+    hat.visible = hatId === 'hat'
+    const other = hatId && !hat.visible
+    show('headwear', other, () => [
+      attach(head, new T.Mesh(headwear(hatId), fabric())),
+    ])
+    if (other) {
+      const [piece] = pieces.headwear
+      piece.geometry = headwear(hatId)
+      piece.scale.set(hair ? 1 : 0.86, 1, hair ? 1 : 0.86)
+      piece.position.y = hair ? 0 : -0.08
+    }
     const brim = hair ? 1.16 : 1
     hat.scale.set(brim, 1, brim)
     hat.position.y = hair ? 0.366 : 0.281
-    cotton.color.set(shirt === 'white' ? 0xeff4ff : 0x22232d)
-    show('shirt', shirt, () => [
-      attach(spine, new T.Mesh(tee(), cotton)),
-      ...sides.map(({ armMesh, elbow }) =>
-        fitted(
-          armMesh,
-          sleeve(),
-          cotton,
-          Math.atan2(elbow.position.x, -elbow.position.y),
-        ),
-      ),
-    ])
-    show('pants', pants, () => [
-      attach(spine, new T.Mesh(waist(), jeans)),
-      ...sides.map(({ s, legMesh }) => fitted(legMesh, trouser(s), jeans, 0)),
-    ])
-    if (pants) {
-      const belt = pieces.pants[0].geometry
-      belt.setDrawRange(0, shirt ? belt.userData.withoutBelt : Infinity)
+    cotton.color.set(tees[shirt] ?? 0xffffff)
+    const map = printTexture(shirt)
+    if (!!map !== !!chest.map) chest.needsUpdate = true
+    chest.map = map
+    chest.color.set(map ? 0xffffff : cotton.color)
+    const knit = knitwear[shirt]
+    garment(
+      'shirt',
+      shirt && (knit ? shirt : 'tee'),
+      knit ? () => knittedTop(shirt) : printedTee,
+      knit ? () => knittedTop(shirt, true) : sleeve,
+      chest,
+      cotton,
+    )
+    garment(
+      'pants',
+      pants,
+      () => waist(pants),
+      (s) => trouser(pants, s),
+      jeans,
+    )
+    if (pants && shirt) {
+      pieces.pants[0].geometry = cut(pants + '-covered', () => {
+        const belt = pieces.pants[0].geometry.clone()
+        belt.setDrawRange(0, belt.userData.withoutBelt)
+        return belt
+      })
     }
     show('eyes', eyes === 'shades', () => [attach(head, sunglasses())])
     show('round', eyes === 'round', () => [attach(head, rounds())])
@@ -320,13 +456,13 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
     if (silk) {
       const [accessory] = pieces.tie
       accessory.material.color.set(silk)
-      accessory.scale.z = shirt ? 1 : 0.86
+      accessory.scale.z = knit ? 1.1 : shirt ? 1 : 0.86
     }
     show('ears', ears, () => [-1, 1].map(() => attach(head, catEar())))
     if (ears)
       pieces.ears.forEach((ear, i) => {
         const s = i ? 1 : -1
-        const [x, y, z, angle] = festive
+        const [x, y, z, angle] = hatId
           ? hair
             ? earFit.hat
             : earFit.bareHat
@@ -336,17 +472,25 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
         ear.rotation.z = -s * ear.userData.angle
         ear.material.userData.fur.value.set('#' + hairColor)
       })
-    const styleGeometry = hair && hairGeometry(hair, !!festive)
+    const styleGeometry = hair && hairGeometry(hair, other ? 'low' : !!hatId)
     show('hair', hair, () => [
       attach(
         head,
         new T.Mesh(
           styleGeometry,
           paint({
+            uniforms: { dipDye },
+            declarations: 'uniform bool dipDye;',
             rim: 0.22,
             gloss: 0.074,
             fragment: `outgoingLight += .09*diffuseColor.rgb + edge*vec3(.042,.028,.056);
-              ${snow()}`,
+              ${snow()}
+              if (dipDye && pos.y < -.16) {
+                vec3 dye = mix(vec3(.08,.74,1.),vec3(.68,.15,1.),smoothstep(-.62,-.32,pos.y));
+                if (pos.y > -.478 && pos.y < -.405) dye = vec3(1.,.51,.084);
+                outgoingLight = mix(outgoingLight, dye*(.38+.66*max(0.,normal.y)+.35*normal.z),
+                  1.-smoothstep(-.39,-.16,pos.y));
+              }`,
           }),
         ),
       ),
@@ -357,6 +501,7 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
         style.geometry = styleGeometry
         style.updateMorphTargets()
       }
+      dipDye.value = hair === 'braids'
       style.material.color.set('#' + hairColor)
     }
   }

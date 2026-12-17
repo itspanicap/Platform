@@ -28,7 +28,8 @@ export function createAds(provider, suspend = () => {}) {
         const result = await provider(placement, request.signal, progress)
         if (request.signal.aborted)
           return signal?.aborted ? 'cancelled' : 'failed'
-        if (result === 'rewarded') grant()
+        if (result === 'rewarded' && (await grant()) === false)
+          return 'cancelled'
         return result
       } catch {
         return 'failed'

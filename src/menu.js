@@ -3,7 +3,7 @@ import { initChat, closeChat } from './chat.js'
 import { menuSounds } from './menu-sound.js'
 import { ads, standalone } from './ads.js'
 import { platform } from './platform.js'
-import { items, colors, shop } from './wardrobe.js'
+import { items, colors, shop, adCoins, grantAd } from './wardrobe.js'
 import { scrollPane } from './scroll.js'
 import '@fontsource-variable/nunito'
 import { setupDisplay, watchEditor } from './display'
@@ -213,6 +213,8 @@ function buildPalette() {
     colors[key].forEach((hex, i) => {
       const swatch = document.createElement('button')
       swatch.tabIndex = -1
+      swatch.dataset.key = key
+      swatch.dataset.value = hex
       swatch.style.setProperty(
         '--delay',
         (i % 9) * 15 + Math.floor(i / 9) * 35 + 'ms',
@@ -221,8 +223,6 @@ function buildPalette() {
       swatch.setAttribute('aria-label', title + ' #' + hex)
       swatch.ariaPressed = shop.outfit[key] === hex
       swatch.onclick = () => {
-        row.querySelector('[aria-pressed=true]').ariaPressed = false
-        swatch.ariaPressed = true
         shop.recolor(key, hex)
       }
       row.append(swatch)
@@ -232,7 +232,10 @@ function buildPalette() {
 }
 buildPalette()
 const wallet = $('#wallet')
-shop.watch(() => {
+shop.watch((look) => {
+  for (const button of palette.querySelectorAll('button')) {
+    button.ariaPressed = button.dataset.value === look[button.dataset.key]
+  }
   wallet.textContent = number(shop.balance)
   wallet.setAttribute('aria-label', shop.balance + ' Meow Coins')
 })
@@ -265,17 +268,22 @@ function syncShelf() {
     }
   }
   if (fitting) {
-    $('#buy .coins').textContent = fitting.price
+    const missing = fitting.price - shop.balance
+    $('#buy').disabled = missing > 0
+    $('#buy span').textContent = missing > 0 ? t('Не хватает') : t('Купить')
+    $('#buy .coins').textContent = missing > 0 ? missing : fitting.price
     $('#buy').setAttribute(
       'aria-label',
-      t('Купить') +
-        ' «' +
-        t(fitting.name) +
-        '» ' +
-        t('за') +
-        ' ' +
-        fitting.price +
-        ' Meow Coins',
+      missing > 0
+        ? t('Не хватает') + ' ' + missing + ' Meow Coins'
+        : t('Купить') +
+            ' «' +
+            t(fitting.name) +
+            '» ' +
+            t('за') +
+            ' ' +
+            fitting.price +
+            ' Meow Coins',
     )
   }
   for (const card of shelf.children) {
@@ -284,7 +292,7 @@ function syncShelf() {
     card.ariaPressed = outfit[slot] === id
     card.classList.toggle('trying', trying)
     if (shop.owns(id)) {
-      card.replaceChildren()
+      if (card.childElementCount) card.replaceChildren()
       card.setAttribute('aria-label', card.title)
     }
   }
@@ -323,7 +331,10 @@ for (const category of categories) {
           t('Примерить') + ' «' + t(name) + '», ' + price + ' Meow Coins',
         )
       }
-      card.style.setProperty('--delay', shelf.childElementCount * 28 + 'ms')
+      card.style.setProperty(
+        '--delay',
+        Math.min(shelf.childElementCount, 11) * 28 + 'ms',
+      )
       const preview = new URL(`./previews/${id}.webp`, import.meta.url)
       card.style.setProperty('--item', `url("${preview}")`)
       card.onclick = () => shop.select(item)
@@ -415,9 +426,29 @@ input.form.addEventListener('pointerdown', (e) => {
 })
 let closing = false
 platform().ready()
-const coins = 50
-let viewing
+let viewing, countdown, offerStatus
+function updateWatch() {
+  clearTimeout(countdown)
+  const button = $('#watch')
+  if (button.hidden || panel.hidden || $('#reward').hidden || closing) return
+  const seconds = shop.waitSeconds
+  button.disabled = seconds > 0
+  if (!seconds) {
+    if (offerStatus === 'rewarded') return offer()
+    button.lastElementChild.textContent = t('Смотреть')
+    button.removeAttribute('aria-label')
+    return
+  }
+  const time =
+    Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
+  button.lastElementChild.textContent = time
+  button.setAttribute('aria-label', t('Следующий просмотр через') + ' ' + time)
+  countdown = setTimeout(updateWatch, 1000)
+}
+shop.watch(updateWatch)
+document.addEventListener('visibilitychange', updateWatch)
 function offer(status = 'idle') {
+  offerStatus = status
   const playing = status === 'playing'
   const earned = status === 'rewarded'
   $('#offer').hidden = playing && standalone
@@ -430,8 +461,9 @@ function offer(status = 'idle') {
     failed: t('Реклама пока недоступна. Попробуй позже.'),
   }[status]
   $('.prize small').textContent = earned ? t('Получено') : t('Получишь')
-  $('.prize strong').textContent = '+' + coins + ' Meow Coins'
-  $('#watch').hidden = playing || earned
+  $('.prize strong').textContent = '+' + adCoins + ' Meow Coins'
+  $('#watch').hidden = playing
+  updateWatch()
   $('#skip').textContent = earned
     ? t('Готово')
     : playing
@@ -439,7 +471,7 @@ function offer(status = 'idle') {
       : t('Отмена')
 }
 $('#watch').onclick = async () => {
-  if (viewing || closing) return
+  if (viewing || closing || shop.waitSeconds) return
   const request = (viewing = new AbortController())
   $('#promo progress').value = 0
   offer('playing')
@@ -448,11 +480,11 @@ $('#watch').onclick = async () => {
     placement: 'menu_coins',
     progress: $('#promo progress'),
     signal: request.signal,
-    grant: () => shop.credit(coins),
+    grant: grantAd,
   })
   if (viewing !== request) return
   viewing = null
-  offer(result)
+  offer(shop.waitSeconds && result !== 'rewarded' ? 'idle' : result)
 }
 $('#pauseSettings').onclick = () => showPanel('settings', true)
 function showPanel(mode, switching = false) {
@@ -483,7 +515,7 @@ function showPanel(mode, switching = false) {
     $('#settingsDone').focus()
   } else if (reward) {
     offer()
-    $('#watch').focus()
+    $(shop.waitSeconds ? '#skip' : '#watch').focus()
   } else if (exit) {
     if (!switching) moduleGame.confirmExit()
     $('#stay').focus()
@@ -509,6 +541,7 @@ async function closeProfile(resume = true) {
     return
   }
   closing = true
+  clearTimeout(countdown)
   viewing?.abort()
   viewing = null
   const exit = !$('#leave').hidden

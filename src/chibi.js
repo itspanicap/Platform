@@ -1,3 +1,4 @@
+import { faceMaterial } from './face.js'
 import * as T from 'three'
 import { createOutfit } from './outfit.js'
 import { animateRig } from './hero.js'
@@ -138,7 +139,7 @@ function limb(parent, hinge, name, geometry, material, angle) {
 }
 
 export function createChibiRig() {
-  const material = paint({
+  const vinyl = {
     rim: 0.32,
     gloss: 0.19,
     fragment: `
@@ -147,7 +148,8 @@ export function createChibiRig() {
       outgoingLight += .25*shine*shine*shine*vec3(1.,.97,.89);
       ${snow()}
     `,
-  })
+  }
+  const material = paint(vinyl)
   material.color.set(0xffbe09)
   const body = new T.Group()
   body.name = 'Rick'
@@ -164,6 +166,8 @@ export function createChibiRig() {
     parts[name] = mesh
   }
   solid(head, 'HeadShell', face, 0.93, (y) => 1 - 0.08 * smooth(0.32, 0.56, y))
+  parts.HeadShell.material = faceMaterial(vinyl)
+  parts.HeadShell.material.color = material.color
   solid(spine, 'Torso', chest, 0.87, (y) => 1 - 0.44 * smooth(0.04, 0.28, y))
   parts.Torso.scale.y = 1.055
   const sides = [-1, 1].map((s) => {
@@ -258,12 +262,13 @@ export function createChibi() {
       arm.rotation.z += s * armSpread
       thigh.rotation.z = s * spread
     }
-    move(args[0], args[1], args[2] * (flight?.ground ?? 1), pose.turn, 0)
+    parts.HeadShell.material.userData.look(args[0], pose.turn)
+    move(args[0], args[1], args[2], pose.turn, 0)
     return pose
   }
   // The rib cage leads
   // the inhale; shoulders, head and sleeves follow on slightly later beats.
-  function preview(t, dt, look = 0, quiet = false) {
+  function preview(t, dt, look = 0, quiet = false, turn = 0) {
     hero.animate(t, dt, 0, false, 0, 0, 0, 0)
     const phase = t * 1.84 + 0.12 * sin(t * 0.84)
     const inhale = sin(phase)
@@ -275,7 +280,13 @@ export function createChibi() {
       : smooth(14, 14.6, clock) * (1 - smooth(16.65, 17.45, clock))
     const beat = (clock - 14.5) * Math.PI * 1.88
     const groove = emote * sin(beat)
-    move(t, dt, 0, look, emote, quiet)
+    parts.HeadShell.material.userData.look(
+      t,
+      look * 2,
+      emote * smooth(0.25, 0.9, cos(beat)),
+      quiet,
+    )
+    move(t, dt, 0, turn + look * 0.3, emote, quiet)
     const bounce = emote * cos(beat * 2)
     spine.scale.set(
       1 + 0.025 * inhale,

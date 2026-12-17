@@ -8,6 +8,11 @@ const scene = new T.Scene(),
 const hero = createChibi()
 const haircutHeight = {
   wave: 2.9,
+  coils: 3.03,
+  quiff: 3.1,
+  bob: 2.91,
+  ringlets: 3.06,
+  braids: 3.01,
   fluffy: 3.03,
   frost: 3.15,
   silk: 2.89,
@@ -16,11 +21,16 @@ const haircutHeight = {
 let targetHeight
 watchOutfit((look) => {
   hero.dress(look)
-  targetHeight = look.hat
-    ? look.hair
-      ? 3.59
-      : 3.43
-    : Math.max(look.ears ? 3.16 : 0, haircutHeight[look.hair] ?? 2.62)
+  targetHeight =
+    look.hat === 'hat'
+      ? look.hair
+        ? 3.59
+        : 3.43
+      : Math.max(
+          look.hat ? 3.17 : 0,
+          look.ears ? 3.16 : 0,
+          haircutHeight[look.hair] ?? 2.62,
+        )
 })
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const sun = new T.DirectionalLight(0xffedbd, 2.46)
@@ -97,6 +107,7 @@ canvas.onlostpointercapture = () => {
   drag = false
 }
 const lobby = document.querySelector('#lobby')
+const panel = document.querySelector('#profile')
 lobby.onpointermove = (e) => {
   if (e.pointerType !== 'mouse') return
   const rect = canvas.getBoundingClientRect()
@@ -108,7 +119,7 @@ lobby.onpointermove = (e) => {
 let gaze = 0
 function loop(now) {
   requestAnimationFrame(loop)
-  if (document.hidden || lobby.hidden) return
+  if (document.hidden || lobby.hidden || !panel.hidden) return
   // Idle breathing needs fewer redraws. Keep dragging, tracking and dancing fluid.
   const idle =
     !drag &&
@@ -133,8 +144,14 @@ function loop(now) {
       dt,
     )
   gaze = T.MathUtils.damp(gaze, look, 4, dt)
+  const lastYaw = hero.body.rotation.y
   hero.body.rotation.y = T.MathUtils.damp(hero.body.rotation.y, yaw, 14, dt)
-  hero.preview(time, dt, gaze, reduced.matches)
+  const turn = T.MathUtils.clamp(
+    (hero.body.rotation.y - lastYaw) / Math.max(0.001, dt * 8),
+    -1,
+    1,
+  )
+  hero.preview(time, dt, gaze, reduced.matches, turn)
   renderer.render(scene, camera)
   if (!canvas.classList.contains('ready')) canvas.classList.add('ready')
 }

@@ -6,6 +6,7 @@ import { createChibi } from '../src/chibi.js'
 import { readOutfit, items, createWardrobe } from '../src/wardrobe.js'
 
 const full = readOutfit({
+  hat: 'hat',
   shirt: 'white',
   pants: 'jeans',
   eyes: 'shades',
@@ -61,7 +62,7 @@ test('independent layers recolor and reuse meshes without changing another playe
     !item('SantaHat').visible && !item('neck').visible && item('eyes').visible,
   )
   assert.equal(hair.scale.y, height)
-  dress(readOutfit())
+  dress(readOutfit({ shirt: null, pants: null, hair: null }))
   for (const part of Object.values(parts)) {
     assert.ok(part.visible)
     assert.equal(part.geometry.drawRange.count, Infinity)
@@ -153,16 +154,32 @@ test('fitting does not save a locked item, even when changing its color', () => 
   assert.equal(shop.fitting, null)
 })
 
-test('test purchases equip, stay unlocked after removal and never spend Meow Coins', () => {
+test('a fresh avatar wears only free items and can switch to a free bob', () => {
+  const shop = createWardrobe(null, () => {})
+  assert.equal(shop.balance, 100)
+  for (const slot of ['shirt', 'pants', 'hair']) {
+    const item = items.find((item) => item.id === shop.outfit[slot])
+    assert.equal(item.price, 0)
+    assert.ok(shop.owns(item.id))
+  }
+  assert.equal(shop.outfit.hat, null)
+  assert.ok(shop.owns('bob'))
+  shop.select({ id: 'bob' })
+  assert.equal(shop.outfit.hair, 'bob')
+  assert.equal(shop.balance, 100)
+})
+
+test('purchases debit the catalog price once and stay unlocked after removal', () => {
   let saved
-  const shop = createWardrobe(null, (data) => (saved = data))
-  const before = shop.balance
-  assert.ok(before > 0)
+  let remaining = items.reduce((sum, item) => sum + item.price, 0)
+  const shop = createWardrobe({ balance: remaining }, (data) => (saved = data))
   for (const item of items.filter((item) => item.price)) {
     assert.ok(!shop.owns(item.id))
     shop.select(item)
     shop.buy()
-    assert.equal(shop.balance, before)
+    remaining -= item.price
+    shop.buy()
+    assert.equal(shop.balance, remaining)
     assert.equal(shop.outfit[item.slot], item.id)
     shop.select(item)
     assert.equal(shop.outfit[item.slot], null)
@@ -170,7 +187,7 @@ test('test purchases equip, stay unlocked after removal and never spend Meow Coi
   const restored = createWardrobe(saved, () => {})
   for (const item of items) {
     assert.ok(restored.owns(item.id))
-    assert.equal(restored.balance, before)
+    assert.equal(restored.balance, 0)
   }
 })
 
@@ -214,7 +231,7 @@ test('haircuts are closed meshes with consistent triangle winding', () => {
 
 test('ears follow hat, hair color and dance while long hair bends in motion', () => {
   const { body, dress, preview, animate } = createChibi()
-  for (const hair of ['silk', 'tails']) {
+  for (const hair of ['silk', 'tails', 'bob', 'ringlets', 'braids']) {
     const outfit = { ...full, hair, ears: 'kitty' }
     dress({ ...outfit, hat: null })
     preview(1, 0.03)
@@ -257,6 +274,75 @@ test('all haircuts keep the same dye, including white and legacy ivory', () => {
         assert.equal(tones.getX(i), tones.getY(i))
         assert.equal(tones.getX(i), tones.getZ(i))
       }
+    }
+  }
+})
+
+test('insufficient funds keep a fitting temporary, even with a forged price', () => {
+  const shop = createWardrobe({ balance: 89 }, () =>
+    assert.fail('must not save'),
+  )
+  shop.select({ id: 'kitty', price: 1, slot: 'shirt' })
+  shop.buy()
+  assert.ok(!shop.owns('kitty'))
+  assert.equal(shop.balance, 89)
+  assert.equal(shop.fitting.price, 90)
+  shop.cancel()
+  assert.equal(shop.outfit.ears, undefined)
+})
+
+test('braids respond to turning, with fixed roots and separate left and right arcs', () => {
+  const hero = createChibi()
+  hero.dress(readOutfit({ hair: 'braids' }))
+  const hair = hero.body.getObjectByName('hair')
+  const [sway, run] = hair.geometry.morphAttributes.position
+  const pos = hair.geometry.attributes.position
+  let left = false,
+    right = false
+  for (let i = 0; i < pos.count; i++) {
+    if (pos.getY(i) > 0.45) {
+      assert.equal(Math.abs(sway.getX(i)), 0)
+      assert.equal(Math.abs(run.getZ(i)), 0)
+    }
+    if (pos.getY(i) < -0.6) {
+      assert.ok(run.getZ(i) < -0.17)
+      if (sway.getZ(i) < -0.06) left = true
+      if (sway.getZ(i) > 0.06) right = true
+    }
+  }
+  assert.ok(left && right)
+  hero.preview(1, 0.2, 0, false, 1)
+  assert.ok(hair.morphTargetInfluences[0] < -0.5)
+  hero.preview(1, 0.2, 0, false, -1)
+  assert.ok(hair.morphTargetInfluences[0] > 0.5)
+})
+
+test('new cuts share geometry across rigs, but keep independent belts, hats and materials', () => {
+  const a = createChibi(),
+    b = createChibi()
+  for (const shirt of ['plum', 'alpine', 'sorbet', 'mint', 'astro']) {
+    const look = readOutfit({ shirt, pants: 'cargo', hat: 'frog' })
+    a.dress(look)
+    b.dress(look)
+    assert.equal(
+      a.body.getObjectByName('shirt').geometry,
+      b.body.getObjectByName('shirt').geometry,
+    )
+    assert.ok(a.body.getObjectByName('headwear').visible)
+    assert.equal(a.body.getObjectByName('SantaHat').visible, false)
+    b.dress({ ...look, shirt: null, hat: 'hat' })
+    assert.equal(b.body.getObjectByName('headwear').visible, false)
+    assert.ok(
+      a.body.getObjectByName('pants').geometry.drawRange.count < Infinity,
+    )
+    assert.equal(
+      b.body.getObjectByName('pants').geometry.drawRange.count,
+      Infinity,
+    )
+    assert.ok(a.body.getObjectByName('shirt').visible)
+    for (const name of ['shirt', 'pants', 'headwear']) {
+      const obj = a.body.getObjectByName(name)
+      assert.ok(obj.geometry.attributes.position.array.every(Number.isFinite))
     }
   }
 })

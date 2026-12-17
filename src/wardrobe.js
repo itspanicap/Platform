@@ -1,4 +1,30 @@
 export const items = [
+  { id: 'coils', slot: 'hair', name: 'Кудрявый фейд', price: 80 },
+  { id: 'astro', slot: 'shirt', name: 'Котмонавт', price: 45 },
+  { id: 'braids', slot: 'hair', name: 'Косы «Аврора»', price: 100 },
+  { id: 'frog', slot: 'hat', name: 'Панама «Ква»', price: 65 },
+  { id: 'plum', slot: 'shirt', name: 'Худи «Слива»', price: 70 },
+  { id: 'cargo', slot: 'pants', name: 'Карго «Хаки»', price: 55 },
+  { id: 'bob', slot: 'hair', name: 'Каре', price: 0 },
+  { id: 'cap', slot: 'hat', name: 'Кепка «Орбита»', price: 45 },
+  { id: 'quiff', slot: 'hair', name: 'Помпадур', price: 70 },
+  { id: 'mint', slot: 'shirt', name: 'Худи «Мята»', price: 70 },
+  { id: 'ringlets', slot: 'hair', name: 'Кудри «Спираль»', price: 95 },
+  { id: 'sand', slot: 'pants', name: 'Карго «Дюны»', price: 55 },
+  { id: 'beanie', slot: 'hat', name: 'Шапка «Мандарин»', price: 35 },
+  { id: 'sunset', slot: 'shirt', name: 'Футболка «Закат»', price: 35 },
+  { id: 'alpine', slot: 'shirt', name: 'Свитер «Альпы»', price: 60 },
+  { id: 'track', slot: 'pants', name: 'Джоггеры «Спорт»', price: 40 },
+  { id: 'berry', slot: 'shirt', name: 'Футболка «Ягодка»', price: 35 },
+  { id: 'bucket', slot: 'hat', name: 'Панама «Ромашка»', price: 50 },
+  { id: 'ember', slot: 'shirt', name: 'Худи «Искра»', price: 70 },
+  { id: 'lavender', slot: 'pants', name: 'Сиреневые джоггеры', price: 40 },
+  { id: 'noir', slot: 'hat', name: 'Шляпа «Нуар»', price: 60 },
+  { id: 'sorbet', slot: 'shirt', name: 'Свитер «Сорбет»', price: 50 },
+  { id: 'matcha', slot: 'shirt', name: 'Свитер «Матча»', price: 50 },
+  { id: 'ice', slot: 'pants', name: 'Светлые джинсы', price: 30 },
+  { id: 'sky', slot: 'shirt', name: 'Футболка «Небо»', price: 0 },
+  { id: 'denim', slot: 'pants', name: 'Синие джинсы', price: 0 },
   { id: 'white', slot: 'shirt', name: 'Белая футболка', price: 40 },
   { id: 'black', slot: 'shirt', name: 'Чёрная футболка', price: 40 },
   { id: 'jeans', slot: 'pants', name: 'Чёрные джинсы', price: 60 },
@@ -29,9 +55,12 @@ export const colors = {
 
 export function readOutfit(saved) {
   const outfit = {
-    skin: 'ffbe09',
+    skin: 'ffdabf',
     hairColor: '714533',
-    hat: 'hat',
+    hair: 'wave',
+    shirt: 'sky',
+    pants: 'denim',
+    hat: null,
   }
   for (const [key, palette] of Object.entries(colors))
     if (palette.includes(saved?.[key])) outfit[key] = saved[key]
@@ -41,13 +70,17 @@ export function readOutfit(saved) {
   return outfit
 }
 
+export const adCoins = 10
+export const adCooldown = 4 * 60 * 1000
+
 // A fitting is temporary. Only confirmed purchases and owned pieces
 // enter the saved outfit. Old saves keep the items being worn.
-export function createWardrobe(saved, persist) {
+export function createWardrobe(saved, persist, now = Date.now) {
+  let nextAd = Number.isSafeInteger(saved?.nextAd) ? saved.nextAd : 0
   let balance =
     Number.isSafeInteger(saved?.balance) && saved.balance >= 0
       ? saved.balance
-      : 1000
+      : 100
   const outfit = readOutfit(saved)
   const owned = new Set()
   for (const { id, slot, price } of items)
@@ -62,24 +95,39 @@ export function createWardrobe(saved, persist) {
   const current = () =>
     fitting ? { ...outfit, [fitting.slot]: fitting.id } : outfit
   function update(save = false) {
-    if (save) persist({ ...outfit, balance, owned: [...owned] })
+    if (save) persist({ ...outfit, balance, nextAd, owned: [...owned] })
     const look = current()
     for (const apply of listeners) apply(look)
   }
   return {
-    // Test mode: prices are shown, but unlocking never debits the balance.
     get balance() {
       return balance
     },
-    credit(amount) {
-      if (
-        !Number.isSafeInteger(amount) ||
-        amount <= 0 ||
-        !Number.isSafeInteger(balance + amount)
-      )
-        return
-      balance += amount
+    get waitSeconds() {
+      return Math.max(0, Math.ceil((nextAd - now()) / 1000))
+    },
+    claimAd() {
+      const time = now()
+      if (time < nextAd || !Number.isSafeInteger(balance + adCoins))
+        return false
+      balance += adCoins
+      nextAd = time + adCooldown
       update(true)
+      return true
+    },
+    // Other tabs can earn or spend while a fitting is open.
+    restore(data) {
+      if (!data || !Number.isSafeInteger(data.balance) || data.balance < 0)
+        return
+      if (Number.isSafeInteger(data.nextAd))
+        nextAd = Math.max(nextAd, data.nextAd)
+      balance = data.balance
+      Object.assign(outfit, readOutfit(data))
+      if (Array.isArray(data.owned)) {
+        for (const { id } of items) if (data.owned.includes(id)) owned.add(id)
+      }
+      if (fitting && owned.has(fitting.id)) fitting = null
+      update()
     },
     owns: (id) => owned.has(id),
     get fitting() {
@@ -92,7 +140,9 @@ export function createWardrobe(saved, persist) {
       listeners.add(apply)
       apply(current())
     },
-    select(item) {
+    select(choice) {
+      const item = items.find(({ id }) => id === choice.id)
+      if (!item) return
       const { slot, id } = item
       if (!owned.has(id)) {
         fitting = fitting === item ? null : item
@@ -109,7 +159,8 @@ export function createWardrobe(saved, persist) {
       update()
     },
     buy() {
-      if (!fitting) return
+      if (!fitting || balance < fitting.price) return
+      balance -= fitting.price
       owned.add(fitting.id)
       outfit[fitting.slot] = fitting.id
       fitting = null
@@ -125,17 +176,32 @@ export function createWardrobe(saved, persist) {
 }
 
 const key = 'deck-outfit'
-let saved
-try {
-  saved = JSON.parse(globalThis.localStorage?.getItem(key))
-} catch {
-  // Invalid data or storage disabled.
+function load() {
+  try {
+    return JSON.parse(globalThis.localStorage?.getItem(key))
+  } catch {
+    return null
+  }
 }
-export const shop = createWardrobe(saved, (data) => {
+export const shop = createWardrobe(load(), (data) => {
   try {
     localStorage.setItem(key, JSON.stringify(data))
   } catch {
     // Keep the outfit for this session even if storage is full.
   }
 })
+globalThis.addEventListener?.('storage', (event) => {
+  if (event.key === key) shop.restore(load())
+})
+
+// Recheck the saved deadline inside the lock if two tabs finish together.
+export function grantAd() {
+  function claim() {
+    const data = load()
+    if (data) shop.restore(data)
+    return shop.claimAd()
+  }
+  const locks = globalThis.navigator?.locks
+  return locks ? locks.request(key, claim) : claim()
+}
 export const watchOutfit = shop.watch

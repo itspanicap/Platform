@@ -20,8 +20,7 @@ test('one rewarded ad credits once and persists earned coins across purchases', 
     (...args) => portalAd({ crazy }, ...args),
     sdk.advertising,
   )
-  const show = () =>
-    ads.rewarded({ placement: 'menu', grant: () => shop.credit(50) })
+  const show = () => ads.rewarded({ placement: 'menu', grant: shop.claimAd })
   const first = show()
   assert.ok(sdk.suspended)
   assert.equal(await show(), 'cancelled')
@@ -32,9 +31,9 @@ test('one rewarded ad credits once and persists earned coins across purchases', 
   const second = show()
   callbacks.adError()
   assert.equal(await second, 'failed')
-  shop.select({ slot: 'hair', id: 'tails' })
+  shop.select({ slot: 'hair', id: 'braids' })
   shop.buy()
-  assert.equal(createWardrobe(saved, () => {}).balance, 1050)
+  assert.equal(createWardrobe(saved, () => {}).balance, 10)
 })
 
 test('Playgama requires a reward event and cleans up after close, abort and failure', async () => {
@@ -68,5 +67,45 @@ test('Playgama requires a reward event and cleans up after close, abort and fail
     await shown
     assert.equal(change, null)
     assert.equal(credits, result === 'earned' ? 1 : 0)
+  }
+})
+
+test('ad grant is capped at ten and the four-minute deadline survives buying and reloading', () => {
+  let saved,
+    now = 1000000
+  const open = () =>
+    createWardrobe(
+      saved,
+      (data) => (saved = data),
+      () => now,
+    )
+  const shop = open()
+  assert.ok(shop.claimAd(999))
+  assert.equal(shop.balance, 110)
+  assert.equal(shop.waitSeconds, 240)
+  assert.ok(!shop.claimAd())
+  shop.select({ id: 'astro' })
+  shop.buy()
+  const restored = open()
+  now += 239999
+  assert.equal(restored.waitSeconds, 1)
+  assert.ok(!restored.claimAd())
+  assert.equal(restored.balance, 65)
+  now++
+  assert.equal(restored.waitSeconds, 0)
+  assert.ok(restored.claimAd())
+  assert.equal(open().balance, 75)
+  shop.restore(saved)
+  assert.equal(shop.waitSeconds, 240)
+  assert.ok(!shop.claimAd())
+})
+
+test('cancelled and failed ads never start the countdown', async () => {
+  const shop = createWardrobe(null, () => assert.fail('must not persist'))
+  for (const status of ['cancelled', 'failed']) {
+    const ads = createAds(async () => status)
+    assert.equal(await ads.rewarded({ grant: shop.claimAd }), status)
+    assert.equal(shop.waitSeconds, 0)
+    assert.equal(shop.balance, 100)
   }
 })

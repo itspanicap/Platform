@@ -120,7 +120,8 @@ function outfit(head) {
 export function neighbor(scene) {
   const { body, spine, head, sides, parts } = createChibiRig()
   for (const [name, part] of Object.entries(parts)) {
-    part.material = matte
+    if (part === parts.HeadShell) part.material.color.set(0xffffff)
+    else part.material = matte
     const colors = part.geometry.attributes.color
     const tint = new T.Color(name.startsWith('Arm') ? 0xff5140 : 0x20cce1)
     for (let i = 0; i < colors.count; i++) {
@@ -170,6 +171,7 @@ export function neighbor(scene) {
       8,
       dt,
     )
+    parts.HeadShell.material.userData.look(t + 1.25, look)
     body.rotation.y = facing
     spine.rotation.set(0, 0.22 * look, 0)
     spine.scale.y = 1 + 0.009 * sin(t * 2.34)

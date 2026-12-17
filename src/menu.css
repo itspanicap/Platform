@@ -528,6 +528,7 @@ nav,
   flex: none;
 }
 #lobby #shelf button {
+  content-visibility: auto;
   position: relative;
   height: min(12.1cqw, 23cqh);
   border-radius: 2.35cqw;
@@ -1516,4 +1517,27 @@ nav,
   #messages {
     scroll-behavior: smooth;
   }
+}
+
+#profile #watch:disabled,
+#lobby #buy:disabled {
+  background: #ffffff1c;
+  color: #ddd7ee;
+  cursor: default;
+  font-variant-numeric: tabular-nums;
+  filter: none;
+}
+#watch:disabled svg {
+  display: none;
+}
+#watch:disabled::before {
+  content: '';
+  width: 0.9em;
+  aspect-ratio: 1;
+  border: 0.12em solid;
+  border-radius: 50%;
+  background:
+    linear-gradient(currentColor 0 0) 50% 29% / 0.11em 35%,
+    linear-gradient(currentColor 0 0) 68% 55% / 27% 0.11em;
+  background-repeat: no-repeat;
 }

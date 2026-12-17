@@ -70,3 +70,20 @@ test('Individual skinned parts follow the player through turns, swimming and car
     }
   }
 })
+
+test('eyes track the gaze, blink, smile during the dance and respect reduced motion', () => {
+  const { parts, preview } = createChibi()
+  const shader = { uniforms: {}, vertexShader: '', fragmentShader: '' }
+  parts.HeadShell.material.onBeforeCompile(shader)
+  const eyes = shader.uniforms.expression.value
+  preview(1, 0.033, -0.38)
+  assert.ok(eyes.x < 0)
+  assert.equal(eyes.y, 0)
+  preview(2.8, 0.033, 0.38)
+  assert.ok(eyes.x > 0)
+  assert.equal(eyes.y, 1)
+  preview(15.56, 0.033)
+  assert.ok(eyes.z > 0.95)
+  preview(2.8, 0.033, 0.38, true)
+  assert.deepEqual(eyes.toArray(), [0, 0, 0])
+})
