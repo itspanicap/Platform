@@ -5,53 +5,100 @@ const cream = 0xfff6db,
   night = 0x252339
 const styles = new Map()
 
+// Anchors are in the hat's local frame. Dress scales and tilts both
+// contact points with the same transform as the fabric.
+const mounts = {
+  beanie: [0.35, 0.684, 0.132, 0.36],
+  cap: [0.343, 0.644, 0.135, 0.34],
+  bucket: [0.379, 0.664, 0.143, 0.32],
+  frog: [0.402, 0.652, 0.015, 0.39],
+  noir: [0.378, 0.665, 0.128, 0.34],
+  hat: [0.317, 0.252, 0.177, 0.42],
+}
+export function mountEar(ear, hat, id, side) {
+  const [x, y, z, angle] = mounts[id]
+  ear.position
+    .set(side * x, y, z)
+    .multiply(hat.scale)
+    .applyQuaternion(hat.quaternion)
+    .add(hat.position)
+  ear.userData.angle = angle - side * hat.rotation.z
+}
+
+export function fullCrown(hair) {
+  return ['coils', 'fluffy', 'frost', 'ringlets', 'tails'].includes(hair)
+}
+
+export function fitHat(mesh, id, hair) {
+  const full = fullCrown(hair)
+  const scale = hair ? (full ? 1.108 : 1.037) : 0.855
+  mesh.scale.set(scale, 1, scale)
+  mesh.position.y = hair ? (full ? 0.086 : 0.052) : -0.083
+  mesh.rotation.z = id === 'noir' ? -0.088 : id === 'beanie' ? 0.022 : 0
+}
+
 function beanie(g) {
-  const yarn = 0xff6627
+  const yarn = 0xff7025,
+    shadow = 0xd84512
+  // Soft rolled cuff, slightly dropped behind the ears. The crown slouches
+  // towards the back and the ribs narrow into a gathered seam.
   const rows = [
-    [0.422, 0.48],
-    [0.432, 0.548],
-    [0.451, 0.576],
-    [0.566, 0.574],
-    [0.591, 0.545],
-    [0.589, 0.515],
-    [0.654, 0.491],
-    [0.758, 0.407],
-    [0.833, 0.272],
-    [0.864, 0.12],
-    [0.87, 0.03],
+    [0.403, 0.433, shadow],
+    [0.393, 0.507, shadow],
+    [0.397, 0.55, yarn],
+    [0.414, 0.572, yarn],
+    [0.443, 0.58, yarn],
+    [0.534, 0.574, yarn],
+    [0.562, 0.568, yarn],
+    [0.576, 0.55, yarn],
+    [0.575, 0.529, shadow],
+    [0.561, 0.517, shadow],
+    [0.597, 0.52, yarn],
+    [0.68, 0.479, yarn],
+    [0.748, 0.421, yarn],
+    [0.801, 0.332, yarn],
+    [0.841, 0.239, yarn],
+    [0.87, 0.122, yarn],
+    [0.865, 0.018, shadow],
   ]
   g.surface(rows.length, 96, (i, a) => {
-    const [y, w] = rows[i]
-    const stitch = cos(a * 32)
-    const r = w + 0.008 * stitch
+    const [y, w, c] = rows[i],
+      t = Math.max(0, (y - 0.58) / 0.29)
+    const stitch = cos(a * 32 + 0.7 * t)
+    const r = w * (1 + 0.009 * stitch + 0.036 * t * cos(7 * a))
     return [
-      r * cos(a),
-      y,
-      0.965 * r * sin(a),
-      tint(yarn, (i === 5 ? 0.5 : 1) + 0.12 * stitch),
+      r * cos(a) - 0.052 * t * t,
+      y + 0.035 * (sin(a) - 1) * (1 - t) + 0.014 * t * cos(5 * a),
+      0.972 * r * sin(a) - 0.089 * t,
+      tint(c, 0.99 + 0.072 * stitch),
     ]
   })
   g.profile(
     [
-      [0.45, 0.086, 0.017, 0, 0.547],
-      [0.464, 0.099, 0.02, 0, 0.549],
-      [0.551, 0.099, 0.02, 0, 0.549],
-      [0.563, 0.086, 0.017, 0, 0.547],
+      [0.419, 0.077, 0.018, 0, 0.555],
+      [0.429, 0.094, 0.022, 0, 0.556],
+      [0.534, 0.094, 0.022, 0, 0.551],
+      [0.544, 0.077, 0.018, 0, 0.55],
     ],
-    16,
+    20,
     cream,
     0.4,
   )
-  g.sweep(
-    [
-      [-0.058, 0.483, 0.57, 0.01],
-      [0, 0.533, 0.57, 0.011],
-      [0.058, 0.483, 0.57, 0.01],
-    ],
-    6,
-    night,
-    [0, 0, 1],
-  )
+  for (const [x, r] of [
+    [-0.013, 0.048],
+    [0.036, 0.027],
+  ]) {
+    g.sweep(
+      [
+        [x - r, 0.461, 0.58, 0.008],
+        [x, 0.46 + r, 0.579, 0.009],
+        [x + r, 0.461, 0.58, 0.008],
+      ],
+      8,
+      night,
+      [0, 0, 1],
+    )
+  }
 }
 
 function cap(g) {
@@ -125,39 +172,77 @@ function cap(g) {
 }
 
 function fedora(g) {
-  g.profile(
-    [
-      [0.397, 0.417, 0.395],
-      [0.412, 0.562, 0.537],
-      [0.435, 0.558, 0.528],
-      [0.501, 0.549, 0.521, 0, 0, 0xe24e5b],
-      [0.564, 0.542, 0.511, 0, 0, 0xe24e5b],
-      [0.57, 0.532, 0.504],
-      [0.726, 0.489, 0.464],
-      [0.761, 0.477, 0.448],
-      [0.779, 0.431, 0.402],
-      [0.764, 0.373, 0.352],
-      [0.699, 0.316, 0.302],
-    ],
-    36,
-    night,
-    0.87,
-  )
-  g.surface(5, 48, (i, a) => {
-    const r = [0.446, 0.726, 0.757, 0.753, 0.44][i]
+  const band = 0xce304b
+  const rows = [
+    [0.398, 0.438],
+    [0.414, 0.558],
+    [0.457, 0.553],
+    [0.464, 0.564, band],
+    [0.48, 0.562, band],
+    [0.552, 0.548, band],
+    [0.558, 0.535, 0x651532],
+    [0.571, 0.532],
+    [0.704, 0.501],
+    [0.764, 0.479],
+    [0.791, 0.427],
+    [0.778, 0.358],
+    [0.723, 0.263],
+    [0.71, 0.119],
+  ]
+  g.surface(rows.length, 48, (i, a) => {
+    const [y, r, c = night] = rows[i]
+    const pinch = Math.max(0, y - 0.57) * Math.max(0, sin(a)) ** 2 * cos(4 * a)
     return [
       r * cos(a),
-      [0.423, 0.427, 0.434, 0.458, 0.461][i] + 0.077 * r * r * cos(2 * a),
-      0.92 * r * sin(a),
-      i === 2 ? 0x52415b : night,
+      y + 0.022 * cos(2 * a) * (i >= 8 ? 1 : 0.23),
+      0.96 * r * sin(a) + 0.266 * pinch,
+      c,
     ]
   })
+  g.surface(6, 56, (i, a) => {
+    const r = [0.425, 0.725, 0.765, 0.771, 0.755, 0.446][i]
+    const roll = 0.079 * cos(2 * a) + 0.056 * cos(a) - 0.039 * sin(a)
+    return [
+      r * cos(a),
+      [0.412, 0.414, 0.422, 0.438, 0.452, 0.456][i] + r * r * roll,
+      0.94 * r * sin(a),
+      i === 3 ? 0x614157 : night,
+    ]
+  })
+  // Folded ribbon with a brass pin and two swept feather tips.
+  for (const s of [-1, 1]) {
+    g.sweep(
+      [
+        [0.294, 0.515, 0.447, 0.031, 0.021],
+        [0.29 + s * 0.081, 0.517, 0.461 - s * 0.049, 0.066, 0.021],
+        [0.29 + s * 0.112, 0.517, 0.452 - s * 0.071, 0.051, 0.019],
+      ],
+      10,
+      band,
+      [0, 1, 0],
+      0.6,
+    )
+  }
+  for (let i = 0; i < 2; i++) {
+    g.sweep(
+      [
+        [0.327, 0.51, 0.439, 0.012, 0.008],
+        [0.396, 0.602, 0.371, 0.048, 0.015],
+        [0.477 + i * 0.052, 0.728 - i * 0.065, 0.282, 0.056, 0.017],
+        [0.526 + i * 0.089, 0.846 - i * 0.106, 0.177, 0.007, 0.004],
+      ],
+      9,
+      i ? 0xeca646 : 0xffefcd,
+      [1, -0.7, 0],
+    )
+  }
   g.sweep(
     [
-      [0.227, 0.538, 0.45, 0.047],
-      [0.237, 0.538, 0.482, 0.044],
+      [0.285, 0.515, 0.438, 0.046],
+      [0.302, 0.517, 0.479, 0.048],
+      [0.307, 0.518, 0.49, 0.036],
     ],
-    8,
+    12,
     gold,
   )
 }

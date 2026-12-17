@@ -1,4 +1,5 @@
 import { Float32BufferAttribute, CatmullRomCurve3, Vector3 } from 'three'
+import { fullCrown } from './headwear.js'
 import { Sculpt, tint, signed, cos, sin, smooth } from './mesh.js'
 
 const styles = new Map()
@@ -6,7 +7,7 @@ const white = 0xffffff
 
 // Start at the crown inside the haircut, turn under the hairline and
 // close over the outside. Previews show the lining behind the fringe.
-function cap(g, lift, tied) {
+function cap(g, lift, tied, id) {
   g.surface(24, 28, (i, a) => {
     const inner = i < 9
     const t = inner ? (8 - i) / 8 : (i - 9) / 14
@@ -17,13 +18,28 @@ function cap(g, lift, tied) {
     const ripple =
       (1 - sweep) * cos(a * 11 + t * 3) +
       sweep * cos(14 * lat + 5 * (lat - 0.47) * cos(a) ** 2)
-    const r = cos(lat) * (inner ? 0.83 : 1 + 0.027 * ripple)
+    // Extend the lining continuously down to the nape. A separate strip
+    // would leave a horizontal seam through the empty opening of the card.
+    const fall = smooth(-0.02, 0.36, -sin(a))
+    const skirt =
+      (id === 'ringlets'
+        ? 0.218 + 0.025 * cos(9 * a)
+        : id === 'bob'
+          ? 0.076
+          : 0) * fall
+    const extension = skirt * smooth(0, 0.78, -lat)
+    const lining = inner
+      ? 0.83 -
+        (id === 'ringlets' ? 0.197 * fall : id === 'silk' ? 0.097 * fall : 0)
+      : 1 + 0.027 * ripple
+    const r = (cos(lat) + extension * 0.65) * lining
     return [
       0.537 * r * signed(cos(a), 0.86),
       0.239 +
         0.423 * sin(lat) +
         lift * smooth(0.35, 1, sin(lat)) +
-        (inner ? 0.044 - 0.128 * t : 0),
+        (inner ? 0.044 - 0.128 * t : 0) -
+        extension,
       0.508 * r * signed(sin(a), 0.86) - 0.016,
       tint(white, inner ? 0.24 + 0.1 * t : 0.81 + 0.18 * t + 0.035 * ripple),
     ]
@@ -31,16 +47,18 @@ function cap(g, lift, tied) {
 }
 
 // Only tuck the crown into the cuff. The entire fringe, temples and
-// lengths below the hat keep their original coordinates and normals.
-function underHat(source, lowBrim) {
+// lengths below the hat keep their original coordinates.
+function underHat(source, brim, radius) {
   const shaped = source.clone()
   const p = shaped.attributes.position
   for (let i = 0; i < p.count; i++) {
     const y = p.getY(i)
-    const amount = lowBrim ? smooth(0.269, 0.396, y) : smooth(0.39, 0.565, y)
+    const amount = smooth(brim - 0.088, brim + 0.008, y)
     if (!amount) continue
     const r = Math.hypot(p.getX(i), p.getZ(i))
-    const scale = 1 - amount * Math.max(0, 1 - 0.455 / Math.max(r, 0.455))
+    // Only tuck protruding points. Keep the hair full below the edge.
+    const limit = radius - 0.096 * smooth(brim, 0.68, y)
+    const scale = 1 - amount * Math.max(0, 1 - limit / Math.max(r, limit))
     p.setXYZ(
       i,
       p.getX(i) * scale,
@@ -54,16 +72,25 @@ function underHat(source, lowBrim) {
 
 export function hairGeometry(id, hat = false) {
   if (hat) {
-    const lowBrim = hat === 'low'
-    const key = id + (lowBrim ? '-low' : '-hat')
-    if (!styles.has(key)) styles.set(key, underHat(hairGeometry(id), lowBrim))
+    const holiday = hat === true || hat === 'hat'
+    const bucket = hat === 'bucket' || hat === 'frog'
+    const full = fullCrown(id)
+    const brim = holiday
+      ? 0.485
+      : (bucket ? 0.394 : 0.414) + (full ? 0.07 : 0.035)
+    const radius = holiday
+      ? 0.516
+      : (bucket ? 0.588 : 0.512) * (full ? 1.09 : 1.025)
+    const key = id + '-' + brim
+    if (!styles.has(key))
+      styles.set(key, underHat(hairGeometry(id), brim, radius))
     return styles.get(key)
   }
   if (styles.has(id)) return styles.get(id)
   const g = new Sculpt()
   const tied = id === 'tails' || id === 'braids'
   const long = tied || ['silk', 'ringlets', 'bob'].includes(id)
-  cap(g, id === 'frost' ? 0.088 : long ? 0.072 : 0, tied)
+  cap(g, id === 'frost' ? 0.088 : long ? 0.072 : 0, tied, id)
   // Control points are ordered from tip to root. Keep the strand shading
   // in vertex colours so it works with the whole palette in one draw.
   function lock(path, axis = [1, 0, 0]) {
@@ -74,7 +101,7 @@ export function hairGeometry(id, hat = false) {
       path.map(([, , , w, h], i) => new Vector3(w, h, i)),
     )
     const spiky = id === 'frost'
-    const n = 2 * (path.length - 1)
+    const n = (id === 'quiff' ? 3 : 2) * (path.length - 1)
     const sizes = radii.getPoints(n)
     g.sweep(
       curve.getPoints(n).map((point, i) => {
@@ -657,79 +684,124 @@ function tails(lock) {
   }
 }
 
-// A tapered loop rolled around a horizontal axis. Offset successive rows
-// so the curls nest, keeping the temples close to the head below them.
+// Broad C-shaped locks overlap at the roots. The next row follows the
+// spaces between their ends so the curls read as one continuous haircut.
 function coils(lock) {
-  for (const [n, radius, height, size] of [
-    [16, 0.476, 0.382, 0.109],
-    [12, 0.37, 0.551, 0.127],
-    [7, 0.218, 0.666, 0.123],
-    [2, 0.064, 0.701, 0.11],
+  for (const [count, radius, y, length, phase] of [
+    [15, 0.468, 0.103, 0.43, 0.19],
+    [13, 0.507, 0.303, 0.36, 0.42],
+    [9, 0.397, 0.502, 0.24, 0.08],
+    [5, 0.199, 0.631, 0.092, 0.57],
   ]) {
-    for (let i = 0; i < n; i++) {
-      const a = (i * 2 * Math.PI) / n + n * 0.15
-      const x = cos(a),
+    for (let i = 0; i < count; i++) {
+      const a = (i * Math.PI * 2) / count + phase,
+        x = cos(a),
         z = sin(a)
-      const y =
-        height + 0.027 * sin(i * 4.34) + (n === 16 ? 0.095 * Math.min(z, 0) : 0)
-      const path = []
-      for (let k = 0; k <= 7; k++) {
-        const t = k / 7,
-          angle = t * 5.3 + 0.5 * sin(i * 7.6)
-        const r = radius + 0.042 * cos(t * 3) - 0.05 * t ** 4
-        const d = size * sin(angle) * (0.46 + 0.35 * t) * (i % 2 ? 1 : -1)
-        const w = size * (0.16 + 0.67 * smooth(0, 0.34, t) - 0.58 * t ** 5)
-        path.push([
-          x * r - z * d,
-          y + size * cos(angle) * (0.46 + 0.42 * t) - 0.084 * t ** 4,
-          z * r + x * d,
-          w,
-          w * 1.07,
-        ])
-      }
-      lock(path, [x, 0, z])
+      const front = Math.max(0, z) ** 3
+      const lift =
+        count === 15 ? 0.189 * front + 0.083 * Math.min(0, z) : 0.038 * front
+      const h = y + lift + 0.042 * sin(i * 3.72 + phase)
+      const dir = i % 3 === 1 ? -1 : 1
+      const drift = 0.024 * sin(i * 2.86)
+      const p = (r, dy, d, w, v) => [
+        x * (radius + r + drift) - z * dir * d,
+        h + dy,
+        z * (radius + r + drift) + x * dir * d,
+        w,
+        v,
+      ]
+      const upper = count < 10
+      lock(
+        [
+          p(0.069, 0.031, 0.085, 0.009, 0.008),
+          p(0.093, 0.005, 0.031, 0.041, 0.035),
+          p(0.091, 0.036, -0.044, 0.077, 0.066),
+          p(0.062, 0.109, -0.068, 0.108, 0.085),
+          p(0.009, 0.166, 0.006, 0.138, 0.105),
+          p(
+            upper ? -0.104 : -0.044,
+            Math.max(0.155, length * 0.75),
+            0.077,
+            0.13,
+            0.092,
+          ),
+          p(upper ? -0.178 : -0.215, length, 0.025, 0.063, 0.041),
+        ],
+        [-z, 0, x],
+      )
     }
   }
 }
 
 function quiff(lock) {
-  // Slicked sides rising into a tall swept-back crest.
+  // A low side part. Gradually fan the layers back from the temple.
   for (let i = 0; i < 12; i++) {
-    const a = 0.53 - i * 0.38
-    const x = cos(a),
+    const a = 0.53 - i * 0.38,
+      x = cos(a),
       z = sin(a)
     const p = (r, y, d, w, h) => [x * r - z * d, y, z * r + x * d, w, h]
     lock(
       [
-        p(0.438, 0.025 + 0.078 * z, -0.06, 0.01, 0.01),
-        p(0.512, 0.172, 0.007, 0.103, 0.046),
-        p(0.514, 0.314, 0.055, 0.127, 0.058),
-        p(0.434, 0.476, 0.128, 0.138, 0.079),
-        p(0.258, 0.609, 0.152, 0.137, 0.081),
+        p(0.452, 0.044 + 0.09 * z, -0.045, 0.01, 0.01),
+        p(0.507, 0.164, 0.007, 0.101, 0.046),
+        p(0.502, 0.314, 0.055, 0.126, 0.054),
+        p(0.423, 0.476, 0.108, 0.136, 0.073),
+        p(0.258, 0.609, 0.142, 0.137, 0.075),
         p(0.041, 0.627, 0.101, 0.064, 0.03),
       ],
       [-z, 0, x],
     )
   }
-  for (let i = -3; i <= 3; i++) {
-    const x = i * 0.115,
-      h = 0.816 - 0.125 * (i / 3) ** 2 - 0.025 * i,
-      z = 0.464 - 0.9 * x * x
-    lock([
-      [x + 0.13, 0.54, -0.297, 0.009, 0.009],
-      [x + 0.12, h - 0.1, -0.157, 0.086, 0.065],
-      [x + 0.091, h, 0.131, 0.123, 0.094],
-      [x - 0.006, h - 0.048, z - 0.03, 0.132, 0.127],
-      [x - 0.072, h - 0.194, z + 0.019, 0.127, 0.117],
-      [x - 0.061, 0.349, z - 0.062, 0.083, 0.074],
-    ])
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 4; i++) {
+      const d = i * 0.068,
+        lift = i * 0.064
+      const part = 0.119
+      const side = s === 1
+      lock(
+        [
+          [s * (0.359 + d * 0.53), 0.233 + lift, 0.356 - d, 0.007, 0.006],
+          [s * (0.284 + d * 0.57), 0.23 + lift, 0.427 - d, 0.058, 0.044],
+          [s * (0.16 + d * 0.63), 0.319 + lift, 0.478 - d * 0.89, 0.091, 0.068],
+          [
+            part + s * (0.116 + d * 0.58),
+            0.467 + lift * 0.68,
+            0.439 - d,
+            0.101,
+            0.079,
+          ],
+          [
+            part + s * (0.059 + d * 0.52),
+            0.56 + lift * 0.39,
+            0.334 - d,
+            0.109,
+            0.082,
+          ],
+          [
+            part + s * (0.043 + d * 0.66),
+            0.612 + lift * 0.22,
+            0.125 - d,
+            0.104,
+            0.073,
+          ],
+          [part + s * 0.054, 0.561, -0.129 - d * 0.45, 0.065, 0.039],
+        ].map(([x, y, z, w, h], j) => [
+          x + (side && j <= 2 ? 0.076 : 0),
+          y + (side ? 0.063 : 0) * (1 - j / 6),
+          z - (side && j <= 2 ? 0.069 : 0),
+          w,
+          h,
+        ]),
+        [0, 0, 1],
+      )
+    }
   }
   lock([
-    [-0.344, 0.226, 0.383, 0.006, 0.006],
-    [-0.249, 0.288, 0.437, 0.054, 0.048],
-    [-0.165, 0.414, 0.501, 0.101, 0.085],
-    [-0.228, 0.554, 0.417, 0.121, 0.099],
-    [-0.239, 0.583, 0.219, 0.07, 0.062],
+    [-0.113, 0.249, 0.516, 0.006, 0.005],
+    [-0.058, 0.311, 0.505, 0.053, 0.039],
+    [0.006, 0.438, 0.482, 0.081, 0.061],
+    [0.045, 0.536, 0.385, 0.079, 0.067],
+    [0.053, 0.601, 0.186, 0.059, 0.041],
   ])
 }
 
@@ -776,9 +848,9 @@ function bob(lock) {
     const x = i * 0.1,
       z = 0.492 - 0.93 * x * x,
       d = i < 2 ? -0.028 : 0.027
-    const y = 0.266 + 0.045 * cos(i * 0.92 + 1.82)
+    const y = 0.289 + 0.048 * cos(i * 0.92 + 1.82)
     lock([
-      [x + d, y, z, 0.037, 0.012],
+      [x + d * 1.8, y, z, 0.011, 0.01],
       [x + d, y + 0.046, z + 0.008, 0.072, 0.046],
       [x, 0.399, z - 0.002, 0.09, 0.068],
       [x * 0.84, 0.552, z - 0.088, 0.115, 0.091],
@@ -790,47 +862,35 @@ function bob(lock) {
 
 function ringlets(lock) {
   curtains(lock)
-  // An inner row of smaller curls fills the spaces between the outer spirals.
-  for (let i = 0; i < 9; i++) {
-    const a = -0.125 - i * 0.36
-    const p = (r, y, d, w) => [
-      r * cos(a) - d * sin(a),
-      y,
-      r * sin(a) + d * cos(a),
-      w,
-      w * 0.75,
-    ]
-    lock([
-      p(0.42, -0.34 + 0.115 * sin(a), 0.066, 0.012),
-      p(0.472, -0.26, 0.052, 0.088),
-      p(0.433, -0.125, -0.034, 0.126),
-      p(0.451, 0.03, 0.03, 0.115),
-      p(0.428, 0.195, 0.012, 0.103),
-    ])
-  }
-  for (let i = 0; i < 13; i++) {
-    const a = 0.334 - (i * (Math.PI + 0.668)) / 12
+  for (let i = 0; i <= 12; i++) {
+    const a = 0.292 - (i * (Math.PI + 0.584)) / 12
     const x = cos(a),
       z = sin(a),
       path = []
-    const end = -0.434 + 0.122 * z + 0.053 * sin(i * 4.5)
-    for (let k = 0; k <= 14; k++) {
-      const t = k / 14,
-        angle = t * 12.3 + i * 2.37
-      const d = 0.055 * sin(angle)
-      const r = 0.557 + 0.067 * cos(angle) - 0.082 * t
-      const w = 0.103 * (0.11 + 0.89 * smooth(0, 0.17, t))
+    const end = -0.448 + 0.111 * z + 0.036 * sin(i * 3.9)
+    const phase = 0.56 * sin(i * 1.7) + i * 0.85
+    for (let k = 0; k <= 15; k++) {
+      const t = k / 15,
+        angle = t * 11.9 + phase
+      const d = 0.073 * sin(angle) * (1 - 0.42 * t)
+      const r =
+        0.561 +
+        0.047 * cos(angle) -
+        0.033 * t -
+        0.043 * (1 - smooth(0, 0.19, t))
+      const w = 0.009 + 0.099 * smooth(0, 0.151, t)
       path.push([
         x * r - z * d,
-        end + (0.365 - end) * t,
+        end + (0.377 - end) * t,
         z * r + x * d,
         w,
-        w * 0.91,
+        w * 0.84,
       ])
     }
     path.push(
-      [x * 0.382, 0.531, z * 0.382, 0.143, 0.125],
-      [x * 0.159, 0.643, z * 0.159, 0.131, 0.085],
+      [x * 0.397, 0.502, z * 0.397, 0.139, 0.103],
+      [x * 0.248, 0.607, z * 0.248, 0.125, 0.091],
+      [x * 0.051, 0.638, z * 0.051, 0.061, 0.04],
     )
     lock(path, [-z, 0, x])
   }

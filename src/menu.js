@@ -3,7 +3,7 @@ import { initChat, closeChat } from './chat.js'
 import { menuSounds } from './menu-sound.js'
 import { ads, standalone } from './ads.js'
 import { platform } from './platform.js'
-import { items, colors, shop, adCoins, grantAd } from './wardrobe.js'
+import { colors, shop, adCoins, grantAd } from './wardrobe.js'
 import { scrollPane } from './scroll.js'
 import '@fontsource-variable/nunito'
 import { setupDisplay, watchEditor } from './display'
@@ -22,7 +22,8 @@ const paths = {
   edit: 'M3 15L13.4 4.6l6 6L9 21l-5.2 1A1.5 1.5 0 0 1 2 20.2ZM14.8 3.2l1-1q2.1-2.1 4.3 0l1.7 1.7q2.1 2.2 0 4.3l-1 1Z',
   cross: 'M6 6l12 12M6 18 18 6',
   back: 'M20 12H4m7-7-6 6q-1 1 0 2l6 6',
-  allItems: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  backpack:
+    'M9 5V4a3 2 0 0 1 6 0v1M4 19v-8a8 6 0 0 1 16 0v8q0 3-3 3H7q-3 0-3-3ZM8 21v-5q0-2 2-2h4q2 0 2 2v5M11 9h2',
   hair: 'M4 19 2 12l3 1Q4 8 2 7q4 0 6 1L7 3l5 3q2-3 7-4l-2 5 5-1-3 5 3 1-3 7-3-6q-2 4-7 6l1-5Z',
   glasses:
     'M2 11l2-5h2m16 5-2-5h-2M2 11q4-2 8 0v3a4 4 0 0 1-8 0Zm12 0q4-2 8 0v3a4 4 0 0 1-8 0Zm-4 1q2-2 4 0',
@@ -242,6 +243,7 @@ shop.watch((look) => {
 $('#buy').onclick = shop.buy
 $('#cancel-fit').onclick = shop.cancel
 
+let activeCategory
 let dismissFit
 function syncShelf() {
   const { fitting, outfit } = shop
@@ -286,6 +288,11 @@ function syncShelf() {
             ' Meow Coins',
     )
   }
+  // A purchase in another tab can add a piece while the backpack is open.
+  if (activeCategory === 'backpack') {
+    const owned = shop.itemsFor('backpack')
+    if (owned.length !== shelf.childElementCount) renderCards(owned)
+  }
   for (const card of shelf.children) {
     const { id, slot } = card.dataset
     const trying = fitting?.id === id
@@ -308,39 +315,44 @@ for (const category of categories) {
     const filter = category.dataset.icon
     palette.hidden = filter !== 'colors'
     shelf.hidden = !palette.hidden
-    shelf.replaceChildren()
-    if (shelf.hidden) return
-    for (const item of items) {
-      const { id, slot, name, price } = item
-      const section = ['eyes', 'neck', 'hat', 'ears'].includes(slot)
-        ? 'glasses'
-        : slot
-      if (filter !== 'allItems' && section !== filter) continue
-      const card = document.createElement('button')
-      card.tabIndex = -1
-      card.dataset.slot = slot
-      card.dataset.id = id
-      card.title = t(name)
-      if (!shop.owns(id)) {
-        const cost = document.createElement('span')
-        cost.className = 'coins'
-        cost.textContent = price
-        card.append(cost)
-        card.setAttribute(
-          'aria-label',
-          t('Примерить') + ' «' + t(name) + '», ' + price + ' Meow Coins',
-        )
-      }
-      card.style.setProperty(
-        '--delay',
-        Math.min(shelf.childElementCount, 11) * 28 + 'ms',
-      )
-      const preview = new URL(`./previews/${id}.webp`, import.meta.url)
-      card.style.setProperty('--item', `url("${preview}")`)
-      card.onclick = () => shop.select(item)
-      shelf.append(card)
+    if (shelf.hidden) {
+      activeCategory = filter
+      shelf.replaceChildren()
+      return
     }
+    if (filter === 'backpack') shop.cancel()
+    activeCategory = filter
+    renderCards(shop.itemsFor(filter))
     syncShelf()
+  }
+}
+function renderCards(list) {
+  shelf.replaceChildren()
+  for (const item of list) {
+    const { id, slot, name, price } = item
+    const card = document.createElement('button')
+    card.tabIndex = -1
+    card.dataset.slot = slot
+    card.dataset.id = id
+    card.title = t(name)
+    if (!shop.owns(id)) {
+      const cost = document.createElement('span')
+      cost.className = 'coins'
+      cost.textContent = price
+      card.append(cost)
+      card.setAttribute(
+        'aria-label',
+        t('Примерить') + ' «' + t(name) + '», ' + price + ' Meow Coins',
+      )
+    }
+    card.style.setProperty(
+      '--delay',
+      Math.min(shelf.childElementCount, 11) * 28 + 'ms',
+    )
+    const preview = new URL(`./previews/${id}.webp`, import.meta.url)
+    card.style.setProperty('--item', `url("${preview}")`)
+    card.onclick = () => shop.select(item)
+    shelf.append(card)
   }
 }
 categories[0].click()

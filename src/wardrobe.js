@@ -1,5 +1,5 @@
 export const items = [
-  { id: 'coils', slot: 'hair', name: 'Кудрявый фейд', price: 80 },
+  { id: 'coils', slot: 'hair', name: 'Свободные кудри', price: 80 },
   { id: 'astro', slot: 'shirt', name: 'Котмонавт', price: 45 },
   { id: 'braids', slot: 'hair', name: 'Косы «Аврора»', price: 100 },
   { id: 'frog', slot: 'hat', name: 'Панама «Ква»', price: 65 },
@@ -7,7 +7,7 @@ export const items = [
   { id: 'cargo', slot: 'pants', name: 'Карго «Хаки»', price: 55 },
   { id: 'bob', slot: 'hair', name: 'Каре', price: 0 },
   { id: 'cap', slot: 'hat', name: 'Кепка «Орбита»', price: 45 },
-  { id: 'quiff', slot: 'hair', name: 'Помпадур', price: 70 },
+  { id: 'quiff', slot: 'hair', name: 'Боковой пробор', price: 70 },
   { id: 'mint', slot: 'shirt', name: 'Худи «Мята»', price: 70 },
   { id: 'ringlets', slot: 'hair', name: 'Кудри «Спираль»', price: 95 },
   { id: 'sand', slot: 'pants', name: 'Карго «Дюны»', price: 55 },
@@ -130,6 +130,15 @@ export function createWardrobe(saved, persist, now = Date.now) {
       update()
     },
     owns: (id) => owned.has(id),
+    itemsFor(category) {
+      if (category === 'backpack')
+        return items.filter((item) => owned.has(item.id))
+      return items.filter(({ slot }) =>
+        category === 'glasses'
+          ? ['eyes', 'neck', 'hat', 'ears'].includes(slot)
+          : slot === category,
+      )
+    },
     get fitting() {
       return fitting
     },

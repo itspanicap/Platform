@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { Vector3 } from 'three'
+import { Raycaster, Vector3 } from 'three'
 import { createChibi } from '../src/chibi.js'
 import { readOutfit, items, createWardrobe } from '../src/wardrobe.js'
 
@@ -110,18 +110,20 @@ test('hat tucks in the crown, keeping the exact fringe and lengths of each hairc
     dress({ ...full, hair, hat: null })
     const style = body.getObjectByName('hair')
     const loose = style.geometry.attributes.position
-    dress({ ...full, hair })
-    const tucked = style.geometry.attributes.position
-    assert.equal(style.scale.y, 1)
-    assert.equal(style.position.y, 0)
-    assert.equal(tucked.count, loose.count)
-    for (let i = 0; i < loose.count; i++) {
-      if (loose.getY(i) <= 0.39) {
-        assert.equal(tucked.getX(i), loose.getX(i))
-        assert.equal(tucked.getY(i), loose.getY(i))
-        assert.equal(tucked.getZ(i), loose.getZ(i))
+    for (const { id: hat } of items.filter((item) => item.slot === 'hat')) {
+      dress({ ...full, hair, hat })
+      const tucked = style.geometry.attributes.position
+      assert.equal(style.scale.y, 1)
+      assert.equal(style.position.y, 0)
+      assert.equal(tucked.count, loose.count)
+      for (let i = 0; i < loose.count; i++) {
+        if (loose.getY(i) <= (hat === 'hat' ? 0.39 : 0.335)) {
+          assert.equal(tucked.getX(i), loose.getX(i))
+          assert.equal(tucked.getY(i), loose.getY(i))
+          assert.equal(tucked.getZ(i), loose.getZ(i))
+        }
+        assert.ok(tucked.getY(i) < 0.59)
       }
-      assert.ok(tucked.getY(i) < 0.59)
     }
   }
 })
@@ -345,4 +347,53 @@ test('new cuts share geometry across rigs, but keep independent belts, hats and 
       assert.ok(obj.geometry.attributes.position.array.every(Number.isFinite))
     }
   }
+})
+
+test('both ear roots sit inside the hat even with the crown raised or tilted', () => {
+  const { body, dress } = createChibi()
+  for (const { id: hat } of items.filter((item) => item.slot === 'hat')) {
+    for (const hair of [null, 'wave', 'coils']) {
+      dress(readOutfit({ hat, hair, ears: 'kitty' }))
+      body.updateMatrixWorld(true)
+      const cap = body.getObjectByName(hat === 'hat' ? 'SantaHat' : 'headwear')
+      const ears = body.getObjectsByProperty('name', 'ears')
+      assert.equal(ears.length, 2)
+      for (const ear of ears) {
+        const above = ear.position.clone()
+        above.y += 1
+        const ray = new Raycaster(
+          ear.parent.localToWorld(above),
+          new Vector3(0, -1, 0).transformDirection(ear.parent.matrixWorld),
+        )
+        const hits = ray.intersectObject(cap)
+        assert.ok(
+          hits.some(({ point }) => {
+            const depth = ear.parent.worldToLocal(point).y - ear.position.y
+            return depth > 0 && depth < 0.16
+          }),
+          hat + ' / ' + hair,
+        )
+      }
+    }
+  }
+})
+
+test('backpack only includes free and purchased pieces, including after reload', () => {
+  let saved
+  const shop = createWardrobe(null, (data) => {
+    saved = data
+  })
+  const free = items.filter((item) => item.price === 0)
+  assert.deepEqual(shop.itemsFor('backpack'), free)
+  const categories = ['hair', 'shirt', 'pants', 'glasses']
+  assert.deepEqual(new Set(categories.flatMap(shop.itemsFor)), new Set(items))
+  const curls = items.find((item) => item.id === 'coils')
+  shop.select(curls)
+  assert.deepEqual(shop.itemsFor('backpack'), free)
+  shop.buy()
+  assert.ok(shop.itemsFor('backpack').includes(curls))
+  shop.select(curls)
+  const reloaded = createWardrobe(saved, () => {})
+  assert.equal(reloaded.outfit.hair, null)
+  assert.deepEqual(reloaded.itemsFor('backpack'), shop.itemsFor('backpack'))
 })

@@ -1,4 +1,4 @@
-import { headwear } from './headwear.js'
+import { headwear, fitHat, mountEar } from './headwear.js'
 import * as T from 'three'
 import { Sculpt, paint, snow, signed, cos, sin, smooth, tint } from './mesh.js'
 import { sunglasses, scarf, rounds, tie, catEar } from './accessories.js'
@@ -18,8 +18,6 @@ const earFit = {
   frost: [0.348, 0.664, 0.19, 0.4],
   silk: [0.348, 0.581, 0.157, 0.35],
   tails: [0.348, 0.59, 0.147, 0.42],
-  hat: [0.382, 0.544, 0.341, 0.445],
-  bareHat: [0.33, 0.459, 0.295, 0.445],
 }
 
 // All cloth details live in rest coordinates so they bend with the player.
@@ -413,12 +411,11 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
     if (other) {
       const [piece] = pieces.headwear
       piece.geometry = headwear(hatId)
-      piece.scale.set(hair ? 1 : 0.86, 1, hair ? 1 : 0.86)
-      piece.position.y = hair ? 0 : -0.08
+      fitHat(piece, hatId, hair)
     }
-    const brim = hair ? 1.16 : 1
+    const brim = hair ? 1.23 : 1
     hat.scale.set(brim, 1, brim)
-    hat.position.y = hair ? 0.366 : 0.281
+    hat.position.y = hair ? 0.394 : 0.281
     cotton.color.set(tees[shirt] ?? 0xffffff)
     const map = printTexture(shirt)
     if (!!map !== !!chest.map) chest.needsUpdate = true
@@ -462,17 +459,16 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
     if (ears)
       pieces.ears.forEach((ear, i) => {
         const s = i ? 1 : -1
-        const [x, y, z, angle] = hatId
-          ? hair
-            ? earFit.hat
-            : earFit.bareHat
-          : (earFit[hair] ?? earFit.bare)
-        ear.position.set(s * x, y, z)
-        ear.userData.angle = angle
+        if (hatId) mountEar(ear, other ? pieces.headwear[0] : hat, hatId, s)
+        else {
+          const [x, y, z, angle] = earFit[hair] ?? earFit.bare
+          ear.position.set(s * x, y, z)
+          ear.userData.angle = angle
+        }
         ear.rotation.z = -s * ear.userData.angle
         ear.material.userData.fur.value.set('#' + hairColor)
       })
-    const styleGeometry = hair && hairGeometry(hair, other ? 'low' : !!hatId)
+    const styleGeometry = hair && hairGeometry(hair, hatId)
     show('hair', hair, () => [
       attach(
         head,

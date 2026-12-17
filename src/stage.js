@@ -8,8 +8,8 @@ const scene = new T.Scene(),
 const hero = createChibi()
 const haircutHeight = {
   wave: 2.9,
-  coils: 3.03,
-  quiff: 3.1,
+  coils: 3.19,
+  quiff: 2.94,
   bob: 2.91,
   ringlets: 3.06,
   braids: 3.01,
@@ -28,7 +28,7 @@ watchOutfit((look) => {
         : 3.43
       : Math.max(
           look.hat ? 3.17 : 0,
-          look.ears ? 3.16 : 0,
+          look.ears ? (look.hat ? 3.37 : 3.16) : 0,
           haircutHeight[look.hair] ?? 2.62,
         )
 })
