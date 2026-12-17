@@ -1,5 +1,12 @@
-import { heartGlasses, headphones, luggage, isPack } from './extras.js'
-import { cuts as tailored, tailoredLeg } from './trousers.js'
+import { facialHair } from './face.js'
+import {
+  pixelGlasses,
+  heartGlasses,
+  headphones,
+  luggage,
+  isPack,
+} from './extras.js'
+import { cuts as tailored, tailoredLeg, backPocket } from './trousers.js'
 import { headwear, fitHat, mountEar } from './headwear.js'
 import * as T from 'three'
 import { Sculpt, paint, snow, signed, cos, sin, smooth, tint } from './mesh.js'
@@ -9,6 +16,12 @@ import { hairGeometry } from './hair.js'
 
 // Head-local base of each ear (mirrored X, Y, Z) and outward tilt.
 const earFit = {
+  highfade: [0.33, 0.716, 0.147, 0.33],
+  locs: [0.35, 0.59, 0.18, 0.38],
+  longlocs: [0.35, 0.619, 0.18, 0.38],
+  ribbon: [0.33, 0.59, 0.145, 0.36],
+  static: [0.35, 0.65, 0.19, 0.4],
+  wolf: [0.35, 0.6, 0.17, 0.38],
   bare: [0.287, 0.411, 0.147, 0.35],
   coils: [0.35, 0.645, 0.19, 0.38],
   quiff: [0.35, 0.612, 0.178, 0.36],
@@ -24,8 +37,8 @@ const earFit = {
 
 // All cloth details live in rest coordinates so they bend with the player.
 // Fade the weave before its repeat drops below a pixel.
-function fabric() {
-  return paint({
+function fabric(print = false) {
+  const fabricMaterial = paint({
     rim: 0.26,
     gloss: 0.047,
     fragment: `
@@ -35,6 +48,29 @@ function fabric() {
       outgoingLight += diffuseColor.rgb*vec3(.06,.095,.16);
     `,
   })
+  // A transparent print sits over the vertex-coloured fabric, without
+  // adding a second mesh, material pass, or animated texture coordinates.
+  if (print) {
+    const compile = fabricMaterial.onBeforeCompile
+    const key = fabricMaterial.customProgramCacheKey()
+    fabricMaterial.customProgramCacheKey = () => key + '|print'
+    fabricMaterial.onBeforeCompile = (shader) => {
+      compile(shader)
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <map_fragment>', '')
+        .replace(
+          '#include <color_fragment>',
+          `
+        #include <color_fragment>
+        #ifdef USE_MAP
+          vec4 decal = texture2D(map, vec2(pos.z > 0. ? vMapUv.x : 0., vMapUv.y));
+          diffuseColor.rgb = mix(diffuseColor.rgb,decal.rgb,decal.a);
+        #endif
+      `,
+        )
+    }
+  }
+  return fabricMaterial
 }
 
 // A straight hem, a little ease below the armholes and shallow, mirrored
@@ -234,7 +270,7 @@ function trouser(id, s) {
     [0.041, 0.146, 0.155, ink],
     [0.078, 0.092, 0.1, ink],
   ]
-  g.surface(rows.length, 32, (i, a) => {
+  function point(i, a) {
     const [y, w, d, c] = rows[i]
     const fold =
       0.009 *
@@ -249,7 +285,8 @@ function trouser(id, s) {
       ease * d * signed(sin(a), 0.8),
       stripe ? seam : c,
     ]
-  })
+  }
+  g.surface(rows.length, 32, point)
   g.sweep(
     [
       [s * 0.184, -0.332, 0, 0.005],
@@ -283,18 +320,7 @@ function trouser(id, s) {
       [0, 1, 0],
     )
   }
-  // Patch pocket with folded lip on the back.
-  g.profile(
-    [
-      [-0.225, 0.012, 0.007, 0, -0.191],
-      [-0.192, 0.089, 0.012, 0, -0.184],
-      [-0.112, 0.092, 0.014, 0, -0.18],
-      [-0.1, 0.093, 0.015, 0, -0.18, seam],
-    ],
-    14,
-    tint(denim, 1.24),
-    0.46,
-  )
+  backPocket(g, rows, point, s, denim, seam)
   return g.geometry()
 }
 
@@ -307,6 +333,14 @@ const tees = {
   berry: 0xff91b7,
 }
 const prints = {
+  orbit: new URL('./orbit.svg', import.meta.url),
+  rush: new URL('./rush.svg', import.meta.url),
+  drift: new URL('./drift.svg', import.meta.url),
+  neko: new URL('./neko.svg', import.meta.url),
+  cosmos: new URL('./cosmos.svg', import.meta.url),
+  tide: new URL('./tide.svg', import.meta.url),
+  blaze: new URL('./blaze.svg', import.meta.url),
+  rally: new URL('./rally.svg', import.meta.url),
   astro: new URL('./astro.svg', import.meta.url),
   sunset: new URL('./sunset.svg', import.meta.url),
   berry: new URL('./berry.svg', import.meta.url),
@@ -329,28 +363,40 @@ function cut(id, build) {
   if (!cuts.has(id)) cuts.set(id, build())
   return cuts.get(id)
 }
-function printedTee() {
-  const geometry = tee()
+function projectPrint(
+  geometry,
+  width = 0.45,
+  height = 0.45,
+  center = 0.01125,
+  side = 1,
+) {
   const p = geometry.attributes.position,
     uv = []
   for (let i = 0; i < p.count; i++) {
     uv.push(
-      p.getZ(i) > 0 ? 0.5 + p.getX(i) / 0.45 : 0,
-      0.475 + p.getY(i) / 0.45,
+      0.5 + (side * p.getX(i)) / width,
+      0.5 + (p.getY(i) - center) / height,
     )
   }
   geometry.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   return geometry
+}
+function applyPrint(material, id) {
+  const map = printTexture(id)
+  if (!!map !== !!material.map) material.needsUpdate = true
+  material.map = map
 }
 const tieColors = { tieBlack: 0x20202a, tieWhite: 0xf7fbff, tieRed: 0xef1a38 }
 
 export function createOutfit({ spine, head, sides, parts, bend }) {
   const hat = head.getObjectByName('SantaHat')
   const cotton = fabric()
-  const chest = fabric()
+  const chest = fabric(true)
+  const legs = fabric(true)
   const jeans = fabric()
   const pieces = {}
-  const dipDye = { value: false }
+  const dipDye = { value: false },
+    cuffs = { value: false }
   function attach(parent, mesh) {
     mesh.castShadow = mesh.receiveShadow = true
     parent.add(mesh)
@@ -432,21 +478,38 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
       ear.rotation.x = quiet ? 0 : -0.12 * speed - 0.18 * dance
     }
   }
-  function dress({
-    audio,
-    onNeck,
-    bag,
-    ears,
-    skin,
-    hairColor,
-    shirt,
-    pants,
-    hair,
-    eyes,
-    neck,
-    hat: hatId,
-  }) {
+  function dress(look) {
+    const {
+      beard,
+      moustache,
+      audio,
+      onNeck,
+      bag,
+      ears,
+      skin,
+      hairColor,
+      shirt,
+      pants,
+      hair,
+      eyes,
+      neck,
+      hat: hatId,
+    } = look
     parts.HeadShell.material.color.set('#' + skin)
+    parts.HeadShell.material.userData.customize(look)
+    for (const id of ['curl', 'trim', 'lumber']) {
+      show(id, moustache === id || beard === id, () => [
+        attach(
+          head,
+          new T.Mesh(
+            cut(id, () => facialHair(id)),
+            paint({ rim: 0.08, gloss: 0.035 }),
+          ),
+        ),
+      ])
+      if (pieces[id])
+        pieces[id][0].material.color.set('#' + (look.beardColor ?? hairColor))
+    }
     parts.Torso.visible = !(shirt && pants)
     for (const { armMesh, legMesh } of sides) {
       const arm = armMesh.geometry,
@@ -471,25 +534,34 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
     hat.scale.setScalar(brim)
     hat.position.y = hair ? 0.394 : 0.281
     cotton.color.set(tees[shirt] ?? 0xffffff)
-    const map = printTexture(shirt)
-    if (!!map !== !!chest.map) chest.needsUpdate = true
-    chest.map = map
-    chest.color.set(map ? 0xffffff : cotton.color)
+    applyPrint(chest, shirt)
+    chest.color.set(chest.map ? 0xffffff : cotton.color)
     const knit = knitwear[shirt]
     garment(
       'shirt',
       shirt && (knit ? shirt : 'tee'),
-      knit ? () => knittedTop(shirt) : printedTee,
+      () => {
+        if (!knit) return projectPrint(tee())
+        const top = knittedTop(shirt)
+        return prints[shirt] ? projectPrint(top, 0.5, 0.35, 0.036) : top
+      },
       knit ? () => knittedTop(shirt, true) : sleeve,
       chest,
       cotton,
     )
+    applyPrint(legs, pants)
     garment(
       'pants',
       pants,
       () => waist(pants),
-      (s) => trouser(pants, s),
+      (s) => {
+        const leg = trouser(pants, s)
+        return prints[pants]
+          ? projectPrint(leg, 0.34, 0.36, -0.23, pants === 'rally' ? 1 : s)
+          : leg
+      },
       jeans,
+      legs,
     )
     if (pants && shirt) {
       pieces.pants[0].geometry = cut(pants + '-covered', () => {
@@ -498,6 +570,15 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
         return belt
       })
     }
+    show('pixel', eyes === 'pixel', () => [
+      attach(
+        head,
+        new T.Mesh(
+          cut('pixel', pixelGlasses),
+          paint({ rim: 0.08, gloss: 0.06 }),
+        ),
+      ),
+    ])
     show('hearts', eyes === 'hearts', () => [
       attach(
         head,
@@ -552,6 +633,7 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
     show('tie', silk, () => [attach(spine, tie())])
     if (silk) {
       const [accessory] = pieces.tie
+      accessory.position.y = 0.012
       accessory.material.color.set(silk)
       accessory.scale.z = knit ? 1.1 : shirt ? 1 : 0.86
     }
@@ -575,12 +657,17 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
         new T.Mesh(
           styleGeometry,
           paint({
-            uniforms: { dipDye },
-            declarations: 'uniform bool dipDye;',
+            uniforms: { dipDye, cuffs },
+            declarations: 'uniform bool dipDye,cuffs;',
             rim: 0.22,
             gloss: 0.074,
             fragment: `outgoingLight += .09*diffuseColor.rgb + edge*vec3(.042,.028,.056);
               ${snow()}
+              if (cuffs && pos.y < -.21 && abs(pos.x)>.36) {
+                float band = abs(pos.y + .336 + .062*sign(pos.x));
+                if (band<.026 || abs(band-.046)<.007)
+                  outgoingLight=vec3(1.,.55,.09)*(.56+shine+.46*abs(normal.z));
+              }
               if (dipDye && pos.y < -.16) {
                 vec3 dye = mix(vec3(.08,.74,1.),vec3(.68,.15,1.),smoothstep(-.62,-.32,pos.y));
                 if (pos.y > -.478 && pos.y < -.405) dye = vec3(1.,.51,.084);
@@ -598,6 +685,7 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
         style.updateMorphTargets()
       }
       dipDye.value = hair === 'braids'
+      cuffs.value = hair === 'longlocs'
       style.material.color.set('#' + hairColor)
     }
   }

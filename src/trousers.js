@@ -3,6 +3,10 @@ import { Sculpt, signed, cos, sin, smooth, tint } from './mesh.js'
 // Hem, calf, knee and thigh widths are independent of the waistband.
 // Offset the outer seam rather than widening through the neighbouring leg.
 export const cuts = {
+  cosmos: [0x201c50, 0x88f8ff, 0xae56fa],
+  tide: [0x107caa, 0xffffff, 0x57f0cd],
+  blaze: [0x211a2f, 0xff915e, 0x83163c],
+  rally: [0x30407e, 0xf5ff48, 0x15142d],
   ash: [0xa4a5ad, 0xdddfe5, 0x72747f],
   sprint: [0x1e2031, 0xfffcfa, 0x101223],
   biscuit: [0xd7af81, 0xffe6ba, 0x956440],
@@ -14,7 +18,7 @@ export const cuts = {
 const shapes = {
   ash: [
     [-0.428, 0.175],
-    [-0.42, 0.19],
+    [-0.42, 0.194],
     [-0.387, 0.192],
     [-0.38, 0.191],
     [-0.361, 0.194],
@@ -85,6 +89,13 @@ const shapes = {
     [-0.09, 0.188],
   ],
 }
+const gradientCuts = {
+  cosmos: 'skater',
+  tide: 'flare',
+  blaze: 'slate',
+  rally: 'sprint',
+}
+
 export function tailoredLeg(id, side) {
   const [base, accent, dark] = cuts[id]
   const g = new Sculpt(),
@@ -92,7 +103,9 @@ export function tailoredLeg(id, side) {
     short = id === 'hoops',
     sport = id === 'sprint',
     wide = id === 'skater'
-  const shape = shapes[id]
+  const gradient = gradientCuts[id]
+  const shape = shapes[gradient ?? id]
+  const endColor = gradient && tint(dark, 1)
   const rows = [
     [shape[0][0] + 0.009, 0.144],
     ...shape,
@@ -128,6 +141,10 @@ export function tailoredLeg(id, side) {
       color = dark
     else if (hem && short) color = accent
     else if (hem && (sport || id === 'biscuit')) color = tint(base, 0.75)
+    if (gradient) {
+      color = tint(base, 1).lerp(endColor, smooth(0.1, 0.43, -y))
+      if (i === 2 || (id === 'rally' && outside > 0.93)) color = accent
+    }
     if (short && i === 5) color = dark
     if (short && outside > 0.94) color = accent
     return [
@@ -155,21 +172,8 @@ export function tailoredLeg(id, side) {
     }
     g.sweep(path, 8, sport || wide ? accent : dark, [0, 0, 1])
   }
-  if (wide || id === 'slate') {
-    const x = side * (wide ? 0.04 : 0.036),
-      z = wide ? 0.198 : 0.192
-    g.profile(
-      [
-        [-0.209, 0.078, 0.008, x, -z],
-        [-0.175, 0.097, 0.016, x, -z],
-        [-0.083, 0.094, 0.017, x, -z + 0.027],
-        [-0.077, 0.094, 0.016, x, -z + 0.029, wide ? accent : dark],
-      ],
-      16,
-      tint(base, 1.12),
-      0.45,
-    )
-  }
+  if (wide || id === 'slate')
+    backPocket(g, rows, point, side, base, wide ? accent : dark)
   if (id === 'flare' || short) {
     const y = short ? -0.134 : -0.36,
       z = short ? 0.204 : 0.217,
@@ -236,4 +240,30 @@ export function tailoredLeg(id, side) {
     }
   }
   return g.geometry()
+}
+
+// Sample the actual thigh profile so the folded lip and tapered patch
+// sit above the cloth even on wider legs. Skin both with the same bones.
+export function backPocket(g, rows, point, side, base, seam) {
+  const patch = tint(base, 1.27)
+  const sections = [
+    [-0.225, 0.035, 0.005],
+    [-0.193, 0.365, 0.007],
+    [-0.171, 0.39, 0.008],
+    [-0.124, 0.39, 0.008],
+    [-0.117, 0.397, 0.012],
+    [-0.103, 0.397, 0.012],
+    [-0.101, 0.38, 0.003],
+  ]
+  g.surface(sections.length, 24, (j, a) => {
+    const [y, width, depth] = sections[j]
+    const angle = -Math.PI / 2 + 0.09 * side + width * signed(cos(a), 0.63)
+    const hi = rows.findIndex(([h]) => h >= y)
+    const lo = hi - 1,
+      t = (y - rows[lo][0]) / (rows[hi][0] - rows[lo][0])
+    const [x, , z] = point(lo, angle),
+      [u, , v] = point(hi, angle)
+    const lift = (depth + 0.002) * signed(sin(a), 0.45)
+    return [x + (u - x) * t, y, z + (v - z) * t + lift, j >= 4 ? seam : patch]
+  })
 }

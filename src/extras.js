@@ -317,7 +317,7 @@ function straps(g, color) {
   }
 }
 export function isPack(id) {
-  return id === 'bearpack' || id === 'hike'
+  return ['bearpack', 'hike', 'burger', 'arcade', 'jetpack'].includes(id)
 }
 
 function backpack(g, teddy) {
@@ -386,7 +386,10 @@ function backpack(g, teddy) {
 }
 export function luggage(id) {
   const g = new Sculpt()
-  if (isPack(id)) backpack(g, id === 'bearpack')
+  if (id === 'burger') burger(g)
+  else if (id === 'arcade') arcade(g)
+  else if (id === 'jetpack') jetpack(g)
+  else if (isPack(id)) backpack(g, id === 'bearpack')
   else {
     const pink = id === 'rosebag',
       base = pink ? 0xff7ea7 : ink,
@@ -457,6 +460,217 @@ export function luggage(id) {
           ink,
         )
     }
+  }
+  return g.geometry()
+}
+
+function burger(g) {
+  straps(g, 0xad4828)
+  const bun = 0xf29939,
+    z = -0.409
+  g.profile(
+    [
+      [-0.311, 0.205, 0.129, 0, z, 0xc66427],
+      [-0.289, 0.31, 0.173, 0, z],
+      [-0.26, 0.341, 0.189, 0, z],
+      [-0.198, 0.342, 0.189, 0, z, 0xffca65],
+    ],
+    32,
+    bun,
+    0.75,
+  )
+  oval(g, 0, -0.154, z, 0.368, 0.087, 0.207, 0x692b25)
+  // Draped cheddar and ruffled lettuce, all in one batch with the straps.
+  g.surface(3, 48, (i, a) => {
+    const r = 0.98 + 0.07 * cos(4 * a)
+    return [
+      0.355 * signed(cos(a), 0.53) * r,
+      -0.103 + i * 0.019 - 0.06 * Math.max(0, -cos(4 * a)) ** 3,
+      z + 0.218 * signed(sin(a), 0.53) * r,
+      0xffc321,
+    ]
+  })
+  oval(g, 0, -0.041, z, 0.355, 0.051, 0.215, 0xf32f29)
+  g.surface(4, 64, (i, a) => {
+    const r = [0.87, 1, 1, 0.75][i] + 0.035 * cos(13 * a)
+    return [
+      0.368 * cos(a) * r,
+      0.002 + 0.017 * i + 0.023 * sin(11 * a),
+      z + 0.229 * sin(a) * r,
+      i === 1 ? 0x57a52b : 0x9eea45,
+    ]
+  })
+  g.profile(
+    [
+      [0.034, 0.328, 0.192, 0, z, 0xffcd69],
+      [0.069, 0.354, 0.214, 0, z, 0xffae42],
+      [0.135, 0.344, 0.211, 0, z],
+      [0.211, 0.295, 0.18, 0, z],
+      [0.259, 0.201, 0.115, 0, z],
+      [0.274, 0.085, 0.047, 0, z, 0xffbd53],
+    ],
+    32,
+    bun,
+    0.84,
+  )
+  for (const [x, y, d] of [
+    [-0.21, 0.145, 0.17],
+    [-0.089, 0.18, 0.194],
+    [0.009, 0.115, 0.214],
+    [0.076, 0.223, 0.17],
+    [0.14, 0.151, 0.194],
+    [0.245, 0.117, 0.159],
+    [-0.135, 0.231, 0.148],
+  ]) {
+    g.organic(
+      x,
+      y,
+      z - d,
+      0.013,
+      0.024,
+      0.01,
+      milk,
+      7,
+      5,
+      0,
+      0.009 * sin(19 * x),
+    )
+  }
+}
+
+function arcade(g) {
+  straps(g, 0x4c40bb)
+  panel(g, 0, -0.026, -0.395, 0.29, 0.31, 0.133, 0x5e49dc)
+  panel(g, 0, -0.022, -0.511, 0.278, 0.296, 0.054, 0xaf94ff)
+  panel(g, 0, 0.069, -0.563, 0.239, 0.171, 0.026, ink)
+  panel(g, 0, 0.074, -0.59, 0.212, 0.14, 0.009, 0x145474)
+  // Pixel alien on a tiny handheld console.
+  const rows = [
+    '0100010',
+    '0010100',
+    '0111110',
+    '1101011',
+    '1111111',
+    '0100010',
+    '1000001',
+  ]
+  rows.forEach((row, j) => {
+    for (const match of row.matchAll(/1+/g)) {
+      const w = match[0].length
+      panel(
+        g,
+        (match.index + w / 2 - 3.5) * 0.034,
+        0.076 + (3 - j) * 0.032,
+        -0.601,
+        w * 0.017,
+        0.016,
+        0.005,
+        0x80ffce,
+        0.1,
+      )
+    }
+  })
+  panel(g, 0.139, -0.189, -0.573, 0.035, 0.09, 0.019, ink, 0.15)
+  panel(g, 0.139, -0.189, -0.574, 0.089, 0.035, 0.019, ink, 0.15)
+  for (const s of sides) {
+    const x = -0.135 + 0.053 * s,
+      y = -0.183 - 0.031 * s
+    oval(g, x, y, -0.569, 0.052, 0.052, 0.025, ink)
+    oval(g, x, y, -0.587, 0.041, 0.041, 0.024, s === 1 ? 0xff4895 : gold)
+  }
+  panel(g, 0, -0.266, -0.567, 0.045, 0.012, 0.012, 0x6141bc)
+}
+
+function jetpack(g) {
+  straps(g, ink)
+  const metal = 0xd0e2ff,
+    blue = 0x5480ff
+  panel(g, 0, 0.013, -0.394, 0.269, 0.202, 0.102, ink)
+  panel(g, 0, 0.014, -0.46, 0.14, 0.18, 0.086, blue)
+  for (const s of sides) {
+    const x = s * 0.209,
+      z = -0.442
+    g.profile(
+      [
+        [-0.32, 0.127, 0.127, x, z, ink],
+        [-0.29, 0.129, 0.129, x, z, 0x505681],
+        [-0.211, 0.074, 0.074, x, z, ink],
+        [-0.198, 0.13, 0.13, x, z, blue],
+        [-0.158, 0.14, 0.14, x, z, blue],
+        [-0.15, 0.137, 0.137, x, z],
+        [0.101, 0.137, 0.137, x, z],
+        [0.114, 0.144, 0.144, x, z, 0xff6535],
+        [0.179, 0.13, 0.13, x, z, 0xff6535],
+        [0.264, 0.077, 0.077, x, z, 0xff9839],
+        [0.302, 0.013, 0.013, x, z, gold],
+      ],
+      20,
+      metal,
+    )
+    oval(g, x, -0.019, z - 0.126, 0.078, 0.078, 0.023, ink)
+    oval(g, x, -0.019, z - 0.143, 0.058, 0.058, 0.016, 0x32faff)
+    g.profile(
+      [
+        [-0.493, 0.009, 0.008, x, z, 0xff6130],
+        [-0.381, 0.079, 0.075, x, z, gold],
+        [-0.318, 0.084, 0.082, x, z, 0xffee82],
+      ],
+      14,
+      gold,
+    )
+  }
+  for (let i = -1; i <= 1; i++)
+    panel(g, 0, 0.028 + 0.055 * i, -0.546, 0.063, 0.012, 0.012, 0x68fff3)
+}
+
+export function pixelGlasses() {
+  const g = new Sculpt(),
+    dark = 0x100f1e
+  panel(g, 0, 0.19, 0.465, 0.429, 0.036, 0.017, dark, 0.12)
+  for (const s of sides) {
+    for (let i = 0; i < 3; i++) {
+      panel(
+        g,
+        s * 0.221,
+        0.131 - 0.05 * i,
+        0.458,
+        0.171 - 0.031 * i,
+        0.027,
+        0.021,
+        dark,
+        0.1,
+      )
+    }
+    for (const [i, j] of [
+      [0, 0],
+      [1, 1],
+      [2, 2],
+      [2, 0],
+      [3, 1],
+    ]) {
+      panel(
+        g,
+        s * 0.221 + (i - 1.5) * 0.041,
+        0.159 - j * 0.041,
+        0.485,
+        0.021,
+        0.021,
+        0.005,
+        i >= 2 && j < 2 ? 0x98efff : milk,
+        0.1,
+      )
+    }
+    g.sweep(
+      [
+        [s * 0.405, 0.196, 0.46, 0.026],
+        [s * 0.464, 0.168, 0.303, 0.021],
+        [s * 0.472, 0.103, -0.095, 0.017],
+      ],
+      8,
+      dark,
+      [0, 1, 0],
+      0.4,
+    )
   }
   return g.geometry()
 }

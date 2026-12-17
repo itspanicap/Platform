@@ -8,6 +8,12 @@ const scene = new T.Scene(),
   camera = new T.OrthographicCamera(-2, 2, 3, -0.5, 0.1, 40)
 const hero = createChibi()
 const haircutHeight = {
+  longlocs: 3.08,
+  ribbon: 3.36,
+  highfade: 3.18,
+  wolf: 3.04,
+  static: 3.23,
+  locs: 3.04,
   wave: 2.9,
   coils: 3.19,
   quiff: 2.94,
@@ -128,6 +134,7 @@ lobby.onpointermove = (e) => {
     : rect.left + rect.width / 2
   look = T.MathUtils.clamp((axis(e) - center) / canvas.clientWidth, -0.38, 0.38)
 }
+const faceTab = document.querySelector('.categories [data-icon="face"]')
 let gaze = 0
 function loop(now) {
   requestAnimationFrame(loop)
@@ -148,7 +155,9 @@ function loop(now) {
       snap ? targetHeight : T.MathUtils.damp(frameHeight, targetHeight, 13, dt),
     )
   }
-  const home = viewFromBack ? Math.PI - 0.42 : -0.21
+  const faceFront =
+    lobby.classList.contains('dressing') && faceTab.ariaPressed === 'true'
+  const home = faceFront ? 0 : viewFromBack ? Math.PI - 0.42 : -0.21
   if (!drag)
     yaw = T.MathUtils.damp(
       yaw,
@@ -164,7 +173,7 @@ function loop(now) {
     -1,
     1,
   )
-  hero.preview(time, dt, gaze, reduced.matches, turn)
+  hero.preview(time, dt, faceFront ? 0 : gaze, reduced.matches, turn)
   renderer.render(scene, camera)
   if (!canvas.classList.contains('ready')) canvas.classList.add('ready')
 }

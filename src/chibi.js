@@ -140,12 +140,17 @@ function limb(parent, hinge, name, geometry, material, angle) {
 
 export function createChibiRig() {
   const vinyl = {
-    rim: 0.32,
-    gloss: 0.19,
+    rim: 0,
+    gloss: 0,
     fragment: `
       outgoingLight += diffuseColor.rgb * vec3(.12, .10, .14);
-      outgoingLight += edge*edge * vec3(.33, .41, .58);
-      outgoingLight += .25*shine*shine*shine*vec3(1.,.97,.89);
+      // Fade white reflections with the base colour in linear space.
+      float vinylLight = smoothstep(.005,.36,dot(diffuse,vec3(.25,.6,.15)));
+      outgoingLight += mix(.095,1.,vinylLight) * (
+          .32*edge*(diffuseColor.rgb+.28)*vec3(1.,.86,.69)
+          + edge*edge * vec3(.33, .41, .58));
+      outgoingLight += mix(.25,1.,vinylLight) * (
+          .19*shine*vec3(1.,.95,.8) + .25*shine*shine*shine*vec3(1.,.97,.89));
       ${snow()}
     `,
   }

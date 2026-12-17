@@ -30,7 +30,19 @@ export function mountEar(ear, hat, id, side) {
 }
 
 export function fullCrown(hair) {
-  return ['coils', 'fluffy', 'frost', 'ringlets', 'tails'].includes(hair)
+  return [
+    'coils',
+    'fluffy',
+    'frost',
+    'ringlets',
+    'tails',
+    'locs',
+    'longlocs',
+    'ribbon',
+    'highfade',
+    'static',
+    'wolf',
+  ].includes(hair)
 }
 
 export function fitHat(mesh, id, hair) {

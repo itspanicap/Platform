@@ -950,9 +950,9 @@ nav,
   flex-wrap: wrap;
 }
 #lobby .categories button {
-  font-size: 1.43cqw;
-  padding: min(0.8em, 1.85cqh) 0.48em;
-  gap: 0.46em;
+  font-size: 1.34cqw;
+  padding: min(0.8em, 1.85cqh) 0.36em;
+  gap: 0.3em;
 }
 #shelf button:before {
   content: '';
@@ -969,6 +969,24 @@ nav,
 }
 #palette {
   margin: 2.1cqh 0 auto;
+}
+#shelf h2 {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: min(1.8cqw, 3.4cqh);
+}
+#lobby #shelf.face {
+  grid-template-columns: repeat(20, minmax(0, 1fr));
+}
+#lobby #shelf.face button {
+  grid-column: span 5;
+}
+#lobby #shelf.face button[data-slot='eyeStyle'] {
+  grid-column: span 4;
+  height: min(9.6cqw, 18cqh);
+}
+#palette section[data-key='eyeColor']:has(+ [hidden]) {
+  margin-bottom: 0;
 }
 #palette h2 {
   display: flex;

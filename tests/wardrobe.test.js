@@ -158,7 +158,7 @@ test('fitting does not save a locked item, even when changing its color', () => 
 
 test('a fresh avatar wears only free items and can switch to a free bob', () => {
   const shop = createWardrobe(null, () => {})
-  assert.equal(shop.balance, 100)
+  assert.equal(shop.balance, 10)
   for (const slot of ['shirt', 'pants', 'hair']) {
     const item = items.find((item) => item.id === shop.outfit[slot])
     assert.equal(item.price, 0)
@@ -168,7 +168,7 @@ test('a fresh avatar wears only free items and can switch to a free bob', () => 
   assert.ok(shop.owns('bob'))
   shop.select({ id: 'bob' })
   assert.equal(shop.outfit.hair, 'bob')
-  assert.equal(shop.balance, 100)
+  assert.equal(shop.balance, 10)
 })
 
 test('purchases debit the catalog price once and stay unlocked after removal', () => {
@@ -184,7 +184,10 @@ test('purchases debit the catalog price once and stay unlocked after removal', (
     assert.equal(shop.balance, remaining)
     assert.equal(shop.outfit[item.slot], item.id)
     shop.select(item)
-    assert.equal(shop.outfit[item.slot], null)
+    assert.equal(
+      shop.outfit[item.slot],
+      item.slot === 'eyeStyle' ? 'classic' : null,
+    )
   }
   const restored = createWardrobe(saved, () => {})
   for (const item of items) {
@@ -380,12 +383,12 @@ test('both ear roots sit inside the hat even with the crown raised or tilted', (
 
 test('backpack only includes free and purchased pieces, including after reload', () => {
   let saved
-  const shop = createWardrobe(null, (data) => {
+  const shop = createWardrobe({ balance: 100 }, (data) => {
     saved = data
   })
   const free = items.filter((item) => item.price === 0)
   assert.deepEqual(shop.itemsFor('backpack'), free)
-  const categories = ['hair', 'shirt', 'pants', 'glasses']
+  const categories = ['face', 'hair', 'shirt', 'pants', 'glasses']
   assert.deepEqual(new Set(categories.flatMap(shop.itemsFor)), new Set(items))
   const curls = items.find((item) => item.id === 'coils')
   shop.select(curls)
@@ -414,7 +417,7 @@ test('every hat retains its proportions over bare, short and full crowns', () =>
 
 test('headphone position is a fitting until purchase, then a saved free toggle', () => {
   let saved
-  const closet = createWardrobe(null, (data) => {
+  const closet = createWardrobe({ balance: 100 }, (data) => {
     saved = data
   })
   const phones = items.find((item) => item.id === 'phones')
@@ -543,6 +546,159 @@ test('owned headphones retain their slot and tuck the band inside every hat', ()
       dress({ ...shop.outfit, hair, hat })
       assert.ok(phones.visible && top() < open - 0.17)
       assert.ok(top() <= (hair ? 0.54 : 0.39))
+    }
+  }
+})
+
+test('face choices stack with legacy glasses and restore independently', () => {
+  let saved
+  const shop = createWardrobe(
+    { balance: 300, eyes: 'round', hair: null },
+    (data) => (saved = data),
+  )
+  assert.equal(shop.outfit.eyeStyle, 'classic')
+  assert.ok(shop.itemsFor('face').some((item) => item.id === 'round'))
+  assert.ok(!shop.itemsFor('glasses').some((item) => item.slot === 'eyes'))
+  for (const id of ['feline', 'soft', 'scar', 'curl', 'lumber']) {
+    shop.select({ id })
+    shop.buy()
+  }
+  shop.recolor('eyeColor', '4286ec')
+  shop.recolor('hairColor', '26232b')
+  assert.equal(saved.hair, null)
+  const reloaded = createWardrobe(saved, () => {})
+  assert.deepEqual(
+    reloaded.outfit,
+    readOutfit({
+      hair: null,
+      eyes: 'round',
+      eyeStyle: 'feline',
+      brows: 'soft',
+      mark: 'scar',
+      moustache: 'curl',
+      beard: 'lumber',
+      eyeColor: '4286ec',
+      hairColor: '26232b',
+      beardColor: '714533',
+    }),
+  )
+  reloaded.select({ id: 'stubble' })
+  assert.equal(reloaded.outfit.moustache, 'curl')
+  reloaded.select({ id: 'feline' })
+  assert.equal(reloaded.outfit.eyeStyle, 'classic')
+  assert.equal(reloaded.outfit.eyes, 'round')
+  reloaded.restore({
+    balance: 10,
+    eyes: 'shades',
+    beard: 'pixel',
+    eyeStyle: 'scar',
+    eyeColor: 'bad',
+  })
+  assert.deepEqual(reloaded.outfit, readOutfit({ eyes: 'shades' }))
+})
+
+test('face materials keep independent animation and dyes across players and pooled rigs', () => {
+  const player = createChibi(),
+    peer = createChibi()
+  const look = readOutfit({
+    eyeColor: '4bb687',
+    eyeStyle: 'starry',
+    mark: 'scar',
+    brows: 'bold',
+    beard: 'lumber',
+    moustache: 'curl',
+    eyes: 'pixel',
+  })
+  player.dress(look)
+  peer.dress(readOutfit())
+  function uniforms(hero) {
+    const shader = { uniforms: {}, vertexShader: '', fragmentShader: '' }
+    hero.parts.HeadShell.material.onBeforeCompile(shader)
+    return shader.uniforms
+  }
+  const a = uniforms(player),
+    b = uniforms(peer)
+  assert.equal(a.eyeTint.value.getHexString(), look.eyeColor)
+  assert.notEqual(a.eyeTint.value, b.eyeTint.value)
+  assert.deepEqual(a.features.value.toArray(), [3, 2, 1, 0])
+  assert.deepEqual(b.features.value.toArray(), [0, 0, 0, 0])
+  player.preview(2.8, 0.02)
+  assert.equal(a.expression.value.y, 1)
+  assert.equal(b.expression.value.y, 0)
+  for (const id of ['curl', 'lumber', 'pixel'])
+    assert.ok(player.body.getObjectByName(id).visible)
+  player.dress(readOutfit())
+  for (const id of ['curl', 'lumber', 'pixel'])
+    assert.equal(player.body.getObjectByName(id).visible, false)
+  assert.deepEqual(a.features.value.toArray(), [0, 0, 0, 0])
+})
+
+test('printed outfits and packs reuse buffers and follow the legs during jumps', () => {
+  const a = createChibi(),
+    b = createChibi()
+  for (const [shirt, pants, bag] of [
+    ['orbit', 'cosmos', 'burger'],
+    ['neko', 'tide', 'arcade'],
+    ['rush', 'blaze', 'jetpack'],
+    ['drift', 'rally', 'burger'],
+  ]) {
+    const look = readOutfit({ shirt, pants, bag })
+    a.dress(look)
+    b.dress(look)
+    a.animate(1, 0.03, 1, false, 0, 1, 0.5, 0.2, {
+      height: 0.3,
+      velocity: 1,
+      compression: 0,
+    })
+    a.body.updateMatrixWorld(true)
+    for (const slot of ['shirt', 'pants', 'bag']) {
+      assert.equal(
+        a.body.getObjectByName(slot).geometry,
+        b.body.getObjectByName(slot).geometry,
+      )
+    }
+    const leg = a.parts['Leg.L']
+    const fabric = leg.parent.children.find((m) => m.name === 'pants')
+    assert.equal(fabric.skeleton, leg.skeleton)
+    const chest = a.body
+      .getObjectByName('Chest')
+      .children.find((m) => m.name === 'shirt')
+    for (const mesh of [fabric, chest]) {
+      const { position, uv } = mesh.geometry.attributes
+      assert.equal(uv.count, position.count)
+      assert.ok(uv.array.every(Number.isFinite))
+    }
+    assert.ok(fabric.getVertexPosition(100, new Vector3()).length() < 1)
+  }
+})
+
+test('choosing colours never equips removed hair, eyes or facial hair', () => {
+  let saved
+  const shop = createWardrobe(
+    { hair: null, beard: null, moustache: null },
+    (data) => (saved = data),
+  )
+  shop.select({ id: 'blank' })
+  shop.recolor('eyeColor', '9c60ea')
+  shop.recolor('beardColor', 'e6b977')
+  shop.recolor('hairColor', '101016')
+  const look = readOutfit(saved)
+  assert.equal(look.eyeStyle, 'blank')
+  assert.equal(look.eyeColor, '9c60ea')
+  assert.equal(look.hair, null)
+  assert.equal(look.beard, null)
+  assert.equal(look.moustache, null)
+  assert.equal(look.hairColor, '101016')
+  assert.equal(look.beardColor, 'e6b977')
+  const player = createChibi()
+  for (const beard of ['trim', 'lumber']) {
+    player.dress({ ...look, beard, moustache: 'curl' })
+    for (const name of [beard, 'curl']) {
+      const piece = player.body.getObjectByName(name)
+      assert.equal(piece.material.color.getHexString(), look.beardColor)
+      piece.geometry.computeBoundingBox()
+      const box = piece.geometry.boundingBox
+      assert.ok(box.min.z > 0 && box.max.x < 0.24 && box.min.x > -0.24)
     }
   }
 })

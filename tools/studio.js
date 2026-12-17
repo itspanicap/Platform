@@ -1,7 +1,7 @@
 import { isPack } from '../src/extras.js'
 import * as T from 'three'
 import { createChibi } from '../src/chibi.js'
-import { items, readOutfit } from '../src/wardrobe.js'
+import { faceSlots, items, readOutfit } from '../src/wardrobe.js'
 
 // All items use the same projection, neutral pose and soft studio lights.
 // Fit the visible vertices in camera space, including skinned clothing,
@@ -60,17 +60,22 @@ export async function renderCards(ids) {
   const cards = []
   for (const id of ids) {
     const { slot } = items.find((item) => item.id === id)
+    const face = faceSlots.includes(slot) && slot !== 'eyes'
     // A neutral swatch for pieces that inherit the player's dye.
     hero.dress({
       ...readOutfit({ shirt: null, pants: null, hair: null, [slot]: id }),
-      hairColor: 'e0d7d3',
+      beardColor: '48332f',
+      hairColor: face ? '48332f' : 'e0d7d3',
     })
     hero.preview(0, 0, 0, true)
     // Backpacks face away from the player. Show the decorated side on the card.
-    hero.body.rotation.y = -0.34 + (isPack(id) ? Math.PI : 0)
+    hero.body.rotation.y = face ? 0 : -0.34 + (isPack(id) ? Math.PI : 0)
     for (const part of Object.values(hero.parts)) part.visible = false
+    hero.parts.HeadShell.visible = face
     for (const name of ['Chest', 'Head'])
       hero.body.getObjectByName(name).rotation.set(0, 0, 0)
+    if (face)
+      hero.body.getObjectByName('Head').rotation.x = -Math.atan2(1.85, 8)
     const pending = []
     hero.body.traverseVisible((mesh) => {
       const map = mesh.material?.map

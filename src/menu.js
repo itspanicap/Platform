@@ -41,6 +41,7 @@ const paths = {
   backpack:
     'M9 5V4a3 2 0 0 1 6 0v1M4 19v-8a8 6 0 0 1 16 0v8q0 3-3 3H7q-3 0-3-3ZM8 21v-5q0-2 2-2h4q2 0 2 2v5M11 9h2',
   hair: 'M4 19 2 12l3 1Q4 8 2 7q4 0 6 1L7 3l5 3q2-3 7-4l-2 5 5-1-3 5 3 1-3 7-3-6q-2 4-7 6l1-5Z',
+  face: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0ZM8.5 11v2m7-2v2M6.5 8l3-1m5 0 3 1',
   glasses:
     'M2 11l2-5h2m16 5-2-5h-2M2 11q4-2 8 0v3a4 4 0 0 1-8 0Zm12 0q4-2 8 0v3a4 4 0 0 1-8 0Zm-4 1q2-2 4 0',
   pants: 'M6 3h12l2 18h-6l-2-10-2 10H4ZM6 7h12',
@@ -249,9 +250,12 @@ function buildPalette() {
   for (const [key, label] of [
     ['skin', 'Цвет кожи'],
     ['hairColor', 'Цвет волос'],
+    ['eyeColor', 'Цвет глаз'],
+    ['beardColor', 'Цвет бороды'],
   ]) {
     const title = t(label)
     const group = document.createElement('section')
+    group.dataset.key = key
     group.innerHTML = '<h2>' + title + '</h2><div></div>'
     const row = group.lastChild
     colors[key].forEach((hex, i) => {
@@ -355,7 +359,7 @@ function syncShelf() {
     const owned = shop.itemsFor('backpack')
     if (owned.length !== shelf.childElementCount) renderCards(owned)
   }
-  for (const card of shelf.children) {
+  for (const card of shelf.querySelectorAll('button')) {
     const { id, slot } = card.dataset
     const trying = fitting?.id === id
     card.ariaPressed = outfit[slot] === id
@@ -375,8 +379,11 @@ for (const category of categories) {
     closet.scrollTop = 0
     resetCloset()
     const filter = category.dataset.icon
-    palette.hidden = filter !== 'colors'
-    shelf.hidden = !palette.hidden
+    palette.hidden = filter !== 'colors' && filter !== 'face'
+    for (const section of palette.children)
+      section.hidden = filter === 'face' && section.dataset.key !== 'eyeColor'
+    shelf.hidden = filter === 'colors'
+    shelf.classList.toggle('face', filter === 'face')
     if (shelf.hidden) {
       activeCategory = filter
       shelf.replaceChildren()
@@ -389,10 +396,24 @@ for (const category of categories) {
     syncShelf()
   }
 }
+const faceHeadings = {
+  eyeStyle: 'Глаза',
+  brows: 'Брови и детали',
+  moustache: 'Усы и борода',
+  eyes: 'Очки',
+}
 function renderCards(list) {
   shelf.replaceChildren()
   for (const item of list) {
     const { id, slot, name, price } = item
+    if (activeCategory === 'face') {
+      const label = faceHeadings[slot]
+      if (label && shelf.lastElementChild?.dataset.slot !== slot) {
+        const heading = document.createElement('h2')
+        heading.textContent = t(label)
+        shelf.append(heading)
+      }
+    }
     const card = document.createElement('button')
     card.tabIndex = -1
     card.dataset.slot = slot

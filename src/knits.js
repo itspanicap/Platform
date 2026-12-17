@@ -3,6 +3,10 @@ import { Sculpt, signed, cos, sin, tint } from './mesh.js'
 // Base, ribbing and colour block. A single indexed batch per rigid or
 // skinned part keeps pockets, cuffs and drawstrings on the same skeleton.
 export const knitwear = {
+  orbit: [0x27205d, 0x16143c, 0xbf9bff],
+  rush: [0xe8393c, 0x751835, 0xfff1d9],
+  neko: [0xffc3d7, 0xe9779c, 0xfff5dd],
+  drift: [0x272c35, 0x101620, 0xdfff49],
   onyx: [0x191a20, 0x111218, 0x191a20],
   coal: [0x22232a, 0x16171d, 0x22232a],
   midnight: [0x171821, 0x090912, 0x555863],
@@ -21,7 +25,7 @@ export function knittedTop(id, arm = false) {
   const [base, trim, accent] = knitwear[id]
   const wool = id === 'coal' || id === 'cable' || id === 'wine'
   const varsity = id === 'club'
-  const hood = ['midnight', 'plum', 'mint', 'ember'].includes(id)
+  const hood = ['drift', 'midnight', 'plum', 'mint', 'ember'].includes(id)
   const g = new Sculpt()
   const rows = arm
     ? [
@@ -52,7 +56,7 @@ export function knittedTop(id, arm = false) {
         [0.266, 0.246, 0.204],
         [0.291, 0.15, 0.125],
       ]
-  if (!hood && !wool && !varsity && id !== 'onyx') {
+  if (['alpine', 'sorbet', 'matcha'].includes(id)) {
     // Duplicate the band boundaries for crisp colour changes. Offset the
     // start on sleeves by the shoulder's height above the chest.
     const offset = arm ? 0.14 : 0
@@ -91,7 +95,15 @@ export function knittedTop(id, arm = false) {
     }
   }
   g.surface(rows.length, wool ? 64 : 32, (i, a) => {
-    const [y, w, d, c = varsity && arm ? accent : base] = rows[i]
+    const [y, w, d, c = (varsity || id === 'neko') && arm ? accent : base] =
+      rows[i]
+    const band =
+      arm &&
+      (id === 'rush'
+        ? i === 6 || i === 8
+        : id === 'drift'
+          ? i === 3
+          : id === 'orbit' && i === 5)
     const r = wool
       ? 0.007 * cos(24 * a) + 0.006
       : (i < 5 ? 0.002 : 0.004) * cos(8 * a + 5 * y)
@@ -100,7 +112,7 @@ export function knittedTop(id, arm = false) {
       y,
       (d + r) * signed(sin(a), 0.84),
       tint(
-        varsity && i === 2 ? accent : c,
+        band || (varsity && i === 2) ? accent : c,
         i === 4 ? 0.68 : i === 0 ? 0.46 : 1,
       ),
     ]

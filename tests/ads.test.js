@@ -6,7 +6,7 @@ import { lifecycle } from '../src/platform.js'
 
 test('one rewarded ad credits once and persists earned coins across purchases', async () => {
   let saved, callbacks
-  const shop = createWardrobe(null, (data) => (saved = data))
+  const shop = createWardrobe({ balance: 100 }, (data) => (saved = data))
   const crazy = {
     ad: {
       requestAd(type, events) {
@@ -71,7 +71,7 @@ test('Playgama requires a reward event and cleans up after close, abort and fail
 })
 
 test('ad grant is capped at ten and the four-minute deadline survives buying and reloading', () => {
-  let saved,
+  let saved = { balance: 100 },
     now = 1000000
   const open = () =>
     createWardrobe(
@@ -106,6 +106,6 @@ test('cancelled and failed ads never start the countdown', async () => {
     const ads = createAds(async () => status)
     assert.equal(await ads.rewarded({ grant: shop.claimAd }), status)
     assert.equal(shop.waitSeconds, 0)
-    assert.equal(shop.balance, 100)
+    assert.equal(shop.balance, 10)
   }
 })

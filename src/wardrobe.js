@@ -1,4 +1,44 @@
+export const faceSlots = [
+  'eyeStyle',
+  'brows',
+  'mark',
+  'moustache',
+  'beard',
+  'eyes',
+]
+
 export const items = [
+  { id: 'longlocs', slot: 'hair', name: 'Длинные дреды «Золото»', price: 95 },
+  { id: 'ribbon', slot: 'hair', name: 'Высокий хвост «Каскад»', price: 85 },
+  { id: 'highfade', slot: 'hair', name: 'Высокий фейд', price: 70 },
+  { id: 'wolf', slot: 'hair', name: 'Вулф-кат', price: 90 },
+  { id: 'static', slot: 'hair', name: 'Взъерошенный «Разряд»', price: 95 },
+  { id: 'locs', slot: 'hair', name: 'Короткие дреды', price: 80 },
+  { id: 'orbit', slot: 'shirt', name: 'Свитшот ORBIT', price: 60 },
+  { id: 'rush', slot: 'shirt', name: 'Олимпийка RUSH', price: 65 },
+  { id: 'neko', slot: 'shirt', name: 'Свитшот NEKO', price: 55 },
+  { id: 'drift', slot: 'shirt', name: 'Худи DRIFT', price: 70 },
+  { id: 'cosmos', slot: 'pants', name: 'Джинсы «Галактика»', price: 55 },
+  { id: 'blaze', slot: 'pants', name: 'Брюки «Пламя»', price: 55 },
+  { id: 'tide', slot: 'pants', name: 'Клёш «Прибой»', price: 50 },
+  { id: 'rally', slot: 'pants', name: 'Штаны «Ралли»', price: 50 },
+  { id: 'burger', slot: 'bag', name: 'Рюкзак «Бургер»', price: 75 },
+  { id: 'arcade', slot: 'bag', name: 'Рюкзак «Аркада»', price: 70 },
+  { id: 'jetpack', slot: 'bag', name: 'Реактивный ранец', price: 85 },
+  { id: 'pixel', slot: 'eyes', name: 'Очки «Пиксель»', price: 50 },
+  { id: 'classic', slot: 'eyeStyle', name: 'Классические глаза', price: 0 },
+  { id: 'dreamy', slot: 'eyeStyle', name: 'Сонный взгляд', price: 0 },
+  { id: 'feline', slot: 'eyeStyle', name: 'Кошачий взгляд', price: 10 },
+  { id: 'starry', slot: 'eyeStyle', name: 'Звёздный взгляд', price: 25 },
+  { id: 'blank', slot: 'eyeStyle', name: 'Без глаз', price: 0 },
+  { id: 'soft', slot: 'brows', name: 'Мягкие брови', price: 0 },
+  { id: 'bold', slot: 'brows', name: 'Брови с изломом', price: 10 },
+  { id: 'scar', slot: 'mark', name: 'Шрам', price: 10 },
+  { id: 'freckles', slot: 'mark', name: 'Веснушки', price: 0 },
+  { id: 'curl', slot: 'moustache', name: 'Закрученные усы', price: 15 },
+  { id: 'stubble', slot: 'beard', name: 'Щетина', price: 0 },
+  { id: 'trim', slot: 'beard', name: 'Короткая борода', price: 15 },
+  { id: 'lumber', slot: 'beard', name: 'Пышная борода', price: 30 },
   { id: 'onyx', slot: 'shirt', name: 'Чёрный свитер', price: 40 },
   { id: 'coal', slot: 'shirt', name: 'Чёрный вязаный свитер', price: 55 },
   { id: 'ash', slot: 'pants', name: 'Прямые штаны «Дым»', price: 55 },
@@ -62,19 +102,26 @@ export const items = [
   { id: 'scarf', slot: 'neck', name: 'Полосатый шарф', price: 65 },
 ]
 
+const dyes =
+  '26232b 48332f 714533 a46742 c28755 e6b977 f5dfa8 f5f2e9 ffffff 101016 e44447 f97834 ff80ba a865ec 5967ef 39b8ff 1cc5a9 74bf48'.split(
+    ' ',
+  )
+
 export const colors = {
+  eyeColor:
+    '794d49 373449 d18a38 4bb687 29c6d8 4286ec 9c60ea f16baa c5d4e5'.split(' '),
   skin: 'ffffff fff0df ffdabf efba94 d7976c b77550 915537 673a2a 42261f 17161d ffbe09 ff9364 f689a2 d19bff 8f9cff 72d5ff 65dbba b3e575'.split(
     ' ',
   ),
-  hairColor:
-    '26232b 48332f 714533 a46742 c28755 e6b977 f5dfa8 f5f2e9 ffffff 101016 e44447 f97834 ff80ba a865ec 5967ef 39b8ff 1cc5a9 74bf48'.split(
-      ' ',
-    ),
+  hairColor: dyes,
+  beardColor: dyes,
 }
 
 export function readOutfit(saved) {
   const outfit = {
     skin: 'ffdabf',
+    eyeColor: colors.eyeColor[0],
+    eyeStyle: 'classic',
     hairColor: '714533',
     hair: 'wave',
     shirt: 'sky',
@@ -87,6 +134,8 @@ export function readOutfit(saved) {
   for (const { slot, id } of items)
     if (saved?.[slot] === id || saved?.[slot] === null)
       outfit[slot] = saved[slot]
+  outfit.eyeStyle ??= 'classic'
+  outfit.beardColor ??= outfit.hairColor
   return outfit
 }
 
@@ -101,7 +150,7 @@ export function createWardrobe(saved, persist, now = Date.now) {
     Number.isSafeInteger(saved?.balance) && saved.balance >= 0
       ? saved.balance
       : 10
-  const outfit = readOutfit(saved)
+  let outfit = readOutfit(saved)
   const owned = new Set()
   for (const { id, slot, price } of items)
     if (
@@ -156,7 +205,7 @@ export function createWardrobe(saved, persist, now = Date.now) {
       if (Number.isSafeInteger(data.nextAd))
         nextAd = Math.max(nextAd, data.nextAd)
       balance = data.balance
-      Object.assign(outfit, readOutfit(data))
+      outfit = readOutfit(data)
       if (Array.isArray(data.owned)) {
         for (const { id } of items) if (data.owned.includes(id)) owned.add(id)
       }
@@ -167,9 +216,13 @@ export function createWardrobe(saved, persist, now = Date.now) {
     itemsFor(category) {
       if (category === 'backpack')
         return items.filter((item) => owned.has(item.id))
+      if (category === 'face')
+        return items
+          .filter(({ slot }) => faceSlots.includes(slot))
+          .sort((a, b) => faceSlots.indexOf(a.slot) - faceSlots.indexOf(b.slot))
       return items.filter(({ slot }) =>
         category === 'glasses'
-          ? ['eyes', 'neck', 'hat', 'ears', 'audio', 'bag'].includes(slot)
+          ? ['neck', 'hat', 'ears', 'audio', 'bag'].includes(slot)
           : slot === category,
       )
     },
@@ -204,7 +257,8 @@ export function createWardrobe(saved, persist, now = Date.now) {
         return
       }
       fitting = null
-      outfit[slot] = outfit[slot] === id ? null : id
+      const fallback = slot === 'eyeStyle' ? 'classic' : null
+      outfit[slot] = outfit[slot] === id ? fallback : id
       update(true)
     },
     cancel() {
@@ -224,7 +278,6 @@ export function createWardrobe(saved, persist, now = Date.now) {
     recolor(key, value) {
       if (!colors[key].includes(value)) return
       outfit[key] = value
-      if (key === 'hairColor' && !current().hair) outfit.hair = 'wave'
       update(true)
     },
   }

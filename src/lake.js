@@ -4,7 +4,7 @@ import { sunTracker } from './shadows.js'
 import * as T from 'three'
 import { batchDisks, clock, vec, disk, cos, sin, smooth } from './mesh.js'
 import { ground, pond, swimmer } from './ground.js'
-import { watchOutfit } from './wardrobe.js'
+import { readOutfit, watchOutfit } from './wardrobe.js'
 import { createChibi } from './chibi.js'
 import { decorate, trees } from './scenery.js'
 import { effects } from './effects.js'
@@ -153,7 +153,7 @@ function createPeers() {
     enter(id, name, outfit, verified = false) {
       if (peers.has(id)) destroyPeer(id)
       const chibi = pool.pop() || createChibi()
-      chibi.dress(outfit)
+      chibi.dress(readOutfit(outfit))
       chibi.body.visible = false
       chibi.body.scale.setScalar(0.01)
       scene.add(chibi.body)
@@ -194,7 +194,7 @@ function createPeers() {
     },
     outfit(id, outfit) {
       const peer = peers.get(id)
-      if (peer && !peer.leaving) peer.hero.dress(outfit)
+      if (peer && !peer.leaving) peer.hero.dress(readOutfit(outfit))
     },
     rename(id, name, verified = false) {
       const peer = peers.get(id)

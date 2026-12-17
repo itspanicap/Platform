@@ -22,6 +22,13 @@ const POSE_BYTES = 13
 const ALLOWED_OUTFIT_SLOTS = [
   'skin',
   'hairColor',
+  'eyeColor',
+  'beardColor',
+  'eyeStyle',
+  'brows',
+  'mark',
+  'moustache',
+  'beard',
   'hair',
   'shirt',
   'pants',
