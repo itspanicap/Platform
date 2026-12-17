@@ -12,7 +12,7 @@ import { controls } from './controls.js'
 import { platform } from './platform.js'
 import { viewport } from './display.js'
 import { encodePose, TICK_HZ } from './protocol.js'
-import { connectLake, disconnectLake, reconnectLake, sendPose } from './net.js'
+import { catBadge, connectLake, disconnectLake, reconnectLake, sendPose } from './net.js'
 import { pushSpeechBubble } from './chat.js'
 
 import './game.css'
@@ -82,47 +82,30 @@ function easeOutBack(x) {
 }
 
 const bubbleProj = vec()
-function updateBubble(container, targetPos, dt) {
-  const items = container.children
-  if (!items.length) return
-  const viewH = Math.max(1, container.clientHeight || innerHeight)
-  let targetX = targetPos.x
-  let targetY = targetPos.y + 2.65
-  let targetZ = targetPos.z - 0.54
-  let targetStackPx = 0
-
-  for (let i = 0; i < items.length; i++) {
-    const item = items[i]
-    const state =
-      item._bubble ||
-      (item._bubble = { world: null, tilt: 0, stackOffset: targetStackPx })
-    if (!state.world || dt <= 0) {
-      state.world = { x: targetX, y: targetY, z: targetZ }
-      state.tilt = 0
-      state.stackOffset = targetStackPx
-    } else {
-      const followRate = i === 0 ? 11.5 : 9.5
-      state.world.x = damp(state.world.x, targetX, followRate, dt)
-      state.world.y = damp(state.world.y, targetY, followRate + 2, dt)
-      state.world.z = damp(state.world.z, targetZ, followRate, dt)
-      state.stackOffset = damp(state.stackOffset, targetStackPx, 15, dt)
-      const lagX = targetX - state.world.x
-      const targetTilt = clamp(-lagX * 14, -8.5, 8.5)
-      state.tilt = damp(state.tilt, targetTilt, 10, dt)
-    }
-    bubbleProj.set(state.world.x, state.world.y, state.world.z).project(camera)
-    const sx = (bubbleProj.x + 1) * 50
-    const sy = (1 - bubbleProj.y) * 50 - (state.stackOffset / viewH) * 100
-    item.style.setProperty('--sx', sx.toFixed(2) + 'cqw')
-    item.style.setProperty('--sy', sy.toFixed(2) + 'cqh')
-    item.style.setProperty('--tilt', state.tilt.toFixed(2) + 'deg')
-
-    // Next bubble in the train chases this bubble's world position and stacks above it
-    targetX = state.world.x
-    targetY = state.world.y
-    targetZ = state.world.z
-    targetStackPx += (item.offsetHeight || 28) + 6
+function updateBubble(container, state, targetPos, dt) {
+  const tx = targetPos.x
+  const ty = targetPos.y + 2.65
+  const tz = targetPos.z - 0.54
+  if (!state.world || dt <= 0) {
+    state.world = { x: tx, y: ty, z: tz }
+    state.tilt = 0
+  } else {
+    state.world.x = damp(state.world.x, tx, 10.5, dt)
+    state.world.y = damp(state.world.y, ty, 12.5, dt)
+    state.world.z = damp(state.world.z, tz, 10.5, dt)
+    const lagX = tx - state.world.x
+    const targetTilt = clamp(-lagX * 14, -8.5, 8.5)
+    state.tilt = damp(state.tilt, targetTilt, 10, dt)
   }
+  bubbleProj.set(state.world.x, state.world.y, state.world.z).project(camera)
+  container.style.setProperty('--sx', ((bubbleProj.x + 1) * 50).toFixed(2) + 'cqw')
+  container.style.setProperty('--sy', ((1 - bubbleProj.y) * 50).toFixed(2) + 'cqh')
+  container.style.setProperty('--tilt', state.tilt.toFixed(2) + 'deg')
+}
+
+function setPeerLabel(label, name, verified) {
+  label.replaceChildren(document.createTextNode(name))
+  if (verified) label.append(catBadge())
 }
 
 // Remote peer manager with adaptive jitter buffer, Catmull-Rom + damped smoothing,
@@ -166,7 +149,7 @@ function createPeers() {
       for (const id of [...peers.keys()]) destroyPeer(id)
       lastPacket = null
     },
-    enter(id, name, outfit) {
+    enter(id, name, outfit, verified = false) {
       if (peers.has(id)) destroyPeer(id)
       const chibi = pool.pop() || createChibi()
       chibi.dress(outfit)
@@ -176,7 +159,7 @@ function createPeers() {
 
       const label = document.createElement('span')
       label.className = 'peer'
-      label.textContent = name
+      setPeerLabel(label, name, verified)
       label.hidden = true
       label.style.opacity = '0'
       world.append(label)
@@ -195,6 +178,7 @@ function createPeers() {
         hero: chibi,
         label,
         bubble,
+        bubbleState: { world: null, tilt: 0 },
         shadow: pShadow,
         rippleAt: 0,
         lastX: '',
@@ -211,9 +195,9 @@ function createPeers() {
       const peer = peers.get(id)
       if (peer && !peer.leaving) peer.hero.dress(outfit)
     },
-    rename(id, name) {
+    rename(id, name, verified = false) {
       const peer = peers.get(id)
-      if (peer && !peer.leaving) peer.label.textContent = name
+      if (peer && !peer.leaving) setPeerLabel(peer.label, name, verified)
     },
     speech(id, text) {
       const peer = peers.get(id)
@@ -446,7 +430,7 @@ function createPeers() {
           bubble.style.opacity = '0'
         } else {
           bubble.style.opacity = ''
-          updateBubble(bubble, chibi.body.position, dt)
+          updateBubble(bubble, peer.bubbleState, chibi.body.position, dt)
         }
       }
     }
@@ -600,6 +584,8 @@ function frame(dt) {
   render(dt)
 }
 
+const heroBubbleState = { world: null, tilt: 0 }
+
 function render(dt = 0) {
   pivot.set(camX, 0.72, camZ)
   camera.position.set(camX, 0.72 + distance * 0.74, camZ + distance * 0.673)
@@ -616,7 +602,10 @@ function render(dt = 0) {
   renderer.render(scene, camera)
   peers.projectLabels(dt)
   if (!speech.hidden) {
-    updateBubble(speech, hero.body.position, dt)
+    updateBubble(speech, heroBubbleState, hero.body.position, dt)
+  } else {
+    heroBubbleState.world = null
+    heroBubbleState.tilt = 0
   }
 }
 
@@ -660,6 +649,8 @@ function resetWorld() {
   t = 0
   yaw = -0.47
   strokeIndex = -1
+  heroBubbleState.world = null
+  heroBubbleState.tilt = 0
   jump.reset()
   fx.reset()
 }

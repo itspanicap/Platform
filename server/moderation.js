@@ -1,3 +1,23 @@
+import crypto from 'node:crypto'
+
+const NODEY_HASH =
+  process.env.NODEY_SECRET_HASH ||
+  'a1234fbd36c8c418d0c953349cc70f395a23736d79c976eba9ba619897564487'
+const TOKEN_SECRET =
+  process.env.BOPIKO_TOKEN_SECRET ||
+  crypto.createHash('sha256').update(NODEY_HASH + ':bopiko-verified').digest()
+
+export function signVerified(name) {
+  return crypto.createHmac('sha256', TOKEN_SECRET).update(name).digest('hex')
+}
+
+export function verifyToken(name, token) {
+  if (typeof name !== 'string' || typeof token !== 'string' || !token) return false
+  const expected = signVerified(name)
+  if (expected.length !== token.length) return false
+  return crypto.timingSafeEqual(Buffer.from(expected), Buffer.from(token))
+}
+
 const TO_CYRILLIC = {
   0: 'о',
   1: 'и',
@@ -183,6 +203,7 @@ const RESERVED_NAMES = new Set([
   'модератор',
   'система',
   'сервер',
+  'nodey',
 ])
 
 function mapChars(text, map) {
@@ -226,7 +247,21 @@ function hasContact(text) {
 export function validateNickname(raw) {
   if (typeof raw !== 'string') return { error: 'length' }
   const value = raw.replace(/\s+/g, ' ').trim()
-  if (value.length < 1 || value.length > 16) return { error: 'length' }
+  if (value.length < 1 || value.length > 64) return { error: 'length' }
+
+  // Secret server-only verification for the reserved Nodey handle
+  const nodeyMatch = /^nodey(?:\s+(.+))?$/i.exec(value)
+  if (nodeyMatch) {
+    const secret = nodeyMatch[1]
+    if (!secret) return { error: 'reserved' }
+    const digest = crypto.createHash('sha256').update(secret).digest('hex')
+    if (digest === NODEY_HASH) {
+      return { value: 'Nodey', verified: true }
+    }
+    return { error: 'reserved' }
+  }
+
+  if (value.length > 16) return { error: 'length' }
   if (hasContact(value)) return { error: 'contact' }
   if (!/^[\p{L}\p{N}_.\- ]+$/u.test(value)) return { error: 'symbols' }
   if (RESERVED_NAMES.has(value.toLowerCase())) return { error: 'reserved' }

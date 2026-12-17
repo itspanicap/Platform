@@ -100,7 +100,7 @@ export function createWardrobe(saved, persist, now = Date.now) {
   let balance =
     Number.isSafeInteger(saved?.balance) && saved.balance >= 0
       ? saved.balance
-      : 100
+      : 10
   const outfit = readOutfit(saved)
   const owned = new Set()
   for (const { id, slot, price } of items)
@@ -139,6 +139,13 @@ export function createWardrobe(saved, persist, now = Date.now) {
         return false
       balance += adCoins
       nextAd = time + adCooldown
+      update(true)
+      return true
+    },
+    grantBonus(amount = 100) {
+      if (!Number.isSafeInteger(amount) || amount <= 0) return false
+      if (!Number.isSafeInteger(balance + amount)) return false
+      balance += amount
       update(true)
       return true
     },

@@ -34,8 +34,31 @@ const errorMessages = {
   language: ['Недопустимая лексика', 'Offensive language'],
   contact: ['Ссылки и контакты запрещены', 'Links and contact details are blocked'],
   slow: ['Слишком часто. Подожди немного', 'Too fast. Try again shortly'],
-  reserved: ['Служебное имя', 'Reserved name'],
+  reserved: ['Этот ник нельзя использовать', 'This nickname cannot be used'],
   offline: ['Нет связи с сервером', 'Server unavailable'],
+}
+
+export function verifiedToken() {
+  try {
+    return localStorage.getItem('deck-verified') || ''
+  } catch {
+    return ''
+  }
+}
+
+export function isVerified() {
+  return !!verifiedToken() && currentPlayerName() === 'Nodey'
+}
+
+export function catBadge() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  svg.setAttribute('viewBox', '0 0 24 24')
+  svg.setAttribute('class', 'verified-cat')
+  svg.setAttribute('aria-hidden', 'true')
+  svg.innerHTML =
+    '<path fill="#2ca5ff" d="M5.2 9.4 4.1 4.2c-.3-1.2.9-2.2 2-1.5l3.7 2.2c.7-.2 1.4-.3 2.2-.3s1.5.1 2.2.3l3.7-2.2c1.1-.7 2.3.3 2 1.5l-1.1 5.2c.8 1.2 1.2 2.7 1.2 4.3 0 4.6-3.4 8-8 8s-8-3.4-8-8c0-1.6.4-3.1 1.2-4.3Z"/>' +
+    '<path fill="none" stroke="#fff" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round" d="m8.5 14 2.3 2.3 4.8-5"/>'
+  return svg
 }
 
 export function formatServerError(code) {
@@ -172,9 +195,9 @@ export function sendOutfit(outfit) {
   return sendJson({ type: 'outfit', outfit })
 }
 
-export function sendName(name) {
+export function sendName(name, token = '') {
   if (!isConnected()) return false
-  return sendJson({ type: 'name', name })
+  return sendJson({ type: 'name', name, token })
 }
 
 function currentPlayerName() {
@@ -237,6 +260,7 @@ export function connectLake(handlers, { silent = false } = {}) {
       sendJson({
         type: 'hello',
         name: currentPlayerName(),
+        token: verifiedToken(),
         outfit: shop.outfit,
         build: BUILD_ID,
       })
@@ -285,13 +309,14 @@ export function connectLake(handlers, { silent = false } = {}) {
           activeHandlers?.ready(msg)
           for (const peer of msg.peers || []) {
             if (peer.id === selfId) continue
-            activeHandlers?.enter(peer.id, peer.name, peer.outfit)
+            activeHandlers?.enter(peer.id, peer.name, peer.outfit, !!peer.verified)
             if (peer.state) activeHandlers?.pose(peer.id, peer.state)
           }
           finish(true)
           break
         case 'enter':
-          if (msg.id !== selfId) activeHandlers?.enter(msg.id, msg.name, msg.outfit)
+          if (msg.id !== selfId)
+            activeHandlers?.enter(msg.id, msg.name, msg.outfit, !!msg.verified)
           break
         case 'leave':
           activeHandlers?.leave(msg.id)
@@ -300,13 +325,15 @@ export function connectLake(handlers, { silent = false } = {}) {
           if (msg.id !== selfId) activeHandlers?.outfit?.(msg.id, msg.outfit)
           break
         case 'name':
-          if (msg.id !== selfId) activeHandlers?.rename?.(msg.id, msg.name)
+          if (msg.id !== selfId)
+            activeHandlers?.rename?.(msg.id, msg.name, !!msg.verified)
           break
         case 'chat':
           chatListener?.({
             type: 'message',
             id: msg.id,
             name: msg.name,
+            verified: !!msg.verified,
             text: msg.text,
             mine: msg.id === selfId,
           })

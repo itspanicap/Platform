@@ -795,20 +795,32 @@
 #game #speech,
 #game .peer-speech {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
   pointer-events: none;
+  width: max-content;
+  min-width: 3em;
+  max-width: min(48cqw, 21em);
   font-size: 0.4em;
   line-height: 1.18;
   color: white;
   text-align: center;
+  transform-origin: 50% 100%;
+  transform: translate(
+      calc(var(--sx) - 50%),
+      max(6px, calc(var(--sy) - 100% - 0.6em))
+    )
+    rotate(var(--tilt, 0deg));
+  will-change: transform;
 }
 #speech .bubble-item,
 .peer-speech .bubble-item {
-  position: absolute;
-  top: 0;
-  left: 0;
+  position: relative;
   width: max-content;
-  max-width: min(48cqw, 21em);
+  max-width: 100%;
   padding: 0.36em 1.05em 0.4em;
   border-radius: 1.5em;
   corner-shape: round;
@@ -818,13 +830,10 @@
   overflow-wrap: anywhere;
   text-wrap: balance;
   box-shadow: none;
-  transform-origin: 50% 100%;
-  transform: translate(
-      calc(var(--sx) - 50%),
-      max(6px, calc(var(--sy) - 100% - 0.6em))
-    )
-    rotate(var(--tilt, 0deg));
-  will-change: transform;
+}
+#speech .bubble-item:not(:last-child),
+.peer-speech .bubble-item:not(:last-child) {
+  margin-top: 0.32em;
 }
 #speech .bubble-item:first-child::after,
 .peer-speech .bubble-item:first-child::after {
@@ -856,6 +865,9 @@
   position: absolute;
   left: 0;
   top: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.26em;
   pointer-events: none;
   transform: translate3d(var(--px, -999px), var(--py, -999px), 0)
     translate(-50%, -100%);

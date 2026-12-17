@@ -1,6 +1,11 @@
 import http from 'node:http'
 import { WebSocketServer } from 'ws'
-import { validateChat, validateNickname } from './moderation.js'
+import {
+  signVerified,
+  validateChat,
+  validateNickname,
+  verifyToken,
+} from './moderation.js'
 
 const PORT = parseInt(process.env.PORT || '4300', 10)
 const HOST = process.env.HOST || '127.0.0.1'
@@ -203,6 +208,9 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readBody(req, 512)
       const result = validateNickname(body)
+      if (result.value && result.verified) {
+        result.token = signVerified(result.value)
+      }
       res.writeHead(result.value ? 200 : 400)
       res.end(JSON.stringify(result))
     } catch {
@@ -293,7 +301,15 @@ wss.on('connection', (ws) => {
       const id = nextPlayerId++
       if (nextPlayerId > 65000) nextPlayerId = 1
       const validName = validateNickname(msg.name)
-      const name = validName.value || `Player_${String(id % 100).padStart(2, '0')}`
+      const tokenOk =
+        typeof msg.name === 'string' &&
+        verifyToken(msg.name.trim(), msg.token)
+      const verified = !!(validName.verified || tokenOk)
+      const name = validName.value
+        ? validName.value
+        : tokenOk
+          ? msg.name.trim()
+          : `Player_${String(id % 100).padStart(2, '0')}`
       const outfit = sanitizeOutfit(msg.outfit)
       const assigned = pickRoom()
       roomId = assigned.roomId
@@ -302,6 +318,7 @@ wss.on('connection', (ws) => {
         id,
         ws,
         name,
+        verified,
         outfit,
         rawPose: null,
         dirty: false,
@@ -313,6 +330,7 @@ wss.on('connection', (ws) => {
         peers.push({
           id: peer.id,
           name: peer.name,
+          verified: !!peer.verified,
           outfit: peer.outfit,
           state: peer.rawPose ? decodePoseRaw(peer.rawPose) : null,
         })
@@ -326,11 +344,12 @@ wss.on('connection', (ws) => {
         build: BUILD_ID,
         currentBuild,
         name,
+        verified,
         peers,
       })
       broadcastRoomJson(
         roomPlayers,
-        { type: 'enter', id, name, outfit },
+        { type: 'enter', id, name, verified, outfit },
         id,
       )
       return
@@ -348,11 +367,20 @@ wss.on('connection', (ws) => {
 
     if (msg.type === 'name') {
       const checked = validateNickname(msg.name)
-      if (!checked.value) return
-      player.name = checked.value
+      const tokenOk =
+        typeof msg.name === 'string' &&
+        verifyToken(msg.name.trim(), msg.token)
+      if (!checked.value && !tokenOk) return
+      player.name = checked.value || msg.name.trim()
+      player.verified = !!(checked.verified || tokenOk)
       broadcastRoomJson(
         roomPlayers,
-        { type: 'name', id: player.id, name: player.name },
+        {
+          type: 'name',
+          id: player.id,
+          name: player.name,
+          verified: player.verified,
+        },
         player.id,
       )
       return
@@ -375,6 +403,7 @@ wss.on('connection', (ws) => {
         type: 'chat',
         id: player.id,
         name: player.name,
+        verified: !!player.verified,
         text: checked.value,
       })
     }

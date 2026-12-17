@@ -410,12 +410,24 @@ nav,
   overflow: hidden;
   text-overflow: ellipsis;
 }
-#lobby #nick svg {
+#lobby #nick svg.edit {
   width: 0.93em;
   height: 0.93em;
   fill: currentColor;
   stroke: none;
   opacity: 0.95;
+}
+.verified-cat {
+  display: inline-block;
+  width: 1.08em;
+  height: 1.08em;
+  vertical-align: -0.16em;
+  flex: none;
+  stroke: none !important;
+  fill: none !important;
+}
+#messages b .verified-cat {
+  margin-left: 0.28em;
 }
 #stage:before {
   content: '';
@@ -840,6 +852,7 @@ nav,
   border-radius: 2.25em;
   background: #202024;
   box-shadow: 0 1.5em 5em #0007;
+  overflow-x: hidden;
   animation: panelIn 0.31s var(--ease) both;
 }
 #profile.closing {
@@ -1193,6 +1206,7 @@ nav,
 #preferences {
   position: relative;
   isolation: isolate;
+  overflow: hidden;
 }
 #settingsPage,
 #languagePage {

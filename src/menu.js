@@ -8,6 +8,8 @@ import { scrollPane } from './scroll.js'
 import '@fontsource-variable/nunito'
 import { setupDisplay, watchEditor } from './display'
 import {
+  catBadge,
+  isVerified,
   onDisconnect,
   onlineLabel,
   refreshSessionText,
@@ -155,7 +157,12 @@ async function navigate(next) {
     if (ticket !== transition) return
     try {
       if (next === 'play') {
-        moduleGame = await import('./lake.js')
+        try {
+          moduleGame = await import('./lake.js')
+        } catch {
+          await delay(250)
+          moduleGame = await import('./lake.js')
+        }
         if (ticket !== transition) return
         game.hidden = false
         lobby.hidden = true
@@ -471,6 +478,14 @@ $('#settingsDone').onclick = () => closeProfile()
 const name = $('#nick span'),
   input = $('#profile form input')
 name.textContent = localStorage.getItem('deck-name') || 'Player_01'
+function syncNickBadge() {
+  const nickBtn = $('#nick')
+  nickBtn.querySelector('.verified-cat')?.remove()
+  if (isVerified()) {
+    name.after(catBadge())
+  }
+}
+syncNickBadge()
 const panel = $('#profile')
 const fitName = watchEditor(panel, (w, h) => {
   panel.classList.toggle('compact', h < 255)
@@ -487,6 +502,12 @@ function updateWatch() {
   clearTimeout(countdown)
   const button = $('#watch')
   if (button.hidden || panel.hidden || $('#reward').hidden || closing) return
+  if (isVerified()) {
+    button.disabled = false
+    button.lastElementChild.textContent = t('Получить')
+    button.removeAttribute('aria-label')
+    return
+  }
   const seconds = shop.waitSeconds
   button.disabled = seconds > 0
   if (!seconds) {
@@ -517,7 +538,8 @@ function offer(status = 'idle') {
     failed: t('Реклама пока недоступна. Попробуй позже.'),
   }[status]
   $('.prize small').textContent = earned ? t('Получено') : t('Получишь')
-  $('.prize strong').textContent = '+' + adCoins + ' Meow Coins'
+  $('.prize strong').textContent =
+    '+' + (isVerified() ? 100 : adCoins) + ' Meow Coins'
   $('#watch').hidden = playing
   updateWatch()
   $('#skip').textContent = earned
@@ -527,6 +549,11 @@ function offer(status = 'idle') {
       : t('Отмена')
 }
 $('#watch').onclick = async () => {
+  if (isVerified()) {
+    shop.grantBonus(100)
+    offer('rewarded')
+    return
+  }
   if (viewing || closing || shop.waitSeconds) return
   const request = (viewing = new AbortController())
   $('#promo progress').value = 0
@@ -694,7 +721,7 @@ $('#profile form').onsubmit = async (e) => {
   const ticket = ++nameTicket
   const raw = input.value
   $('#nameError').textContent = t('Проверяем…')
-  const { value, error } = await validateName(raw)
+  const { value, error, verified, token } = await validateName(raw)
   if (ticket !== nameTicket || closing || panel.hidden || raw !== input.value)
     return
   if (error) {
@@ -703,7 +730,10 @@ $('#profile form').onsubmit = async (e) => {
   }
   $('#nameError').textContent = ''
   localStorage.setItem('deck-name', (name.textContent = value))
-  sendName(value)
+  if (verified && token) localStorage.setItem('deck-verified', token)
+  else localStorage.removeItem('deck-verified')
+  syncNickBadge()
+  sendName(value, token || '')
   closeProfile()
 }
 for (let i = 0; i < 23; i++) {
