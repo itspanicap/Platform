@@ -13,6 +13,7 @@ import { platform } from './platform.js'
 import { viewport } from './display.js'
 import { encodePose, TICK_HZ } from './protocol.js'
 import { connectLake, disconnectLake, reconnectLake, sendPose } from './net.js'
+import { pushSpeechBubble } from './chat.js'
 
 import './game.css'
 
@@ -117,7 +118,7 @@ function createPeers() {
     scene.remove(peer.hero.body, peer.shadow)
     peer.shadow.material.dispose()
     peer.label.remove()
-    peer.bubbleAnim?.cancel()
+    peer.bubble.replaceChildren()
     peer.bubble.remove()
     peer.hero.body.scale.setScalar(1)
     pool.push(peer.hero)
@@ -162,7 +163,6 @@ function createPeers() {
       bubble.className = 'peer-speech'
       bubble.hidden = true
       bubble.setAttribute('aria-hidden', 'true')
-      bubble.innerHTML = '<div><svg><path/></svg><span></span></div>'
       world.append(bubble)
 
       const pShadow = disk(scene, 0, 0.014, 0, 0.69, 0.55, BASE_SHADOW_ALPHA)
@@ -173,7 +173,6 @@ function createPeers() {
         hero: chibi,
         label,
         bubble,
-        bubbleAnim: null,
         bubbleState: { world: null, tilt: 0 },
         shadow: pShadow,
         rippleAt: 0,
@@ -198,25 +197,7 @@ function createPeers() {
     speech(id, text) {
       const peer = peers.get(id)
       if (!peer || peer.leaving) return
-      peer.bubbleAnim?.cancel()
-      peer.bubbleState.world = null
-      peer.bubbleState.tilt = 0
-      peer.bubble.hidden = false
-      peer.bubble.querySelector('span').textContent = text
-      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
-      peer.bubbleAnim = peer.bubble.firstElementChild.animate(
-        [
-          { opacity: 0, offset: 0, transform: 'translateY(.4em) scale(.94)' },
-          { opacity: 1, offset: reduced ? 0 : 0.04, transform: 'none' },
-          { opacity: 1, offset: reduced ? 1 : 0.93, transform: 'none' },
-          { opacity: 0, offset: 1, transform: 'none' },
-        ],
-        { duration: 8000 },
-      )
-      peer.bubbleAnim.onfinish = () => {
-        peer.bubble.hidden = true
-        peer.bubbleState.world = null
-      }
+      pushSpeechBubble(peer.bubble, text)
     },
     pose(id, state) {
       const peer = peers.get(id)
@@ -657,6 +638,7 @@ function loop(now) {
 }
 
 function resetWorld() {
+  speech.replaceChildren()
   speech.hidden = true
   x = z = vx = vz = camX = camZ = stepIndex = rippleTimer = 0
   t = 0
