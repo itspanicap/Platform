@@ -55,15 +55,17 @@ export function catBadge() {
   svg.setAttribute('viewBox', '0 0 24 24')
   svg.setAttribute('class', 'verified-cat')
   svg.setAttribute('aria-hidden', 'true')
-  // 8-pointed heavily rounded star seal with a crisp white checkmark
+  // 8-pointed heavily rounded star seal with cute cat ears on top and a white checkmark
   const n = 8
-  const rOut = 10.8
-  const rIn = 8.45
+  const cx = 12
+  const cy = 13.2
+  const rOut = 9.6
+  const rIn = 7.6
   const pts = []
   for (let i = 0; i < n * 2; i++) {
     const a = (i * Math.PI) / n - Math.PI / 2
     const r = i % 2 === 0 ? rOut : rIn
-    pts.push([12 + r * Math.cos(a), 12 + r * Math.sin(a)])
+    pts.push([cx + r * Math.cos(a), cy + r * Math.sin(a)])
   }
   const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]
   let d = `M ${mid(pts[pts.length - 1], pts[0])[0].toFixed(2)} ${mid(pts[pts.length - 1], pts[0])[1].toFixed(2)}`
@@ -74,9 +76,13 @@ export function catBadge() {
     d += ` Q ${p[0].toFixed(2)} ${p[1].toFixed(2)} ${m[0].toFixed(2)} ${m[1].toFixed(2)}`
   }
   d += ' Z'
+  const ears =
+    '<path fill="#2ca5ff" d="M 4.4 9.8 L 3.7 3.0 Q 3.6 1.5 5.0 2.2 L 9.8 5.2 Z"/>' +
+    '<path fill="#2ca5ff" d="M 19.6 9.8 L 20.3 3.0 Q 20.4 1.5 19.0 2.2 L 14.2 5.2 Z"/>'
   svg.innerHTML =
+    ears +
     `<path fill="#2ca5ff" d="${d}"/>` +
-    '<path fill="none" stroke="#fff" stroke-width="2.35" stroke-linecap="round" stroke-linejoin="round" d="m8.3 12.3 2.4 2.4 5-5.2"/>'
+    '<path fill="none" stroke="#fff" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" d="m8.7 13.5 2.2 2.2 4.5-4.7"/>'
   return svg
 }
 
