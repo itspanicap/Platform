@@ -8,11 +8,9 @@
     />
     <meta name="theme-color" content="#101012" />
     <link rel="icon" href="./logo.png" />
-    <title>Bopiko</title>
-    <link rel="stylesheet" crossorigin href="./assets/index-DCmYejfB.css">
-    <link rel="stylesheet" href="./assets/main-Dm9X4oDB.css">
-    <script type="module" crossorigin src="./assets/index-TsG_5D_7.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BV1re8Bb.css">
+    <title>Bopiko</title>
+    <script type="module" crossorigin src="./assets/index-hnb4AI_4.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-t9DOyJn5.css">
   </head>
   <body>
     <div id="app">
@@ -75,7 +73,9 @@
               <span></span><i data-icon="edit"></i>
             </button>
             <div id="fitting" hidden>
-              <button id="buy"><span>Купить</span> <span class="coins"></span></button>
+              <button id="buy">
+                <span>Купить</span> <span class="coins"></span>
+              </button>
               <button
                 id="cancel-fit"
                 aria-label="Отменить примерку"
@@ -113,8 +113,9 @@
                 pattern=".*\S.*"
                 autocomplete="off"
             /></label>
+            <p id="nameError" role="alert"></p>
 
-            <small role="alert" id="nameError"></small><div>
+            <div>
               <button type="button" id="cancel">Отмена</button
               ><button class="save">Сохранить</button>
             </div>
@@ -169,6 +170,14 @@
             <h2>Выйти из игры?</h2>
             <div>
               <button id="stay">Отмена</button><button id="exit">Выйти</button>
+            </div>
+          </section>
+          <section id="disconnected" hidden>
+            <img draggable="false" src="./disconnect.png" width="110" alt="" />
+            <h2>Соединение прервано</h2>
+            <div>
+              <button id="disconnectMenu">В меню</button
+              ><button id="reconnect">Переподключиться</button>
             </div>
           </section>
           <section id="reward" hidden>
@@ -227,8 +236,8 @@
             <canvas
               aria-label="Двигайтесь с помощью WASD, стрелок или перетаскивания по игровому полю."
             ></canvas>
-            <div id="session">
-              <span role="status" id="connection"></span>
+            <div id="session" hidden>
+              <span role="status" id="connection" hidden></span>
               <div id="release" role="status" hidden>
                 <b></b>
                 <button id="upgrade"></button>
@@ -238,6 +247,23 @@
               <div>
                 <svg><path /></svg><span></span>
               </div>
+            </div>
+            <div id="greeting" hidden>
+              <svg
+                viewBox="0 0 120 70"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M5 19 Q6 4 23 6 Q32 -2 47 5 Q60 -3 73 5 Q88 -2 97 6 Q114 4 115 19
+          Q124 29 115 39 Q114 54 97 52 Q88 60 73 53 Q70 55 69 55 L60 69 L51 55
+          Q50 55 47 53 Q32 60 23 52 Q6 54 5 39 Q-4 29 5 19Z"
+                />
+              </svg>
+              <span style="--letter: 1">H</span
+              ><span style="--letter: 2">i</span
+              ><span style="--letter: 3">i</span
+              ><span style="--letter: 4">i</span>
             </div>
           </div>
           <div id="tools" role="group" aria-label="Игровое меню">
@@ -272,14 +298,43 @@
             <button id="jump" aria-label="Прыжок" hidden>
               <img src="./assets/jump-BylktDS3.png" alt="" draggable="false" />
             </button>
+            <div id="stats" hidden>
+              <div class="stat">
+                <i></i
+                ><output id="held" aria-label="Подарки в руках">0/5</output>
+              </div>
+              <div class="stat" id="score">
+                <i></i><output id="delivered" aria-label="Доставлено">0</output>
+              </div>
+            </div>
+            <button id="album" class="tile glossy" hidden>
+              <i class="sprite book"></i><span class="outline">Альбом</span>
+            </button>
+            <button id="goals" class="tile glossy" hidden>
+              <i class="sprite cup"></i><span class="outline">Цели</span>
+            </button>
+            <div id="slots" aria-hidden="true" hidden></div>
+          </div>
+          <div id="overlay" hidden>
+            <section role="dialog" aria-modal="true" aria-labelledby="heading">
+              <header>
+                <i id="panelIcon"></i>
+                <h2 id="heading" class="outline"></h2>
+                <strong class="outline" id="progress"></strong>
+                <button class="glossy" id="close" aria-label="Закрыть">
+                  <span aria-hidden="true"></span>
+                </button>
+              </header>
+              <div id="items"></div>
+              <footer></footer>
+            </section>
           </div>
         </main>
       </div>
       <aside id="chat" aria-label="Чат" hidden>
         <div class="chat-title">
-          <b>Чат</b><small></small
-          ><button id="chatClose" aria-label="Закрыть">×</button>
-
+          <b>Чат</b>
+          <button id="chatClose" aria-label="Закрыть">×</button>
         </div>
         <div id="messages" role="log" aria-live="polite"></div>
         <form id="composer">
@@ -306,6 +361,6 @@
           ><i style="--i: 3"></i><i style="--i: 4"></i><i style="--i: 5"></i>
         </div>
       </div>
-    </div>
+    </div>
   </body>
 </html>
