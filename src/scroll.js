@@ -77,7 +77,7 @@ export function scrollPane(pane) {
     pane.classList.toggle('scrolled', isScrolled)
   }
   function tick(now) {
-    const dt = Math.max(1, Math.min(64, now - previous))
+    const dt = Math.max(0, Math.min(250, now - previous))
     previous = now
     const edge = bound(x)
     if (x !== edge) {
@@ -188,7 +188,7 @@ export function scrollPane(pane) {
           draw()
           return
         }
-        velocity *= Math.exp(-Math.max(0, e.timeStamp - stamp - 24) / 34)
+        velocity *= Math.exp(-Math.max(0, e.timeStamp - stamp - 55) / 38)
         if (e.type !== 'pointerup' || x !== bound(x)) velocity = 0
         velocity = Math.max(-4, Math.min(4, velocity))
         release()
