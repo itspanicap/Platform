@@ -219,6 +219,27 @@ export function sendName(name, token = '') {
   return sendJson({ type: 'name', name, token })
 }
 
+function requestedRoomId() {
+  try {
+    const r = new URLSearchParams(location.search).get('room')
+    return r && /^[a-zA-Z0-9_-]{1,24}$/.test(r) ? r : ''
+  } catch {
+    return ''
+  }
+}
+
+function setRoomUrl(roomId) {
+  try {
+    const url = new URL(location.href)
+    url.searchParams.delete('v')
+    if (roomId) url.searchParams.set('room', roomId)
+    else url.searchParams.delete('room')
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash)
+  } catch {
+    // Ignore history errors.
+  }
+}
+
 function currentPlayerName() {
   return (
     document.querySelector('#nick span')?.textContent?.trim() ||
@@ -280,6 +301,7 @@ export function connectLake(handlers, { silent = false } = {}) {
         type: 'hello',
         name: currentPlayerName(),
         token: verifiedToken(),
+        room: requestedRoomId(),
         outfit: shop.outfit,
         build: BUILD_ID,
       })
@@ -311,6 +333,9 @@ export function connectLake(handlers, { silent = false } = {}) {
         case 'welcome':
           selfId = msg.id
           setStatusBadge('')
+          if (msg.room && location.hash === '#play') {
+            setRoomUrl(msg.room)
+          }
           if (
             msg.currentBuild &&
             BUILD_ID !== 'dev' &&
@@ -411,7 +436,10 @@ export function disconnectLake(hideBanner = true) {
     }
   }
   setStatusBadge('')
-  if (hideBanner) hideUpdateBanner()
+  if (hideBanner) {
+    hideUpdateBanner()
+    setRoomUrl('')
+  }
 }
 
 // Keep remote peers in sync if outfit changes while playing.

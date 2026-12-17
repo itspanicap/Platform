@@ -98,7 +98,21 @@ function totalOnline() {
   return n
 }
 
-function pickRoom() {
+function pickRoom(requestedRoom) {
+  if (
+    typeof requestedRoom === 'string' &&
+    /^[a-zA-Z0-9_-]{1,24}$/.test(requestedRoom)
+  ) {
+    const existing = rooms.get(requestedRoom)
+    if (existing && existing.size < ROOM_CAPACITY) {
+      return { roomId: requestedRoom, players: existing }
+    }
+    if (!existing) {
+      const players = new Map()
+      rooms.set(requestedRoom, players)
+      return { roomId: requestedRoom, players }
+    }
+  }
   for (const [roomId, players] of rooms.entries()) {
     if (players.size < ROOM_CAPACITY) return { roomId, players }
   }
@@ -311,7 +325,7 @@ wss.on('connection', (ws) => {
           ? msg.name.trim()
           : `Player_${String(id % 100).padStart(2, '0')}`
       const outfit = sanitizeOutfit(msg.outfit)
-      const assigned = pickRoom()
+      const assigned = pickRoom(msg.room)
       roomId = assigned.roomId
       roomPlayers = assigned.players
       player = {

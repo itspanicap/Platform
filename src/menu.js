@@ -138,7 +138,14 @@ let route = '',
   transition = 0
 function go(next) {
   if (next === route) return
-  history.pushState({ from: route }, '', next ? '#' + next : location.pathname)
+  const url = new URL(location.href)
+  url.searchParams.delete('v')
+  if (next !== 'play') url.searchParams.delete('room')
+  history.pushState(
+    { from: route },
+    '',
+    url.pathname + url.search + (next ? '#' + next : ''),
+  )
   navigate(next)
 }
 async function navigate(next) {
@@ -665,10 +672,16 @@ onDisconnect(() => {
   if (!panel.hidden && $('#disconnected').hidden) showPanel('disconnected', true)
   else showPanel('disconnected')
 })
-$('#upgrade').onclick = () => {
+$('#upgrade').onclick = async () => {
+  try {
+    await fetch(location.pathname, { cache: 'reload' })
+  } catch {
+    // Proceed with reload even if prefetch fails.
+  }
   const url = new URL(location.href)
-  url.searchParams.set('v', String(Date.now()))
-  location.replace(url.href)
+  url.searchParams.delete('v')
+  history.replaceState(null, '', url.pathname + url.search + url.hash)
+  location.reload()
 }
 async function closeProfile(resume = true) {
   if (panel.hidden || closing || switchingPause) return
@@ -708,7 +721,20 @@ $('#exit').onclick = $('#disconnectMenu').onclick = async () => {
 }
 $('#reconnect').onclick = async () => {
   await closeProfile(false)
-  if (route === 'play') moduleGame?.reconnect()
+  if (route !== 'play' || !moduleGame) return
+  document.body.classList.add('loading')
+  lobby.inert = game.inert = true
+  await delay(280)
+  if (route !== 'play') {
+    document.body.classList.remove('loading')
+    lobby.inert = game.inert = false
+    return
+  }
+  await moduleGame.setPlaying(false)
+  const ready = moduleGame.setPlaying(true, { silentConnect: true })
+  await Promise.all([delay(350), ready])
+  if (panel.hidden) lobby.inert = game.inert = false
+  document.body.classList.remove('loading')
 }
 $('#cancel').onclick = $('#stay').onclick = () => closeProfile()
 let nameTicket = 0
