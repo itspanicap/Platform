@@ -80,6 +80,28 @@ function easeOutBack(x) {
   return 1 + 2.15 * t * t * t + 1.15 * t * t
 }
 
+const bubbleProj = vec()
+function updateBubble(bubble, state, targetPos, dt) {
+  const tx = targetPos.x
+  const ty = targetPos.y + 2.65
+  const tz = targetPos.z - 0.54
+  if (!state.world || dt <= 0) {
+    state.world = { x: tx, y: ty, z: tz }
+    state.tilt = 0
+  } else {
+    state.world.x = damp(state.world.x, tx, 10.5, dt)
+    state.world.y = damp(state.world.y, ty, 12.5, dt)
+    state.world.z = damp(state.world.z, tz, 10.5, dt)
+    const lagX = tx - state.world.x
+    const targetTilt = clamp(-lagX * 14, -8.5, 8.5)
+    state.tilt = damp(state.tilt, targetTilt, 10, dt)
+  }
+  bubbleProj.set(state.world.x, state.world.y, state.world.z).project(camera)
+  bubble.style.setProperty('--sx', ((bubbleProj.x + 1) * 50).toFixed(2) + 'cqw')
+  bubble.style.setProperty('--sy', ((1 - bubbleProj.y) * 50).toFixed(2) + 'cqh')
+  bubble.style.setProperty('--tilt', state.tilt.toFixed(2) + 'deg')
+}
+
 // Remote peer manager with adaptive jitter buffer, Catmull-Rom + damped smoothing,
 // altitude-faded shadows, and smooth join/leave animations.
 function createPeers() {
@@ -152,7 +174,7 @@ function createPeers() {
         label,
         bubble,
         bubbleAnim: null,
-        bubblePos: null,
+        bubbleState: { world: null, tilt: 0 },
         shadow: pShadow,
         rippleAt: 0,
         lastX: '',
@@ -177,7 +199,8 @@ function createPeers() {
       const peer = peers.get(id)
       if (!peer || peer.leaving) return
       peer.bubbleAnim?.cancel()
-      peer.bubblePos = null
+      peer.bubbleState.world = null
+      peer.bubbleState.tilt = 0
       peer.bubble.hidden = false
       peer.bubble.querySelector('span').textContent = text
       const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -192,7 +215,7 @@ function createPeers() {
       )
       peer.bubbleAnim.onfinish = () => {
         peer.bubble.hidden = true
-        peer.bubblePos = null
+        peer.bubbleState.world = null
       }
     },
     pose(id, state) {
@@ -421,20 +444,7 @@ function createPeers() {
           bubble.style.opacity = '0'
         } else {
           bubble.style.opacity = ''
-          proj.copy(chibi.body.position)
-          proj.y += 2.65
-          proj.z -= 0.54
-          proj.project(camera)
-          const tx = 50 + 50 * proj.x
-          const ty = 50 - 50 * proj.y
-          if (!peer.bubblePos || dt <= 0) {
-            peer.bubblePos = { x: tx, y: ty }
-          } else {
-            peer.bubblePos.x = damp(peer.bubblePos.x, tx, 15, dt)
-            peer.bubblePos.y = damp(peer.bubblePos.y, ty, 18, dt)
-          }
-          bubble.style.setProperty('--sx', peer.bubblePos.x.toFixed(2) + 'cqw')
-          bubble.style.setProperty('--sy', peer.bubblePos.y.toFixed(2) + 'cqh')
+          updateBubble(bubble, peer.bubbleState, chibi.body.position, dt)
         }
       }
     }
@@ -588,7 +598,7 @@ function frame(dt) {
   render(dt)
 }
 
-let heroBubblePos = null
+const heroBubbleState = { world: null, tilt: 0 }
 
 function render(dt = 0) {
   pivot.set(camX, 0.72, camZ)
@@ -606,22 +616,10 @@ function render(dt = 0) {
   renderer.render(scene, camera)
   peers.projectLabels(dt)
   if (!speech.hidden) {
-    anchor.copy(hero.body.position)
-    anchor.y += 2.65
-    anchor.z -= 0.54
-    anchor.project(camera)
-    const tx = 50 + 50 * anchor.x
-    const ty = 50 - 50 * anchor.y
-    if (!heroBubblePos || dt <= 0) {
-      heroBubblePos = { x: tx, y: ty }
-    } else {
-      heroBubblePos.x = damp(heroBubblePos.x, tx, 15, dt)
-      heroBubblePos.y = damp(heroBubblePos.y, ty, 18, dt)
-    }
-    speech.style.setProperty('--sx', heroBubblePos.x.toFixed(2) + 'cqw')
-    speech.style.setProperty('--sy', heroBubblePos.y.toFixed(2) + 'cqh')
+    updateBubble(speech, heroBubbleState, hero.body.position, dt)
   } else {
-    heroBubblePos = null
+    heroBubbleState.world = null
+    heroBubbleState.tilt = 0
   }
 }
 
@@ -664,7 +662,8 @@ function resetWorld() {
   t = 0
   yaw = -0.47
   strokeIndex = -1
-  heroBubblePos = null
+  heroBubbleState.world = null
+  heroBubbleState.tilt = 0
   jump.reset()
   fx.reset()
 }

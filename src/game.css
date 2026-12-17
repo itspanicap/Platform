@@ -805,10 +805,12 @@
   line-height: 1.18;
   color: white;
   text-align: center;
+  transform-origin: 50% 100%;
   transform: translate(
-    calc(var(--sx) - 50%),
-    max(6px, calc(var(--sy) - 100% - 0.6em))
-  );
+      calc(var(--sx) - 50%),
+      max(6px, calc(var(--sy) - 100% - 0.6em))
+    )
+    rotate(var(--tilt, 0deg));
   will-change: transform;
 }
 #speech div,
