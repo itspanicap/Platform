@@ -1,4 +1,4 @@
-import { Sculpt, sin, cos, tint, TAU, signed } from './mesh.js'
+import { Sculpt, sin, cos, tint, TAU, signed, smooth } from './mesh.js'
 
 const cream = 0xfff6db,
   gold = 0xffbe36,
@@ -415,101 +415,122 @@ function bucket(g, frog) {
 }
 
 function ushanka(g) {
-  const denim = 0x38518b,
-    edge = 0x202b55,
-    wool = 0xffefd7
-  g.profile(
-    [
-      [0.39, 0.464, 0.453],
-      [0.39, 0.542, 0.519],
-      [0.443, 0.555, 0.53],
-      [0.692, 0.542, 0.515],
-      [0.767, 0.5, 0.48],
-      [0.814, 0.42, 0.399],
-      [0.834, 0.313, 0.284],
-      [0.838, 0.047, 0.042],
-    ],
-    32,
-    denim,
-    0.78,
-  )
-  // A rippled fur cuff folded up over the forehead.
-  const rows = [
-    [0.403, 0.42, 0.089],
-    [0.412, 0.467, 0.119],
-    [0.456, 0.497, 0.15],
-    [0.574, 0.5, 0.16],
-    [0.652, 0.48, 0.147],
-    [0.693, 0.428, 0.093],
-    [0.702, 0.35, 0.036],
+  const denim = 0x364b82,
+    shadow = 0x27345b,
+    cream = 0xfff2dc
+  // One closed surface runs down the lining, rolls over the earflaps
+  // and returns over the crown. The same rim frames the whole face.
+  // Rows on the roll use a fraction of the height from hem to fold.
+  const roll = [
+    [0.505, 0.48, shadow],
+    [0.509, 0.21, cream],
+    [0.54, 0.034, cream],
+    [0.59, 0, cream],
+    [0.652, 0.04, cream],
+    [0.674, 0.26, cream],
+    [0.672, 0.59, cream],
+    [0.65, 0.863, cream],
+    [0.615, 0.958, cream],
   ]
-  g.surface(rows.length, 44, (i, a) => {
-    const [y, w, d] = rows[i],
-      x = w * signed(cos(a), 0.84),
-      p = cos(15 * a + i) * 0.009 + 0.005 * sin(9 * a - i)
+  const lining = [
+    [0.07, 0.456, shadow],
+    [0.451, 0.437, shadow],
+  ]
+  const crown = [
+    [0.59, 0.47, denim, 0.221],
+    [0.59, 0.533, denim, 0.163],
+    [0.573, 0.635, denim, 0.077],
+    [0.54, 0.719, denim, 0.005],
+    [0.48, 0.776, denim],
+    [0.382, 0.821, denim],
+    [0.238, 0.846, denim],
+    [0.058, 0.853, denim],
+  ]
+  const rows = [...lining, ...roll, ...crown]
+  g.surface(rows.length, 64, (i, a) => {
+    const u = sin(a),
+      front = smooth(0.22, 0.73, u)
+    const flap = 1 - smooth(0.075, 0.65, Math.abs(u - 0.066))
+    const hem = 0.179 + 0.225 * front - 0.34 * flap
+    const [r, y, c, rise = 0] = rows[i]
+    const fold = smooth(0.16, 0.7, u)
+    const onRoll = i >= lining.length && i < lining.length + roll.length
+    const upper = 0.478 + 0.223 * fold
+    const height = onRoll ? hem + (upper - hem) * y : y + rise * fold
+    const panel = flap > 0.35 && i >= 7 && i <= 9
+    const pile =
+      onRoll && !panel
+        ? (0.007 * cos(23 * a + i * 0.8) + 0.005 * sin(15 * a - 1.32 * i)) *
+          (0.56 + 0.44 * fold)
+        : 0
+    const radius = r + pile + (onRoll ? 0.02 * flap : 0)
     return [
-      x,
-      y + p,
-      0.491 - 1.05 * x * x + (d + p) * sin(a),
-      tint(wool, 0.93 + 6 * p),
+      radius * signed(cos(a), 0.88),
+      height + pile,
+      0.954 * radius * signed(u, 0.88),
+      tint(panel ? denim : c, 1 + pile * 7 - (i === 11 ? 0.19 : 0)),
     ]
   })
   for (const s of [-1, 1]) {
+    // Knotted cords and soft bobbles.
     g.sweep(
       [
-        [s * 0.556, 0.482, 0, 0.292, 0.086],
-        [s * 0.572, 0.358, 0.011, 0.272, 0.092],
-        [s * 0.581, 0.116, 0.045, 0.208, 0.092],
-        [s * 0.588, -0.042, 0.078, 0.161, 0.086],
-        [s * 0.587, -0.103, 0.086, 0.094, 0.065],
-        [s * 0.587, -0.114, 0.091, 0.045, 0.038],
+        [s * 0.59, -0.115, 0.049, 0.017],
+        [s * 0.603, -0.222, 0.075, 0.017],
+        [s * 0.577, -0.302, 0.12, 0.018],
       ],
-      14,
-      denim,
-      [0, 0, 1],
+      8,
+      shadow,
     )
-    for (let i = 0; i <= 7; i++) {
-      const t = i / 7
-      g.organic(
-        s * (0.531 + 0.051 * t),
-        0.433 - 0.506 * t,
-        0.267 + 0.03 * sin(4 * t) - 0.092 * t,
-        0.081,
-        0.094,
-        0.083,
-        wool,
-        8,
-        5,
-        0.122,
-      )
-    }
+    g.surface(8, 12, (j, a) => {
+      const b = (j / 7 - 0.5) * 3.05,
+        r = 0.082 + 0.005 * cos(6 * a + j)
+      return [
+        s * 0.577 + r * cos(a) * cos(b),
+        -0.314 + r * sin(b),
+        0.12 + r * sin(a) * cos(b),
+        cream,
+      ]
+    })
+    // Small embroidered eyes on the front fold.
     g.sweep(
       [
-        [s * 0.59, -0.074, 0.084, 0.018],
-        [s * 0.606, -0.182, 0.062, 0.016],
-        [s * 0.581, -0.25, 0.094, 0.016],
+        [s * 0.129, 0.536, 0.58, 0.023],
+        [s * 0.129, 0.536, 0.653, 0.025, 0.032],
+        [s * 0.129, 0.536, 0.661, 0.018, 0.025],
+      ],
+      10,
+      night,
+    )
+    g.sweep(
+      [
+        [s * 0.175, 0.49, 0.57, 0.029, 0.013],
+        [s * 0.175, 0.49, 0.634, 0.031, 0.014],
+      ],
+      10,
+      0xff958b,
+    )
+    g.sweep(
+      [
+        [0, 0.506, 0.65, 0.009],
+        [s * 0.027, 0.48, 0.65, 0.009],
+        [s * 0.048, 0.49, 0.649, 0.007],
       ],
       7,
-      edge,
-    )
-    g.organic(s * 0.581, -0.265, 0.094, 0.064, 0.067, 0.062, wool, 10, 6, 0.16)
-  }
-  // Embroidered eight-point snowflake.
-  for (let i = 0; i < 8; i++) {
-    const a = (i * TAU) / 8
-    g.sweep(
-      [
-        [0, 0.553, 0.655, 0.013],
-        [0.068 * cos(a), 0.553 + 0.068 * sin(a), 0.659, 0.014],
-        [0.094 * cos(a), 0.553 + 0.094 * sin(a), 0.65, 0.004],
-      ],
-      6,
-      denim,
+      night,
       [0, 0, 1],
     )
   }
+  g.sweep(
+    [
+      [0, 0.515, 0.606, 0.039, 0.023],
+      [0, 0.515, 0.663, 0.035, 0.023],
+      [0, 0.515, 0.67, 0.024, 0.014],
+    ],
+    10,
+    night,
+  )
 }
-
 export function headwear(id) {
   if (!styles.has(id)) {
     const g = new Sculpt()

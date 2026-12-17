@@ -128,7 +128,7 @@ const NGINX_SNIPPET = `
 `
 
 const SYSTEMD_UNIT = `[Unit]
-Description=Bopiko Zero-Downtime Multi-Version Game Gateway
+Description=Meowbo Zero-Downtime Multi-Version Game Gateway
 After=network.target
 
 [Service]
@@ -151,7 +151,7 @@ async function main() {
   const envs = targetEnv === 'both' ? ['test', 'prod'] : [targetEnv]
 
   console.log(
-    `[Bopiko Deploy] Target=${envs.join(',')} Build=${buildId} Host=${host}`,
+    `[Meowbo Deploy] Target=${envs.join(',')} Build=${buildId} Host=${host}`,
   )
 
   const conn = new Client()
@@ -196,7 +196,7 @@ async function main() {
               path.join(SERVER_SRC, 'gateway.js'),
               '/opt/bopiko-server/gateway.js',
             )
-            console.log('[Bopiko Deploy] Uploaded updated gateway.js')
+            console.log('[Meowbo Deploy] Uploaded updated gateway.js')
           }
 
           // 4. Upload new immutable release folder(s) for worker.js + moderation.js
@@ -213,7 +213,7 @@ async function main() {
               path.join(SERVER_SRC, 'moderation.js'),
               `${relDir}/moderation.js`,
             )
-            console.log(`[Bopiko Deploy] Uploaded release ${env}/${buildId}`)
+            console.log(`[Meowbo Deploy] Uploaded release ${env}/${buildId}`)
           }
 
           // 5. Ensure systemd service bopiko-server is installed & running
@@ -241,7 +241,7 @@ async function main() {
               conn,
               'for i in $(seq 1 30); do curl -sf http://127.0.0.1:3100/health && break || sleep 0.2; done',
             )
-            console.log('\n[Bopiko Deploy] bopiko-server gateway started')
+            console.log('\n[Meowbo Deploy] bopiko-server gateway started')
           }
 
           // 6. Zero-downtime release activation via gateway admin API (NO RESTART, NO KICKS!)
@@ -250,7 +250,7 @@ async function main() {
               conn,
               `curl -sf -X POST "http://127.0.0.1:3100/admin/release?env=${env}&build=${buildId}"`,
             )
-            console.log(`[Bopiko Deploy] Activated ${env}/${buildId}:`, out)
+            console.log(`[Meowbo Deploy] Activated ${env}/${buildId}:`, out)
           }
 
           // 7. Ensure Nginx has /bopiko-test/ and /bopiko/ reverse proxy blocks (without touching OneShot!)
@@ -277,7 +277,7 @@ async function main() {
               conn,
               `cp /etc/nginx/sites-available/node-oneshot.com /etc/nginx/sites-available/node-oneshot.com.bak.bopiko && mv ${tmpPath} /etc/nginx/sites-available/node-oneshot.com && nginx -t && systemctl reload nginx`,
             )
-            console.log('[Bopiko Deploy] Nginx updated and reloaded cleanly')
+            console.log('[Meowbo Deploy] Nginx updated and reloaded cleanly')
           }
 
           // 8. Verify public HTTPS health & OneShot still healthy!
@@ -287,13 +287,13 @@ async function main() {
               conn,
               `curl -sf https://node-oneshot.com/${prefix}/status`,
             )
-            console.log(`[Bopiko Deploy] Public /${prefix}/status:`, res)
+            console.log(`[Meowbo Deploy] Public /${prefix}/status:`, res)
           }
           const oneshotHealth = await execRemote(
             conn,
             'curl -sf https://node-oneshot.com/health || true',
           )
-          console.log('[Bopiko Deploy] OneShot health check:', oneshotHealth.slice(0, 120))
+          console.log('[Meowbo Deploy] OneShot health check:', oneshotHealth.slice(0, 120))
 
           conn.end()
           resolve()
@@ -308,6 +308,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error('[Bopiko Deploy] FAILED:', err.message)
+  console.error('[Meowbo Deploy] FAILED:', err.message)
   process.exit(1)
 })

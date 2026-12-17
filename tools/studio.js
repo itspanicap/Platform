@@ -104,15 +104,17 @@ export async function renderCards(ids) {
       })
       hero.preview(0, 0, 0, true)
       // Backpacks face away from the player. Show the decorated side on the card.
+      const angles = {
+        burger: -0.88,
+        wings: 0,
+        sparks: 0,
+        bee: 0.79,
+        boba: 0.42,
+        lolly: 0.09,
+      }
       hero.body.rotation.y = face
         ? 0
-        : (id === 'burger'
-            ? -0.88
-            : id === 'wings' || id === 'sparks'
-              ? 0
-              : id === 'bee'
-                ? 0.79
-                : -0.34) + (isPack(id) ? Math.PI : 0)
+        : (angles[id] ?? -0.34) + (isPack(id) ? Math.PI : 0)
       for (const part of Object.values(hero.parts)) part.visible = false
       hero.parts.HeadShell.visible = face || headset
 

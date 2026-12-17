@@ -60,111 +60,141 @@ export function frames(square) {
 
 export function treat(id) {
   const g = new Sculpt()
-  if (id === 'boba') {
-    const x = 0.122,
-      z = 0.578,
-      pink = 0xff649b
-    g.profile(
-      [
-        [-0.394, 0.084, 0xc94c84],
-        [-0.388, 0.096, 0xff699d],
-        [-0.377, 0.101, 0xff8bb2],
-        [-0.277, 0.11, 0xffadc5],
-        [-0.192, 0.12, 0xffd3b8],
-        [-0.152, 0.125, milk],
-        [-0.15, 0.139, pink],
-        [-0.14, 0.141, pink],
-        [-0.123, 0.139, 0xffa4be],
-        [-0.118, 0.125, milk],
-        [-0.096, 0.115, milk],
-        [-0.073, 0.085, 0xfffdf0],
-        [-0.061, 0.055, milk],
-        [-0.06, 0.018, pink],
-      ].map(([y, r, c]) => [y, r, r, x, z, c]),
-      24,
-      milk,
-    )
+  if (id === 'lolly') {
+    // Build at the centre of the sweet so its back touches the face.
+    // The stick exits below the disc, angled away from the chin.
     g.sweep(
       [
-        [0.018, -0.028, 0.318, 0.017],
-        [0.031, -0.033, 0.412, 0.019],
-        [0.05, -0.035, 0.455, 0.019],
-        [0.097, -0.024, 0.528, 0.019],
-        [x, -0.027, z, 0.019],
-        [x, -0.073, z, 0.019],
-      ],
-      10,
-      0xaa438b,
-    )
-    for (let i = 0; i < 17; i++) {
-      const a = i * 2.4
-      oval(
-        g,
-        x + 0.099 * cos(a),
-        -0.362 + 0.039 * (i % 3),
-        z + 0.099 * sin(a),
-        0.019,
-        0.019,
-        0.019,
-        ink,
-      )
-    }
-    for (const s of sides) {
-      oval(g, x + s * 0.045, -0.209, z + 0.107, 0.011, 0.016, 0.009, ink)
-      oval(g, x + s * 0.063, -0.229, z + 0.1, 0.015, 0.008, 0.006, pink)
-    }
-    g.sweep(
-      [
-        [-0.022, -0.222, 0.118, 0.005],
-        [0, -0.232, 0.119, 0.006],
-        [0.022, -0.222, 0.118, 0.005],
-      ].map(([u, y, v, r]) => [x + u, y, z + v, r]),
-      6,
-      ink,
-      [0, 1, 0],
-    )
-  } else {
-    g.sweep(
-      [
-        [-0.02, -0.031, 0.307, 0.012],
-        [-0.207, -0.144, 0.587, 0.012],
+        [0.03, -0.048, 0, 0.012],
+        [0.17, -0.287, 0.152, 0.012],
+        [0.173, -0.292, 0.155, 0.009],
       ],
       10,
       milk,
     )
-    const x = -0.248,
-      y = -0.162,
-      z = 0.619
-    // Two ribbons wound round a solid sugar centre.
-    oval(g, x, y, z, 0.138, 0.138, 0.035, 0xff395c)
+    oval(g, 0, 0, 0, 0.109, 0.109, 0.034, 0xff365e)
     for (const s of sides)
       g.sweep(
         samples(61, (i) => {
           const a = i * 0.25,
-            r = 0.004 + 0.0022 * i
+            r = 0.003 + 0.00172 * i
           return [
-            x + s * r * cos(a),
-            y + s * r * sin(a),
-            z + 0.038 - 0.011 * (i / 60) ** 2,
-            0.022,
+            s * r * cos(a),
+            s * r * sin(a),
+            0.034 - 0.013 * (i / 60) ** 2,
             0.017,
+            0.014,
           ]
         }),
         7,
-        s > 0 ? milk : 0xff3563,
+        s > 0 ? milk : 0xff385c,
         [0, 0, 1],
       )
     g.sweep(
       [
-        [-0.346, -0.125, 0.666, 0.005],
-        [-0.327, -0.096, 0.669, 0.009],
-        [-0.295, -0.074, 0.666, 0.004],
+        [-0.079, 0.035, 0.048, 0.003],
+        [-0.066, 0.056, 0.051, 0.006],
+        [-0.039, 0.076, 0.049, 0.003],
       ],
       6,
-      0xffedeb,
+      0xffffff,
+    )
+    return g
+      .geometry()
+      .rotateX(0.48)
+      .rotateY(-0.16)
+      .translate(-0.045, -0.087, 0.342)
+  }
+
+  const x = 0.116,
+    z = 0.557,
+    caramel = 0xc37b43,
+    pearl = 0x432731
+  // Rounded tumbler, rolled sealing rim and a recessed straw opening.
+  const rows = [
+    [-0.438, 0.018, 0xb87444],
+    [-0.436, 0.052, caramel],
+    [-0.426, 0.079, 0xd18b50],
+    [-0.41, 0.094, 0xe4a666],
+    [-0.389, 0.102, 0xedbf8f],
+    [-0.36, 0.106, 0xf2cea4],
+    [-0.258, 0.117, 0xf5d9b2],
+    [-0.185, 0.123, 0xffdfb5],
+    [-0.158, 0.125, 0xffeac9],
+    [-0.155, 0.126, caramel],
+    [-0.151, 0.138, 0xd59556],
+    [-0.144, 0.142, milk],
+    [-0.127, 0.142, 0xffffff],
+    [-0.12, 0.136, milk],
+    [-0.118, 0.123, 0xecc9a3],
+    [-0.11, 0.12, milk],
+    [-0.092, 0.101, 0xfff9ee],
+    [-0.084, 0.067, 0xffffff],
+    [-0.084, 0.033, 0xe5c3a2],
+    [-0.086, 0.026, pearl],
+  ]
+  g.profile(
+    rows.map(([y, r, c]) => [y, r, r, x, z, c]),
+    24,
+    milk,
+  )
+  // One wide straw. Bend through a quarter-circle tangent to both tubes.
+  const length = Math.hypot(x - 0.012, z - 0.322),
+    bend = 0.067
+  const straw = [[0.012, 0.002, 0.322, 0.019]]
+  for (let i = 0; i <= 7; i++) {
+    const a = (i * Math.PI) / 14,
+      inset = (bend * (1 - sin(a))) / length
+    straw.push([
+      x - (x - 0.012) * inset,
+      0.002 - bend * (1 - cos(a)),
+      z - (z - 0.322) * inset,
+      0.019,
+    ])
+  }
+  straw.push([x, -0.106, z, 0.019])
+  g.sweep(straw, 12, pearl, [1, 0, 0])
+  // Pearls sit just under the surface, following the curved base.
+  for (let i = 0; i < 18; i++) {
+    const a = i * 2.4,
+      row = i % 3,
+      r = [0.089, 0.099, 0.104][row]
+    oval(
+      g,
+      x + r * cos(a),
+      -0.397 + 0.035 * row + 0.005 * sin(4 * i),
+      z + r * sin(a),
+      0.018,
+      0.018,
+      0.018,
+      pearl,
     )
   }
-  return g.geometry()
+  for (const s of sides) {
+    oval(g, x + s * 0.045, -0.23, z + 0.104, 0.012, 0.016, 0.01, ink)
+    oval(
+      g,
+      x + s * 0.045 - 0.003,
+      -0.224,
+      z + 0.113,
+      0.0038,
+      0.004,
+      0.002,
+      milk,
+    )
+    oval(g, x + s * 0.065, -0.25, z + 0.096, 0.014, 0.007, 0.006, 0xff886f)
+  }
+  g.sweep(
+    [
+      [-0.022, -0.244, 0.117, 0.005],
+      [0, -0.254, 0.118, 0.005],
+      [0.022, -0.244, 0.117, 0.005],
+    ].map(([u, y, v, r]) => [x + u, y, z + v, r]),
+    6,
+    ink,
+    [0, 1, 0],
+  )
+  return g.geometry().translate(0, -0.032, 0)
 }
 
 export function bee() {

@@ -926,3 +926,29 @@ test('every variant has a card and the sparkler preview contains transparent ani
   }
   assert.ok(count > 1)
 })
+
+test('skateboard ends turn away from the wheels and pillow has padded depth', () => {
+  const { body, dress } = createChibi()
+  dress(readOutfit({ bag: 'board' }))
+  const bag = body.getObjectByName('bag')
+  const deck = bag.geometry.attributes.position
+  bag.geometry.computeBoundingBox()
+  const origin = bag.geometry.boundingBox.getCenter(new Vector3())
+  const point = new Vector3()
+  let centre = -Infinity
+  const tips = [-Infinity, -Infinity]
+  for (let i = 0; i < deck.count; i++) {
+    point.fromBufferAttribute(deck, i)
+    const r = Math.hypot(point.x - origin.x, point.y - origin.y)
+    if (r < 0.1) centre = Math.max(centre, point.z)
+    if (r > 0.58) {
+      const end = point.y > 0 ? 1 : 0
+      tips[end] = Math.max(tips[end], point.z)
+    }
+  }
+  assert.ok(Number.isFinite(centre))
+  assert.ok(tips.every((z) => z > centre + 0.05))
+  dress(readOutfit({ bag: 'pillow' }))
+  bag.geometry.computeBoundingBox()
+  assert.ok(bag.geometry.boundingBox.getSize(point).z > 0.44)
+})

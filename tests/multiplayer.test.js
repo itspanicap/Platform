@@ -34,6 +34,7 @@ test('binary pose protocol round-trips player coordinates, yaw and jump state', 
 })
 
 test('nickname and chat moderation allow normal text and block links, reserved names and profanity', () => {
+  assert.deepEqual(validateNickname('Meowbo'), { error: 'reserved' })
   assert.deepEqual(validateNickname('  Котик_01  '), { value: 'Котик_01' })
   assert.deepEqual(validateNickname('Мандаринка'), { value: 'Мандаринка' })
   assert.equal(validateNickname('').error, 'length')

@@ -429,7 +429,7 @@ const server = http.createServer(async (req, res) => {
       }
     }
     res.writeHead(200, { 'Content-Type': 'application/json' })
-    res.end(JSON.stringify({ ok: true, gateway: 'bopiko', envs: summary }))
+    res.end(JSON.stringify({ ok: true, gateway: 'meowbo', envs: summary }))
     return
   }
 
@@ -586,7 +586,7 @@ process.on('SIGINT', shutdownAll)
 
 loadState()
 server.listen(PORT, HOST, async () => {
-  console.log(`[Gateway] Bopiko Gateway listening on ${HOST}:${PORT}`)
+  console.log(`[Gateway] Meowbo Gateway listening on ${HOST}:${PORT}`)
   for (const env of ENVS) {
     if (envState[env].activeBuild) {
       ensureWorker(env, envState[env].activeBuild).catch((err) =>

@@ -193,6 +193,7 @@ const RESERVED_NAMES = new Set([
   'moderator',
   'mod',
   'bopiko',
+  'meowbo',
   'system',
   'server',
   'owner',

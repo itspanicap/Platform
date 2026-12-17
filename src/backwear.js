@@ -30,7 +30,7 @@ export function backwear(id) {
     guitar: [0.75, 0.31],
     cane: [-0.53, 0.318],
     pretzel: [-0.09, 0.343],
-    pillow: [0.12, 0.4],
+    pillow: [0.12, 0.474],
   }[id]
   const build = { board, guitar, cane, pretzel, pillow }
   build[id](g)
@@ -66,23 +66,97 @@ function board(g) {
     return [
       w * signed(cos(a), 0.46),
       y,
-      0.026 * signed(sin(a), 0.46) - z,
+      0.026 * signed(sin(a), 0.46) + z,
       sin(a) < -0.25 ? snow : black,
     ]
   })
-  // Inlaid checkerboard stripes with a diamond emblem in the middle.
+  // The trucks face -Z. The kicks curve towards the grip tape (+Z).
+  // Print the mascot and speed stripes directly into the deck batch.
+  function print(points, color = black, depth = 0.028) {
+    const offset = g.positions.length / 3
+    const contour = points.map(([x, y]) => {
+      g.point(x, y, -depth, color)
+      return new Vector2(x, y)
+    })
+    for (const [a, b, c] of ShapeUtils.triangulateShape(contour, []))
+      g.indices.push(offset + c, offset + b, offset + a)
+  }
+  const half = [
+    [0, 0.083],
+    [0.046, 0.078],
+    [0.092, 0.116],
+    [0.104, 0.118],
+    [0.114, 0.047],
+    [0.129, 0.002],
+    [0.123, -0.043],
+    [0.097, -0.077],
+    [0.048, -0.096],
+    [0, -0.101],
+  ]
+  print([
+    ...half,
+    ...half
+      .slice(1, -1)
+      .reverse()
+      .map(([x, y]) => [-x, y]),
+  ])
   for (const s of sides) {
-    for (let j = 0; j < 2; j++)
-      for (let i = 0; i < 6; i++) {
-        if ((i + j) % 2) continue
-        const x = (i - 2.5) * 0.052,
-          y = s * (0.118 + j * 0.052)
-        const a = g.point(x - 0.026, y - 0.026, -0.028, black)
-        g.point(x - 0.026, y + 0.026, -0.028, black)
-        g.point(x + 0.026, y + 0.026, -0.028, black)
-        g.point(x + 0.026, y - 0.026, -0.028, black)
-        g.indices.push(a, a + 1, a + 2, a, a + 2, a + 3)
+    const eye = seq(14, (i) => [
+      s * (0.054 + 0.029 * cos((TAU * i) / 14)),
+      0.003 + 0.042 * sin((TAU * i) / 14),
+    ])
+    print(eye, snow, 0.03)
+    print(
+      eye.map(([x, y]) => [x * 0.49 + 0.028 * s + 0.006, y * 0.66]),
+      black,
+      0.032,
+    )
+    print(
+      [
+        [0.006, 0.01],
+        [0.018, 0],
+        [0.006, -0.01],
+        [-0.006, -0.01],
+        [-0.018, 0],
+        [-0.006, 0.01],
+      ].map(([x, y]) => [x + 0.049 * s, y + 0.013]),
+      snow,
+      0.034,
+    )
+    // Swept checker ribbons, mirrored around the cat.
+    const edge = (x, y) => [x * s, (y + 0.045 * sin(14 * x)) * s]
+    for (let row = 0; row < 2; row++) {
+      for (let i = row; i < 8; i += 2) {
+        const x = (i - 4) * 0.04,
+          y = 0.168 + row * 0.04
+        print([
+          edge(x, y),
+          edge(x + 0.04, y),
+          edge(x + 0.04, y + 0.04),
+          edge(x, y + 0.04),
+        ])
       }
+    }
+    // A four-point star follows each curved kick, clear of the truck.
+    const star = seq(8, (i) => {
+      const r = i % 2 ? 0.018 : 0.057
+      return [r * cos((i * TAU) / 8), s * (0.501 + r * sin((i * TAU) / 8))]
+    })
+    const offset = g.positions.length / 3
+    for (const [x, y] of star) {
+      const height = Math.abs(y)
+      const k = outline.findIndex(([end]) => -end < height)
+      const [start, , lo] = outline[k]
+      const [end, , hi] = outline[k - 1]
+      const curve = lo + ((hi - lo) * (height + start)) / (start - end)
+      g.point(x, y, curve - 0.029, black)
+    }
+    const centre = g.point(0, s * 0.501, 0.009, black)
+    for (let i = 0; i < 8; i++) {
+      const a = offset + i,
+        b = offset + ((i + 1) % 8)
+      g.indices.push(centre, s > 0 ? b : a, s > 0 ? a : b)
+    }
     const v = 0.341 * s
     panel(g, 0, v, -0.054, 0.077, 0.067, 0.035, black)
     g.sweep(
@@ -120,12 +194,24 @@ function board(g) {
       )
     }
   }
-  g.surface(3, 8, (i, a) => [
-    0.072 * cos(a) * (i === 1 ? 1 : 0.68) * (cos(4 * a) > 0 ? 1 : 0.4),
-    0.08 * sin(a) * (cos(4 * a) > 0 ? 1 : 0.4),
-    -0.026 - i * 0.005,
-    black,
-  ])
+  print(
+    [
+      [-0.029, -0.026],
+      [-0.024, -0.022],
+      [-0.015, -0.033],
+      [0, -0.024],
+      [0.015, -0.033],
+      [0.024, -0.022],
+      [0.029, -0.026],
+      [0.026, -0.04],
+      [0.016, -0.047],
+      [0, -0.039],
+      [-0.016, -0.047],
+      [-0.026, -0.04],
+    ],
+    snow,
+    0.031,
+  )
 }
 
 function guitar(g) {
@@ -329,97 +415,122 @@ function cane(g) {
 }
 
 function pillow(g) {
-  const path = [
-    [0.08, 0.14],
-    [0.59, 0.106],
-    [0.91, 0.05],
-    [0.988, 0.014],
-    [1, 0],
-    [0.988, -0.014],
-    [0.91, -0.05],
-    [0.64, -0.12],
-    [0.29, -0.15],
-    [0.04, -0.16],
+  // Stuffed lobes bulge on either side of a shallow central crease.
+  // Both fabric panels meet at a raised cord with inset running stitches.
+  const sections = [
+    [0.025, 0.207],
+    [0.36, 0.196],
+    [0.64, 0.162],
+    [0.84, 0.114],
+    [0.948, 0.056],
+    [0.974, 0.017],
+    [1, 0.012],
+    [1.008, 0],
+    [1, -0.012],
+    [0.974, -0.017],
+    [0.948, -0.065],
+    [0.884, -0.114],
+    [0.802, -0.157],
+    [0.67, -0.204],
+    [0.51, -0.242],
+    [0.31, -0.267],
+    [0.15, -0.275],
+    [0.018, -0.278],
   ]
-  g.surface(path.length, 44, (i, a) => {
-    const [r, z] = path[i]
-    const x = -0.451 * r * (0.86 * sin(a) ** 3 + 0.14 * sin(a))
-    const y =
-      (0.43 *
-        r *
-        (13 * cos(a) - 5 * cos(2 * a) - 2 * cos(3 * a) - cos(4 * a) + 2)) /
-      16
-    return [
-      x,
-      y,
-      z,
-      i === 4 ? 0xffbecf : i === 5 ? 0xb10b45 : tint(0xff285d, 1 + y * 0.86),
-    ]
+  function point(i, a) {
+    const [r, z] = sections[i]
+    const x = -0.459 * r * (0.72 * sin(a) ** 3 + 0.28 * sin(a))
+    const heart =
+      (13 * cos(a) - 5 * cos(2 * a) - 2 * cos(3 * a) - cos(4 * a) + 2) / 16
+    const y = 0.431 * r * (heart * r + 0.93 * cos(a) * (1 - r))
+    const puff =
+      0.071 *
+      Math.exp(
+        -(((Math.abs(x) - 0.184) / 0.155) ** 2 + ((y - 0.118) / 0.163) ** 2),
+      )
+    const gather = 0.005 * cos(32 * a) * Math.exp(-(((r - 0.932) / 0.06) ** 2))
+    return [x, y, z - (i > 9 ? puff * (1 - r * r) : 0) + gather]
+  }
+  g.surface(sections.length, 48, (i, a) => {
+    const [x, y, z] = point(i, a)
+    const base =
+      i === 7
+        ? 0xffbbc8
+        : i === 6 || i === 8
+          ? 0xff819a
+          : i === 5 || i === 9
+            ? 0xb51342
+            : 0xf82656
+    return [x, y, z, tint(base, 1 + y * 0.76)]
   })
-  // Short contrasting stitches just inside the piping.
   for (let i = 0; i < 36; i++) {
-    const stitch = (a) => [
-      0.397 * (0.86 * sin(a) ** 3 + 0.14 * sin(a)),
-      (0.378 *
-        (13 * cos(a) - 5 * cos(2 * a) - 2 * cos(3 * a) - cos(4 * a) + 2)) /
-        16,
-      -0.064,
-      0.006,
-    ]
-    g.sweep(
-      [stitch(((i + 0.16) * TAU) / 36), stitch(((i + 0.73) * TAU) / 36)],
-      5,
-      0xffddd9,
-      [0, 0, 1],
-    )
+    const stitch = (t) => {
+      const [x, y, z] = point(11, ((i + t) * TAU) / 36)
+      return [x, y, z - 0.003, 0.0065]
+    }
+    g.sweep([stitch(0.12), stitch(0.71)], 5, 0xffe4d8, [0, 0, 1])
   }
 }
 
 function wings(g) {
-  // Long primaries, a shorter overlapping fan and a curled leading edge.
-  // Both halves deform in a single indexed draw, including the shadow pass.
+  // Broad curved primaries with a rolled tip. Shorter coverts overlap
+  // the roots so the wings stay full at every point of the downstroke.
+  const tips = [
+    [1.406, 0.9],
+    [1.374, 0.547],
+    [1.256, 0.244],
+    [1.071, -0.016],
+    [0.843, -0.214],
+    [0.576, -0.337],
+  ]
   for (const s of sides) {
     for (let layer = 0; layer < 3; layer++) {
-      const count = 8 - layer
+      const reach = 1 - layer * 0.245
+      const count = tips.length - layer
       for (let j = 0; j < count; j++) {
-        const u = j / (count - 1),
-          reach = 1 - 0.219 * layer
-        const endX = (1.441 - 0.689 * u - 0.217 * u * u) * reach + 0.045 * layer
-        const endY = (1.123 - 1.584 * u) * reach + 0.043 * layer
-        const rootX = 0.142 + 0.27 * (1 - u),
-          rootY = 0.024 + 0.277 * (1 - u)
-        const feather = seq(8, (i) => {
-          const t = i / 7,
-            b = sin(Math.PI * t)
-          const x = rootX + (endX - rootX) * t + b * (0.092 + 0.12 * u)
+        const u = j / (count - 1)
+        const [tx, ty] = tips[j]
+        const endX = tx * reach + 0.053 * layer
+        const endY = (ty - 0.13 * layer) * reach + 0.036 * layer
+        const rootX = 0.103 + 0.099 * (1 - u),
+          rootY = 0.032 + 0.073 * (1 - u)
+        const widths = [
+          0.047, 0.102, 0.16, 0.184, 0.177, 0.161, 0.151, 0.131, 0.082, 0.013,
+        ]
+        const feather = [
+          0, 0.13, 0.3, 0.47, 0.63, 0.77, 0.875, 0.94, 0.983, 1,
+        ].map((t, i) => {
+          const b = sin(Math.PI * t)
+          const x = rootX + (endX - rootX) * t + b * (0.064 + 0.076 * u)
           const y =
             rootY +
             (endY - rootY) * t +
-            b * (0.042 + 0.205 * u) -
-            0.104 * sin(Math.PI * t * t) * (1 - u)
-          const z = -0.389 - 0.193 * t - 0.124 * b - layer * 0.076 - 0.034 * u
-          const w =
-            [0.052, 0.12, 0.149, 0.154, 0.145, 0.113, 0.063, 0.007][i] * reach
-          const color = tint(
-            layer === 0 ? 0xbacdee : layer === 1 ? 0xe1ecff : 0xfffdfc,
-            0.51 + 0.65 * t + 0.037 * cos(4 * j),
+            b * (0.17 + 0.059 * u) -
+            0.115 * sin(Math.PI * t * t) * (1 - u)
+          const z = -0.315 - 0.223 * t - 0.138 * b - 0.036 * u - layer * 0.085
+          const w = widths[i] * (1.016 - 0.133 * layer) * (1 - 0.21 * u)
+          const c = tint(
+            [0xd0deff, 0xe7eeff, 0xfffdf9][layer],
+            0.57 + 0.54 * t - 0.049 * j,
           )
-          return [s * x, y, z, w, 0.35 * w, color]
+          return [s * x, y, z, w, w * 0.54, c]
         })
-        g.sweep(feather, 7, 0xffffff, [s * (rootY - endY), endX - rootX, 0])
+        g.sweep(feather, 8, snow, [s * (rootY - endY), endX - rootX, 0])
       }
     }
+    // Rounded shoulder flowing into the top feather.
     g.sweep(
       [
-        [s * 0.066, 0.045, -0.26, 0.087],
-        [s * 0.269, 0.226, -0.48, 0.126],
-        [s * 0.496, 0.446, -0.576, 0.132],
-        [s * 0.773, 0.533, -0.637, 0.102],
-        [s * 0.988, 0.658, -0.629, 0.068],
-        [s * 1.268, 0.896, -0.582, 0.004],
+        [s * 0.043, 0.029, -0.253, 0.069, 0.072],
+        [s * 0.124, 0.096, -0.378, 0.145, 0.128],
+        [s * 0.26, 0.253, -0.554, 0.156, 0.139],
+        [s * 0.466, 0.416, -0.637, 0.153, 0.111],
+        [s * 0.696, 0.502, -0.659, 0.13, 0.086],
+        [s * 0.884, 0.556, -0.615, 0.086, 0.058],
+        [s * 0.959, 0.584, -0.566, 0.034, 0.026],
       ],
-      9,
-      0xf0f5ff,
+      10,
+      0xf5f8ff,
       [0, 1, 0],
     )
   }
