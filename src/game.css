@@ -767,9 +767,9 @@
   transition-duration: 65ms;
   transform: scale(0.86);
 }
-#game #jump svg {
-  width: 60%;
-  height: 60%;
+#game #jump img {
+  width: 69%;
+  height: 69%;
 }
 #game.split #stats {
   bottom: auto;
