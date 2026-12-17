@@ -1,5 +1,7 @@
 export const items = [
-  { id: 'ash', slot: 'pants', name: 'Оверсайз «Дым»', price: 55 },
+  { id: 'onyx', slot: 'shirt', name: 'Чёрный свитер', price: 40 },
+  { id: 'coal', slot: 'shirt', name: 'Чёрный вязаный свитер', price: 55 },
+  { id: 'ash', slot: 'pants', name: 'Прямые штаны «Дым»', price: 55 },
   { id: 'midnight', slot: 'shirt', name: 'Чёрное худи на молнии', price: 60 },
   { id: 'phones', slot: 'audio', name: 'Белые AirPods Max', price: 75 },
   { id: 'sprint', slot: 'pants', name: 'Трико «Спринт»', price: 35 },
@@ -7,7 +9,7 @@ export const items = [
   { id: 'cable', slot: 'shirt', name: 'Вязаный свитер «Ваниль»', price: 55 },
   { id: 'biscuit', slot: 'pants', name: 'Вязаные штаны «Печенье»', price: 45 },
   { id: 'bearpack', slot: 'bag', name: 'Рюкзак «Мишка»', price: 75 },
-  { id: 'skater', slot: 'pants', name: 'Широкие джинсы «Скейт»', price: 50 },
+  { id: 'skater', slot: 'pants', name: 'Джинсы «Скейт»', price: 50 },
   { id: 'club', slot: 'shirt', name: 'Бомбер «Колледж»', price: 65 },
   { id: 'sling', slot: 'bag', name: 'Сумка «Курьер»', price: 45 },
   { id: 'flare', slot: 'pants', name: 'Клёш «Комета»', price: 50 },

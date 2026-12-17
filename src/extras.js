@@ -52,7 +52,7 @@ function heart(g, x, y, z, size, color, tilt = 0, glass = false) {
       ]
   g.surface(rows.length, 48, (i, a) => {
     const [r, d] = rows[i],
-      u = size * r * sin(a) ** 3,
+      u = size * r * (glass ? 0.6 * sin(a) ** 3 + 0.4 * sin(a) : sin(a) ** 3),
       v =
         (size *
           r *
@@ -62,7 +62,8 @@ function heart(g, x, y, z, size, color, tilt = 0, glass = false) {
       glass && i >= 4
         ? tint(i === 4 ? 0x8e184c : 0xc83774, 1 - (0.7 * v) / size)
         : color
-    return [x + u, y + v, z + d + u * tilt, c]
+    const rounded = glass ? 0.69 * v + 0.31 * size * r * 0.81 * cos(a) : v
+    return [x + u, y + rounded, z + d + u * tilt, c]
   })
 }
 export function heartGlasses() {

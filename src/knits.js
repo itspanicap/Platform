@@ -3,6 +3,8 @@ import { Sculpt, signed, cos, sin, tint } from './mesh.js'
 // Base, ribbing and colour block. A single indexed batch per rigid or
 // skinned part keeps pockets, cuffs and drawstrings on the same skeleton.
 export const knitwear = {
+  onyx: [0x191a20, 0x111218, 0x191a20],
+  coal: [0x22232a, 0x16171d, 0x22232a],
   midnight: [0x171821, 0x090912, 0x555863],
   cable: [0xffdda9, 0xe0a974, 0xffecd0],
   wine: [0x952947, 0x631935, 0xe3747a],
@@ -17,7 +19,7 @@ export const knitwear = {
 
 export function knittedTop(id, arm = false) {
   const [base, trim, accent] = knitwear[id]
-  const wool = id === 'cable' || id === 'wine'
+  const wool = id === 'coal' || id === 'cable' || id === 'wine'
   const varsity = id === 'club'
   const hood = ['midnight', 'plum', 'mint', 'ember'].includes(id)
   const g = new Sculpt()
@@ -50,7 +52,7 @@ export function knittedTop(id, arm = false) {
         [0.266, 0.246, 0.204],
         [0.291, 0.15, 0.125],
       ]
-  if (!hood && !wool && !varsity) {
+  if (!hood && !wool && !varsity && id !== 'onyx') {
     // Duplicate the band boundaries for crisp colour changes. Offset the
     // start on sleeves by the shoulder's height above the chest.
     const offset = arm ? 0.14 : 0

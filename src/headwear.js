@@ -39,6 +39,7 @@ export function fitHat(mesh, id, hair) {
   // Scale all three axes about the opening so thick hair never flattens a hat.
   mesh.scale.setScalar(scale)
   mesh.position.y = (hair ? (full ? 0.086 : 0.052) : -0.083) + 0.4 * (1 - scale)
+  if (id === 'beanie') mesh.position.y -= 0.034
   mesh.rotation.z = id === 'noir' ? -0.088 : 0
 }
 
