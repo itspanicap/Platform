@@ -22,7 +22,44 @@ export function closeChat() {
   closing.onfinish = finish
 }
 
+// Repeat the NPC cloud scallops instead of stretching them across long lines.
+function shapeSpeech([
+  {
+    target,
+    contentRect: { width, height },
+  },
+]) {
+  if (!width) return
+  const unit = parseFloat(getComputedStyle(target).fontSize) / 34
+  const w = width / unit,
+    h = height / unit
+  const svg = target.querySelector('svg')
+  svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h)
+  function edge(length, depth) {
+    const count = Math.max(1, Math.round(Math.abs(length) / 25))
+    const step = length / count
+    return ('q ' + step / 2 + ' ' + depth + ' ' + step + ' 0 ').repeat(count)
+  }
+  const side = h - 32
+  const n = Math.max(1, Math.round(side / 20))
+  const arc = (dy) => ('q 9 ' + dy / 2 + ' 0 ' + dy + ' ').repeat(n)
+  const d =
+    'M 3 16 q 1 -15 18 -14 ' +
+    edge(w - 42, -8) +
+    'q 17 -1 18 14 ' +
+    arc(side / n) +
+    'q -1 15 -18 14 ' +
+    edge(30 - w / 2, 8) +
+    'l -9 15 -9 -15 ' +
+    edge(30 - w / 2, 8) +
+    'q -17 1 -18 -14 ' +
+    ('q -9 ' + -side / n / 2 + ' 0 ' + -side / n + ' ').repeat(n) +
+    'Z'
+  svg.firstElementChild.setAttribute('d', d)
+}
+
 export function initChat() {
+  new ResizeObserver(shapeSpeech).observe($('#speech'))
   const panel = $('#chat'),
     toggle = $('#chatToggle'),
     input = $('#composer input')
@@ -52,7 +89,7 @@ export function initChat() {
     const bubble = $('#speech')
     bubbleAnimation?.cancel()
     bubble.hidden = false
-    bubble.firstElementChild.textContent = text
+    bubble.querySelector('span').textContent = text
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
     bubbleAnimation = bubble.firstElementChild.animate(
       [
