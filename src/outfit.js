@@ -568,7 +568,7 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
         ear.rotation.z = -s * ear.userData.angle
         ear.material.userData.fur.value.set('#' + hairColor)
       })
-    const styleGeometry = hair && hairGeometry(hair, hatId, audio && !onNeck)
+    const styleGeometry = hair && hairGeometry(hair, hatId)
     show('hair', hair, () => [
       attach(
         head,

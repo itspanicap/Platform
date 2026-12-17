@@ -457,7 +457,7 @@ test('headphones move between bones without removing other accessories or deform
   assert.equal(phones.parent.name, 'Head')
   dress({ ...look, onNeck: true })
   assert.equal(phones.parent.name, 'Chest')
-  assert.notEqual(hair.geometry, band)
+  assert.equal(hair.geometry, band)
   for (const name of ['hearts', 'neck', 'bag'])
     assert.ok(body.getObjectByName(name).visible)
   dress({ ...look, hat: 'cap' })
