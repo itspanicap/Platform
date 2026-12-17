@@ -1,5 +1,6 @@
+import { isPack } from './extras.js'
 import * as T from 'three'
-import { watchOutfit } from './wardrobe.js'
+import { watchOutfit, shop } from './wardrobe.js'
 import { createChibi } from './chibi.js'
 const canvas = document.querySelector('#stage canvas')
 const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
@@ -18,17 +19,19 @@ const haircutHeight = {
   silk: 2.89,
   tails: 3.01,
 }
-let targetHeight
+let targetHeight,
+  viewFromBack = false
 watchOutfit((look) => {
   hero.dress(look)
+  viewFromBack = isPack(shop.fitting?.id)
   targetHeight =
     look.hat === 'hat'
       ? look.hair
-        ? 3.59
+        ? 3.78
         : 3.43
       : Math.max(
-          look.hat ? 3.17 : 0,
-          look.ears ? (look.hat ? 3.37 : 3.16) : 0,
+          look.hat ? 3.4 : look.audio && !look.onNeck ? 3.22 : 0,
+          look.ears ? (look.hat ? 3.54 : 3.16) : 0,
           haircutHeight[look.hair] ?? 2.62,
         )
 })
@@ -136,10 +139,11 @@ function loop(now) {
       snap ? targetHeight : T.MathUtils.damp(frameHeight, targetHeight, 13, dt),
     )
   }
+  const home = viewFromBack ? Math.PI - 0.42 : -0.21
   if (!drag)
     yaw = T.MathUtils.damp(
       yaw,
-      Math.round(yaw / (2 * Math.PI)) * 2 * Math.PI - 0.21,
+      Math.round((yaw - home) / (2 * Math.PI)) * 2 * Math.PI + home,
       1.8,
       dt,
     )

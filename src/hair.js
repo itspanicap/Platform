@@ -1,3 +1,4 @@
+import { band } from './extras.js'
 import { Float32BufferAttribute, CatmullRomCurve3, Vector3 } from 'three'
 import { fullCrown } from './headwear.js'
 import { Sculpt, tint, signed, cos, sin, smooth } from './mesh.js'
@@ -24,13 +25,15 @@ function cap(g, lift, tied, id) {
     const skirt =
       (id === 'ringlets'
         ? 0.218 + 0.025 * cos(9 * a)
-        : id === 'bob'
-          ? 0.076
-          : 0) * fall
+        : id === 'silk'
+          ? 0.245 + 0.029 * cos(11 * a)
+          : id === 'bob'
+            ? 0.076
+            : 0) * fall
     const extension = skirt * smooth(0, 0.78, -lat)
     const lining = inner
       ? 0.83 -
-        (id === 'ringlets' ? 0.197 * fall : id === 'silk' ? 0.097 * fall : 0)
+        (id === 'ringlets' ? 0.197 * fall : id === 'silk' ? 0.15 * fall : 0)
       : 1 + 0.027 * ripple
     const r = (cos(lat) + extension * 0.65) * lining
     return [
@@ -70,7 +73,30 @@ function underHat(source, brim, radius) {
   return shaped
 }
 
-export function hairGeometry(id, hat = false) {
+// Tuck only strands under the padded arch. Hat mode uses a rear band.
+function underBand(source) {
+  const shaped = source.clone()
+  const p = shaped.attributes.position
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      y = p.getY(i) - band.base
+    if (y < 0) continue
+    const r = Math.hypot(x / band.width, y / band.height)
+    if (r < 0.94) continue
+    const z = band.z - (band.setback * y) / (r * band.height)
+    const weight = 1 - smooth(0.075, 0.185, Math.abs(p.getZ(i) - z))
+    const scale = 1 - weight * (1 - 0.94 / r)
+    p.setXY(i, x * scale, band.base + y * scale)
+  }
+  shaped.computeVertexNormals()
+  return shaped
+}
+export function hairGeometry(id, hat = false, phones = false) {
+  if (phones && !hat) {
+    const key = id + '-band'
+    if (!styles.has(key)) styles.set(key, underBand(hairGeometry(id)))
+    return styles.get(key)
+  }
   if (hat) {
     const holiday = hat === true || hat === 'hat'
     const bucket = hat === 'bucket' || hat === 'frog'
@@ -549,6 +575,9 @@ function silk(lock) {
       z = sin(a)
     const axis = [-z, 0, x]
     const d = sin(i * 2.24) * 0.045
+    const curl = cos(i * 2.63),
+      length = 0.066 * sin(1.59 * i + 0.5)
+    const width = 1 + 0.14 * cos(1.48 * i)
     const p = (r, y, shift, w, h) => [
       r * x - shift * z,
       y,
@@ -558,10 +587,34 @@ function silk(lock) {
     ]
     lock(
       [
-        p(0.463, -0.411 + 0.21 * z + d, 0.111, 0.013, 0.016),
-        p(0.526, -0.36 + 0.126 * z + d, 0.034, 0.082, 0.058),
-        p(0.561, -0.221 + 0.08 * z, -0.031, 0.124, 0.089),
-        p(0.515, -0.034, 0.014 + d, 0.124, 0.096),
+        p(
+          0.474 + 0.06 * curl,
+          -0.411 + 0.21 * z + d + length,
+          0.028 + 0.124 * curl,
+          0.013,
+          0.016,
+        ),
+        p(
+          0.528 + 0.04 * curl,
+          -0.36 + 0.126 * z + d + length,
+          0.042 * curl,
+          0.082 * width,
+          0.058,
+        ),
+        p(
+          0.561 - 0.027 * curl,
+          -0.221 + 0.08 * z + length * 0.5,
+          -0.05 * curl,
+          0.124 * width,
+          0.089,
+        ),
+        p(
+          0.515 + 0.032 * sin(i * 2),
+          -0.034 + length * 0.4,
+          0.014 + d,
+          0.124,
+          0.096,
+        ),
         p(0.516, 0.179, d, 0.133, 0.105),
         p(0.448, 0.405, -0.022, 0.158, 0.118),
         p(0.287, 0.55, -0.026, 0.151, 0.091),
@@ -572,8 +625,8 @@ function silk(lock) {
   }
   for (const s of [-1, 1]) {
     lock([
-      [s * 0.356, -0.311, 0.257, 0.009, 0.009],
-      [s * 0.446, -0.248, 0.274, 0.063, 0.049],
+      [s * 0.356, -0.311 + s * 0.067, 0.257, 0.009, 0.009],
+      [s * 0.446, -0.248 + s * 0.055, 0.274, 0.063, 0.049],
       [s * 0.477, -0.098, 0.261, 0.087, 0.075],
       [s * 0.445, 0.113, 0.283, 0.095, 0.082],
       [s * 0.417, 0.333, 0.303, 0.111, 0.108],
@@ -867,18 +920,27 @@ function ringlets(lock) {
     const x = cos(a),
       z = sin(a),
       path = []
-    const end = -0.448 + 0.111 * z + 0.036 * sin(i * 3.9)
-    const phase = 0.56 * sin(i * 1.7) + i * 0.85
+    const end = -0.448 + 0.111 * z + 0.069 * sin(i * 3.9 + 0.34)
+    // Alternate loose waves and tighter curls. Keep each root stable.
+    const phase = 1.7 * sin(i * 2.18) + i * 0.97
+    const pitch = 11.4 + 2.86 * cos(i * 2.47)
+    const width = 1 + 0.15 * sin(i * 3.68 + 0.45)
+    const radius = 0.062 + 0.022 * cos(i * 1.57)
+    const direction = i % 3 === 1 ? -1 : 1
     for (let k = 0; k <= 15; k++) {
       const t = k / 15,
-        angle = t * 11.9 + phase
-      const d = 0.073 * sin(angle) * (1 - 0.42 * t)
+        angle = direction * t * pitch + phase
+      const d = radius * sin(angle) * (1 - 0.42 * t)
       const r =
         0.561 +
-        0.047 * cos(angle) -
+        radius * 0.84 * cos(angle) -
         0.033 * t -
         0.043 * (1 - smooth(0, 0.19, t))
-      const w = 0.009 + 0.099 * smooth(0, 0.151, t)
+      const w =
+        0.009 +
+        0.105 *
+          (width + (1 - width) * t) *
+          smooth(0, 0.15 + 0.05 * cos(i * 1.71), t)
       path.push([
         x * r - z * d,
         end + (0.377 - end) * t,

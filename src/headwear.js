@@ -8,17 +8,21 @@ const styles = new Map()
 // Anchors are in the hat's local frame. Dress scales and tilts both
 // contact points with the same transform as the fabric.
 const mounts = {
-  beanie: [0.35, 0.684, 0.132, 0.36],
+  beanie: [0.35, 0.751, 0.132, 0.36],
   cap: [0.343, 0.644, 0.135, 0.34],
   bucket: [0.379, 0.664, 0.143, 0.32],
   frog: [0.402, 0.652, 0.015, 0.39],
-  noir: [0.378, 0.665, 0.128, 0.34],
+  noir: [0.378, 0.697, 0.128, 0.34],
   hat: [0.317, 0.252, 0.177, 0.42],
+}
+function crownY(id, y) {
+  const rise = id === 'beanie' ? 0 : id === 'cap' ? 0.14 : 0.21
+  return y + rise * Math.max(0, y - 0.45)
 }
 export function mountEar(ear, hat, id, side) {
   const [x, y, z, angle] = mounts[id]
   ear.position
-    .set(side * x, y, z)
+    .set(side * x, crownY(id, y), z)
     .multiply(hat.scale)
     .applyQuaternion(hat.quaternion)
     .add(hat.position)
@@ -32,16 +36,17 @@ export function fullCrown(hair) {
 export function fitHat(mesh, id, hair) {
   const full = fullCrown(hair)
   const scale = hair ? (full ? 1.108 : 1.037) : 0.855
-  mesh.scale.set(scale, 1, scale)
-  mesh.position.y = hair ? (full ? 0.086 : 0.052) : -0.083
-  mesh.rotation.z = id === 'noir' ? -0.088 : id === 'beanie' ? 0.022 : 0
+  // Scale all three axes about the opening so thick hair never flattens a hat.
+  mesh.scale.setScalar(scale)
+  mesh.position.y = (hair ? (full ? 0.086 : 0.052) : -0.083) + 0.4 * (1 - scale)
+  mesh.rotation.z = id === 'noir' ? -0.088 : 0
 }
 
 function beanie(g) {
   const yarn = 0xff7025,
     shadow = 0xd84512
-  // Soft rolled cuff, slightly dropped behind the ears. The crown slouches
-  // towards the back and the ribs narrow into a gathered seam.
+  // Soft rolled cuff, slightly dropped behind the ears. Vertical ribs taper smoothly
+  // into the centre of a round crown.
   const rows = [
     [0.403, 0.433, shadow],
     [0.393, 0.507, shadow],
@@ -53,24 +58,25 @@ function beanie(g) {
     [0.576, 0.55, yarn],
     [0.575, 0.529, shadow],
     [0.561, 0.517, shadow],
-    [0.597, 0.52, yarn],
-    [0.68, 0.479, yarn],
-    [0.748, 0.421, yarn],
-    [0.801, 0.332, yarn],
-    [0.841, 0.239, yarn],
-    [0.87, 0.122, yarn],
-    [0.865, 0.018, shadow],
+    [0.596, 0.522, yarn],
+    [0.663, 0.509, yarn],
+    [0.737, 0.48, yarn],
+    [0.805, 0.429, yarn],
+    [0.865, 0.354, yarn],
+    [0.911, 0.259, yarn],
+    [0.942, 0.147, yarn],
+    [0.951, 0.069, yarn],
+    [0.954, 0.017, yarn],
   ]
   g.surface(rows.length, 96, (i, a) => {
     const [y, w, c] = rows[i],
-      t = Math.max(0, (y - 0.58) / 0.29)
-    const stitch = cos(a * 32 + 0.7 * t)
-    const r = w * (1 + 0.009 * stitch + 0.036 * t * cos(7 * a))
+      stitch = cos(32 * a)
+    const r = w * (1 + 0.009 * stitch)
     return [
-      r * cos(a) - 0.052 * t * t,
-      y + 0.035 * (sin(a) - 1) * (1 - t) + 0.014 * t * cos(5 * a),
-      0.972 * r * sin(a) - 0.089 * t,
-      tint(c, 0.99 + 0.072 * stitch),
+      r * cos(a),
+      y + 0.028 * (sin(a) - 1) * Math.max(0, Math.min(1, (0.8 - y) / 0.22)),
+      0.972 * r * sin(a),
+      tint(c, 1 + 0.085 * stitch),
     ]
   })
   g.profile(
@@ -102,20 +108,17 @@ function beanie(g) {
 }
 
 function cap(g) {
-  g.profile(
-    [
-      [0.406, 0.481, 0.454],
-      [0.416, 0.566, 0.542],
-      [0.472, 0.565, 0.541],
-      [0.606, 0.521, 0.496],
-      [0.706, 0.437, 0.415],
-      [0.784, 0.284, 0.277],
-      [0.815, 0.102, 0.096],
-      [0.82, 0.011, 0.011],
-    ],
-    40,
-    0x3252c7,
-  )
+  const panels = [
+    [0.406, 0.481, 0.454],
+    [0.416, 0.566, 0.542],
+    [0.472, 0.565, 0.541],
+    [0.606, 0.521, 0.496],
+    [0.706, 0.437, 0.415],
+    [0.784, 0.284, 0.277],
+    [0.815, 0.102, 0.096],
+    [0.82, 0.011, 0.011],
+  ]
+  g.profile(panels, 48, 0x3252c7)
   g.profile(
     [
       [0.804, 0.069],
@@ -135,40 +138,44 @@ function cap(g) {
       i < 2 ? night : 0x203780,
     ]
   })
-  for (const s of [-1, 1]) {
-    g.sweep(
-      [
-        [s * 0.287, 0.472, 0.467, 0.008],
-        [s * 0.258, 0.607, 0.435, 0.009],
-        [s * 0.199, 0.73, 0.351, 0.009],
-        [s * 0.118, 0.793, 0.211, 0.008],
-        [0, 0.82, 0, 0.007],
-      ],
-      6,
-      0x718afa,
-    )
+  // Project seams and the whole patch onto the same elliptical panels.
+  function front(x, y) {
+    const j = panels.findIndex((row) => row[0] >= y)
+    const [y0, w0, d0] = panels[j - 1],
+      [y1, w1, d1] = panels[j]
+    const f = (y - y0) / (y1 - y0),
+      w = w0 + (w1 - w0) * f
+    return (d0 + (d1 - d0) * f) * Math.sqrt(Math.max(0, 1 - (x / w) ** 2))
   }
-  // Embroidered planet and tilted orbit.
-  g.sweep(
-    [
-      [0, 0.613, 0.475, 0.096],
-      [0, 0.617, 0.513, 0.1],
-      [0, 0.62, 0.53, 0.084],
-    ],
-    20,
-    gold,
-  )
+  for (const side of [-1, 1]) {
+    const seam = panels.slice(2).map(([y, w]) => {
+      const x = side * w * 0.51
+      return [x, y, front(x, y), 0.007]
+    })
+    g.sweep(seam, 6, 0x718afa)
+  }
+  const layers = [
+    [0.099, -0.01],
+    [0.103, 0.006],
+    [0.096, 0.015],
+    [0.081, 0.021],
+    [0.052, 0.024],
+    [0.009, 0.027],
+  ]
+  g.surface(layers.length, 32, (i, a) => {
+    const [r, h] = layers[i],
+      x = r * cos(a),
+      y = 0.605 - r * sin(a)
+    return [x, y, front(x, y) + h, gold]
+  })
   const orbit = []
-  for (let i = 0; i <= 28; i++) {
-    const a = (TAU * i) / 28
-    orbit.push([
-      0.151 * cos(a),
-      0.616 + 0.055 * cos(a),
-      0.513 + 0.04 * sin(a) - 0.024 * cos(a),
-      0.012,
-    ])
+  for (let i = 0; i <= 48; i++) {
+    const a = (TAU * i) / 48,
+      x = 0.158 * cos(a),
+      y = 0.605 + 0.05 * cos(a) + 0.037 * sin(a)
+    orbit.push([x, y, front(x, y) + 0.013 + 0.021 * sin(a), 0.011])
   }
-  g.sweep(orbit, 6, cream, [0, 1, 0])
+  g.sweep(orbit, 8, cream, [0, 1, 0])
 }
 
 function fedora(g) {
@@ -271,27 +278,68 @@ function bucket(g, frog) {
   if (frog) {
     for (const s of [-1, 1]) {
       const x = s * 0.277
-      g.sweep(
+      // Separate shells keep hard colour edges at every viewing distance.
+      function disc(dx, dy, rows, color) {
+        g.sweep(
+          rows.map(([z, r]) => [x + dx, 0.773 + dy, z + 0.023, r]),
+          28,
+          color,
+        )
+      }
+      disc(
+        0,
+        0,
         [
-          [x, 0.717, 0.19, 0.133],
-          [x, 0.731, 0.295, 0.161],
-          [x, 0.739, 0.363, 0.157],
-          [x, 0.739, 0.396, 0.125],
-          [x, 0.739, 0.405, 0.101, 0.101, cream],
-          [x, 0.739, 0.424, 0.081, 0.081, cream],
-          [x, 0.739, 0.427, 0.064, 0.064, night],
-          [x, 0.739, 0.431, 0.012, 0.012, night],
+          [0.169, 0.088],
+          [0.227, 0.144],
+          [0.31, 0.164],
+          [0.377, 0.15],
+          [0.413, 0.123],
+          [0.431, 0.078],
         ],
-        20,
         cloth,
       )
-      g.sweep(
+      disc(
+        0,
+        0,
         [
-          [x - 0.02, 0.762, 0.431, 0.017],
-          [x - 0.02, 0.762, 0.436, 0.017],
+          [0.398, 0.108],
+          [0.418, 0.12],
+          [0.436, 0.108],
+          [0.451, 0.074],
+          [0.454, 0.026],
         ],
-        10,
-        cream,
+        0xfffef6,
+      )
+      disc(
+        -s * 0.009,
+        0.004,
+        [
+          [0.438, 0.073],
+          [0.45, 0.079],
+          [0.46, 0.069],
+          [0.465, 0.026],
+        ],
+        0x201932,
+      )
+      disc(
+        -s * 0.009 - 0.024,
+        0.032,
+        [
+          [0.461, 0.021],
+          [0.469, 0.022],
+          [0.474, 0.014],
+        ],
+        0xffffff,
+      )
+      disc(
+        -s * 0.009 + 0.027,
+        -0.016,
+        [
+          [0.462, 0.01],
+          [0.47, 0.01],
+        ],
+        0xffefe0,
       )
       g.sweep(
         [
@@ -359,6 +407,9 @@ export function headwear(id) {
     else if (id === 'cap') cap(g)
     else if (id === 'noir') fedora(g)
     else bucket(g, id === 'frog')
+    // Add rise above the band without moving the opening.
+    for (let i = 1; i < g.positions.length; i += 3)
+      g.positions[i] = crownY(id, g.positions[i])
     styles.set(id, g.geometry())
   }
   return styles.get(id)

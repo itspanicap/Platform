@@ -1,3 +1,5 @@
+import { heartGlasses, headphones, luggage, isPack } from './extras.js'
+import { cuts as tailored, tailoredLeg } from './trousers.js'
 import { headwear, fitHat, mountEar } from './headwear.js'
 import * as T from 'three'
 import { Sculpt, paint, snow, signed, cos, sin, smooth, tint } from './mesh.js'
@@ -100,6 +102,7 @@ function sleeve() {
 }
 
 const pantsColors = {
+  ...tailored,
   jeans: [0x22232e, 0x525360, 0x151622],
   denim: [0x315a9c, 0x709bdd, 0x203c71],
   ice: [0x9ac9ee, 0xd8f5ff, 0x5885ba],
@@ -128,6 +131,35 @@ function waist(id) {
     0.85,
   )
   const covered = g.indices.length
+  if (['ash', 'hoops', 'sprint', 'biscuit'].includes(id)) {
+    // An elastic waist and tied drawcord instead of belt loops.
+    g.surface(4, 80, (i, a) => {
+      const r = 0.004 * cos(a * 40)
+      return [
+        (0.323 + r) * signed(cos(a), 0.85),
+        [-0.14, -0.131, -0.08, -0.07][i],
+        (0.276 + r) * signed(sin(a), 0.85),
+        i === 1 ? seam : denim,
+      ]
+    })
+    for (const side of [-1, 1]) {
+      g.sweep(
+        [
+          [0, -0.104, 0.29, 0.009],
+          [side * 0.05, -0.084, 0.292, 0.009],
+          [side * 0.08, -0.103, 0.295, 0.009],
+          [side * 0.059, -0.126, 0.296, 0.009],
+          [side * 0.009, -0.112, 0.303, 0.009],
+          [side * 0.023, -0.188 - side * 0.015, 0.285, 0.011],
+        ],
+        8,
+        0xfff8e5,
+      )
+    }
+    const geometry = g.geometry()
+    geometry.userData.withoutBelt = covered
+    return geometry
+  }
   g.sweep(
     [
       [0, -0.101, 0.267, 0.023],
@@ -166,6 +198,7 @@ function waist(id) {
 }
 
 function trouser(id, s) {
+  if (tailored[id]) return tailoredLeg(id, s)
   const [denim, seam, ink] = pantsColors[id]
   const cargo = id === 'cargo' || id === 'sand'
   const sport = id === 'track' || id === 'lavender'
@@ -385,6 +418,9 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
     }
   }
   function dress({
+    audio,
+    onNeck,
+    bag,
     ears,
     skin,
     hairColor,
@@ -401,7 +437,10 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
       const arm = armMesh.geometry,
         leg = legMesh.geometry
       arm.setDrawRange(0, shirt ? arm.userData.exposed : Infinity)
-      leg.setDrawRange(0, pants ? leg.userData.exposed : Infinity)
+      leg.setDrawRange(
+        0,
+        pants && pants !== 'hoops' ? leg.userData.exposed : Infinity,
+      )
     }
     hat.visible = hatId === 'hat'
     const other = hatId && !hat.visible
@@ -414,7 +453,7 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
       fitHat(piece, hatId, hair)
     }
     const brim = hair ? 1.23 : 1
-    hat.scale.set(brim, 1, brim)
+    hat.scale.setScalar(brim)
     hat.position.y = hair ? 0.394 : 0.281
     cotton.color.set(tees[shirt] ?? 0xffffff)
     const map = printTexture(shirt)
@@ -444,6 +483,37 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
         return belt
       })
     }
+    show('hearts', eyes === 'hearts', () => [
+      attach(
+        head,
+        new T.Mesh(
+          cut('hearts', heartGlasses),
+          paint({ rim: 0.22, gloss: 0.16 }),
+        ),
+      ),
+    ])
+    if (audio) {
+      const parent = onNeck ? spine : head
+      const mode = onNeck ? 'neck' : hatId ? 'hat' : hair ? 'hair' : 'bare'
+      const geo = cut('phones-' + mode, () =>
+        headphones(onNeck, !!hair || !!hatId, !!hatId),
+      )
+      show('audio', true, () => [
+        attach(parent, new T.Mesh(geo, paint({ rim: 0.2, gloss: 0.13 }))),
+      ])
+      const phones = pieces.audio[0]
+      if (phones.parent !== parent) parent.add(phones)
+      phones.geometry = geo
+      phones.position.z = onNeck ? (neck ? 0.114 : knit ? 0.066 : 0.033) : 0
+    } else show('audio', false)
+    if (bag) {
+      const geo = cut(bag, () => luggage(bag))
+      show('bag', true, () => [attach(spine, new T.Mesh(geo, fabric()))])
+      const pack = pieces.bag[0]
+      pack.geometry = geo
+      pack.scale.z = knit ? 1.089 : shirt ? 1 : 0.92
+      pack.position.z = !isPack(bag) && neck ? 0.052 : 0
+    } else show('bag', false)
     show('eyes', eyes === 'shades', () => [attach(head, sunglasses())])
     show('round', eyes === 'round', () => [attach(head, rounds())])
     show('neck', neck === 'scarf', () => [attach(spine, scarf())])
@@ -468,7 +538,7 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
         ear.rotation.z = -s * ear.userData.angle
         ear.material.userData.fur.value.set('#' + hairColor)
       })
-    const styleGeometry = hair && hairGeometry(hair, hatId)
+    const styleGeometry = hair && hairGeometry(hair, hatId, audio && !onNeck)
     show('hair', hair, () => [
       attach(
         head,

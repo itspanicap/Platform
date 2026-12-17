@@ -3,6 +3,10 @@ import { Sculpt, signed, cos, sin, tint } from './mesh.js'
 // Base, ribbing and colour block. A single indexed batch per rigid or
 // skinned part keeps pockets, cuffs and drawstrings on the same skeleton.
 export const knitwear = {
+  midnight: [0x171821, 0x090912, 0x555863],
+  cable: [0xffdda9, 0xe0a974, 0xffecd0],
+  wine: [0x952947, 0x631935, 0xe3747a],
+  club: [0x185648, 0x102e37, 0xffefd5],
   plum: [0x8950ef, 0x6234bd, 0xd5bbff],
   mint: [0x3bc8ba, 0x208c96, 0xa5f5d5],
   ember: [0xf14b4e, 0xb12a43, 0xff9378],
@@ -13,7 +17,9 @@ export const knitwear = {
 
 export function knittedTop(id, arm = false) {
   const [base, trim, accent] = knitwear[id]
-  const hood = ['plum', 'mint', 'ember'].includes(id)
+  const wool = id === 'cable' || id === 'wine'
+  const varsity = id === 'club'
+  const hood = ['midnight', 'plum', 'mint', 'ember'].includes(id)
   const g = new Sculpt()
   const rows = arm
     ? [
@@ -44,7 +50,7 @@ export function knittedTop(id, arm = false) {
         [0.266, 0.246, 0.204],
         [0.291, 0.15, 0.125],
       ]
-  if (!hood) {
+  if (!hood && !wool && !varsity) {
     // Duplicate the band boundaries for crisp colour changes. Offset the
     // start on sleeves by the shoulder's height above the chest.
     const offset = arm ? 0.14 : 0
@@ -82,16 +88,55 @@ export function knittedTop(id, arm = false) {
         row[3] = accent
     }
   }
-  g.surface(rows.length, 32, (i, a) => {
-    const [y, w, d, c = base] = rows[i]
-    const r = (i < 5 ? 0.002 : 0.004) * cos(8 * a + 5 * y)
+  g.surface(rows.length, wool ? 64 : 32, (i, a) => {
+    const [y, w, d, c = varsity && arm ? accent : base] = rows[i]
+    const r = wool
+      ? 0.007 * cos(24 * a) + 0.006
+      : (i < 5 ? 0.002 : 0.004) * cos(8 * a + 5 * y)
     return [
       (w + r) * signed(cos(a), 0.84),
       y,
       (d + r) * signed(sin(a), 0.84),
-      tint(c, i === 4 ? 0.68 : i === 0 ? 0.46 : 1),
+      tint(
+        varsity && i === 2 ? accent : c,
+        i === 4 ? 0.68 : i === 0 ? 0.46 : 1,
+      ),
     ]
   })
+  if (wool) {
+    // Raised paired stitches on both the sleeves and the body.
+    for (const x of arm ? [-0.068, 0.068] : [-0.202, -0.098, 0, 0.098, 0.202]) {
+      const point = (u, y, r) => {
+        const i = rows.findIndex(([h], i) => i > 5 && h > y)
+        const [h0, w0, d0] = rows[i - 1],
+          [h1, w1, d1] = rows[i]
+        const f = (y - h0) / (h1 - h0),
+          w = w0 + (w1 - w0) * f,
+          d = d0 + (d1 - d0) * f
+        return [
+          u,
+          y,
+          0.009 + d * (1 - Math.abs(u / w) ** (2 / 0.84)) ** 0.42,
+          r,
+        ]
+      }
+      for (let j = 0; j < 6; j++) {
+        const y = (arm ? -0.293 : -0.121) + j * 0.054
+        for (const side of [-1, 1]) {
+          g.sweep(
+            [
+              point(x + side * 0.036, y + 0.051, 0.009),
+              point(x + side * 0.023, y + 0.022, 0.017),
+              point(x, y, 0.011),
+            ],
+            7,
+            tint(base, 1.2),
+            [0, 0, 1],
+          )
+        }
+      }
+    }
+  }
   if (arm) return g.geometry()
   if (!hood) {
     g.profile(
@@ -105,6 +150,56 @@ export function knittedTop(id, arm = false) {
       32,
       trim,
     )
+    if (varsity) {
+      for (const side of [-1, 1]) {
+        g.sweep(
+          [
+            [side * 0.241, -0.045, 0.263, 0.017],
+            [side * 0.155, -0.138, 0.302, 0.018],
+          ],
+          8,
+          accent,
+        )
+      }
+      g.sweep(
+        [
+          [0, -0.215, 0.315, 0.017],
+          [0, -0.08, 0.326, 0.018],
+          [0, 0.035, 0.31, 0.017],
+          [0, 0.15, 0.275, 0.017],
+          [0, 0.226, 0.251, 0.017],
+        ],
+        8,
+        trim,
+      )
+      for (const [y, z] of [
+        [-0.16, 0.333],
+        [-0.058, 0.339],
+        [0.046, 0.323],
+        [0.146, 0.294],
+      ]) {
+        g.sweep(
+          [
+            [0, y, z - 0.015, 0.018],
+            [0, y, z, 0.018],
+            [0, y, z + 0.008, 0.013],
+          ],
+          12,
+          accent,
+        )
+      }
+      // Chenille V patch
+      g.sweep(
+        [
+          [0.092, 0.168, 0.27, 0.021],
+          [0.145, 0.052, 0.286, 0.022],
+          [0.207, 0.168, 0.232, 0.021],
+        ],
+        10,
+        accent,
+        [0, 0, 1],
+      )
+    }
     if (id === 'alpine') {
       for (let i = 0; i < 16; i++) {
         const a = (i * Math.PI) / 8
@@ -181,6 +276,27 @@ export function knittedTop(id, arm = false) {
         accent,
       )
     }
+  }
+  if (id === 'midnight') {
+    const zip = [
+      [0, -0.216, 0.318, 0.01],
+      [0, -0.156, 0.325, 0.011],
+      [0, -0.133, 0.341, 0.011],
+      [0, -0.06, 0.342, 0.011],
+      [0, 0.013, 0.325, 0.011],
+      [0, 0.113, 0.294, 0.011],
+      [0, 0.207, 0.267, 0.012],
+    ]
+    g.sweep(zip, 8, 0x979ba6)
+    g.profile(
+      [
+        [0.104, 0.019, 0.008, 0, 0.311],
+        [0.162, 0.016, 0.008, 0, 0.297],
+      ],
+      10,
+      0xe3e2da,
+      0.4,
+    )
   }
   return g.geometry()
 }

@@ -397,3 +397,107 @@ test('backpack only includes free and purchased pieces, including after reload',
   assert.equal(reloaded.outfit.hair, null)
   assert.deepEqual(reloaded.itemsFor('backpack'), shop.itemsFor('backpack'))
 })
+
+test('every hat retains its proportions over bare, short and full crowns', () => {
+  const { body, dress } = createChibi()
+  for (const { id: hat } of items.filter((item) => item.slot === 'hat')) {
+    for (const hair of [null, ...hairstyles]) {
+      dress(readOutfit({ hat, hair }))
+      const { scale } = body.getObjectByName(
+        hat === 'hat' ? 'SantaHat' : 'headwear',
+      )
+      assert.equal(scale.x, scale.y, hat + ' ' + hair)
+      assert.equal(scale.z, scale.y)
+    }
+  }
+})
+
+test('headphone position is a fitting until purchase, then a saved free toggle', () => {
+  let saved
+  const closet = createWardrobe(null, (data) => {
+    saved = data
+  })
+  const phones = items.find((item) => item.id === 'phones')
+  closet.select(phones)
+  closet.placePhones(true)
+  assert.equal(closet.outfit.onNeck, true)
+  closet.cancel()
+  assert.equal(saved, undefined)
+  assert.equal(closet.outfit.onNeck, false)
+  closet.select(phones)
+  closet.placePhones(true)
+  closet.buy()
+  const reloaded = createWardrobe(saved, (data) => {
+    saved = data
+  })
+  assert.equal(reloaded.outfit.onNeck, true)
+  assert.equal(reloaded.outfit.audio, 'phones')
+  reloaded.placePhones(false)
+  assert.equal(saved.balance, 100 - phones.price)
+  assert.equal(saved.onNeck, false)
+  assert.equal(
+    reloaded.itemsFor('backpack').filter(({ slot }) => slot === 'audio').length,
+    1,
+  )
+})
+
+test('headphones move between bones without removing other accessories or deforming loose hair', () => {
+  const { body, dress } = createChibi()
+  const look = readOutfit({
+    audio: 'phones',
+    eyes: 'hearts',
+    neck: 'scarf',
+    hair: 'ringlets',
+    bag: 'hike',
+  })
+  dress(look)
+  const phones = body.getObjectByName('audio')
+  const hair = body.getObjectByName('hair')
+  const band = hair.geometry
+  assert.equal(phones.parent.name, 'Head')
+  dress({ ...look, onNeck: true })
+  assert.equal(phones.parent.name, 'Chest')
+  assert.notEqual(hair.geometry, band)
+  for (const name of ['hearts', 'neck', 'bag'])
+    assert.ok(body.getObjectByName(name).visible)
+  dress({ ...look, hat: 'cap' })
+  assert.equal(phones.parent.name, 'Head')
+  assert.ok(body.getObjectByName('headwear').visible)
+  dress(look)
+  assert.equal(hair.geometry, band)
+  dress(readOutfit())
+  for (const name of ['audio', 'hearts', 'neck', 'bag'])
+    assert.equal(body.getObjectByName(name).visible, false)
+})
+
+test('different trouser cuts follow the knees through running and leave skin below shorts', () => {
+  const { body, dress, animate, parts } = createChibi()
+  const widths = new Set()
+  for (const pants of [
+    'ash',
+    'sprint',
+    'biscuit',
+    'flare',
+    'skater',
+    'slate',
+    'hoops',
+  ]) {
+    dress(readOutfit({ pants }))
+    const leg = parts['Leg.L']
+    assert.equal(leg.geometry.drawRange.count === Infinity, pants === 'hoops')
+    const cloth = leg.parent.children.find((m) => m.name === 'pants')
+    assert.equal(cloth.skeleton, leg.skeleton)
+    cloth.geometry.computeBoundingBox()
+    const size = cloth.geometry.boundingBox.getSize(new Vector3())
+    widths.add(size.x.toFixed(3))
+    for (let i = 0; i < 12; i++) {
+      animate(i / 20, 0.05, 1, false, 1, 1, 0.8, 0.5)
+      body.updateMatrixWorld(true)
+      const ankle = cloth
+        .getVertexPosition(52, new Vector3())
+        .applyMatrix4(cloth.matrixWorld)
+      assert.ok(ankle.distanceTo(body.position) < 1.25)
+    }
+  }
+  assert.equal(widths.size, 7)
+})

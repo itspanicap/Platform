@@ -1,3 +1,4 @@
+import { isPack } from '../src/extras.js'
 import * as T from 'three'
 import { createChibi } from '../src/chibi.js'
 import { items, readOutfit } from '../src/wardrobe.js'
@@ -56,7 +57,6 @@ export async function renderCards(ids) {
     rim,
     new T.HemisphereLight(0xfff8ff, 0xe3ccec, 1.43),
   )
-  hero.body.rotation.y = -0.34
   const cards = []
   for (const id of ids) {
     const { slot } = items.find((item) => item.id === id)
@@ -66,6 +66,8 @@ export async function renderCards(ids) {
       hairColor: 'e0d7d3',
     })
     hero.preview(0, 0, 0, true)
+    // Backpacks face away from the player. Show the decorated side on the card.
+    hero.body.rotation.y = -0.34 + (isPack(id) ? Math.PI : 0)
     for (const part of Object.values(hero.parts)) part.visible = false
     for (const name of ['Chest', 'Head'])
       hero.body.getObjectByName(name).rotation.set(0, 0, 0)

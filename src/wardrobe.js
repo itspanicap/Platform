@@ -1,4 +1,21 @@
 export const items = [
+  { id: 'ash', slot: 'pants', name: 'Шаровары «Дым»', price: 55 },
+  { id: 'midnight', slot: 'shirt', name: 'Чёрное худи на молнии', price: 60 },
+  { id: 'phones', slot: 'audio', name: 'Наушники «Пульс»', price: 75 },
+  { id: 'sprint', slot: 'pants', name: 'Трико «Спринт»', price: 35 },
+  { id: 'hearts', slot: 'eyes', name: 'Очки «Сердечки»', price: 45 },
+  { id: 'cable', slot: 'shirt', name: 'Вязаный свитер «Ваниль»', price: 55 },
+  { id: 'biscuit', slot: 'pants', name: 'Вязаные штаны «Печенье»', price: 45 },
+  { id: 'bearpack', slot: 'bag', name: 'Рюкзак «Мишка»', price: 75 },
+  { id: 'skater', slot: 'pants', name: 'Широкие джинсы «Скейт»', price: 50 },
+  { id: 'club', slot: 'shirt', name: 'Бомбер «Колледж»', price: 65 },
+  { id: 'sling', slot: 'bag', name: 'Сумка «Курьер»', price: 45 },
+  { id: 'flare', slot: 'pants', name: 'Клёш «Комета»', price: 50 },
+  { id: 'rosebag', slot: 'bag', name: 'Сумка «Сакура»', price: 55 },
+  { id: 'hoops', slot: 'pants', name: 'Баскетбольные шорты', price: 30 },
+  { id: 'wine', slot: 'shirt', name: 'Вязаный свитер «Вишня»', price: 55 },
+  { id: 'hike', slot: 'bag', name: 'Рюкзак «Поход»', price: 65 },
+  { id: 'slate', slot: 'pants', name: 'Брюки «Графит»', price: 45 },
   { id: 'coils', slot: 'hair', name: 'Свободные кудри', price: 80 },
   { id: 'astro', slot: 'shirt', name: 'Котмонавт', price: 45 },
   { id: 'braids', slot: 'hair', name: 'Косы «Аврора»', price: 100 },
@@ -61,6 +78,7 @@ export function readOutfit(saved) {
     shirt: 'sky',
     pants: 'denim',
     hat: null,
+    onNeck: saved?.onNeck === true,
   }
   for (const [key, palette] of Object.entries(colors))
     if (palette.includes(saved?.[key])) outfit[key] = saved[key]
@@ -91,9 +109,16 @@ export function createWardrobe(saved, persist, now = Date.now) {
     )
       owned.add(id)
   const listeners = new Set()
-  let fitting = null
+  let fitting = null,
+    fittingNeck = false
   const current = () =>
-    fitting ? { ...outfit, [fitting.slot]: fitting.id } : outfit
+    fitting
+      ? {
+          ...outfit,
+          [fitting.slot]: fitting.id,
+          onNeck: fitting.slot === 'audio' ? fittingNeck : outfit.onNeck,
+        }
+      : outfit
   function update(save = false) {
     if (save) persist({ ...outfit, balance, nextAd, owned: [...owned] })
     const look = current()
@@ -135,7 +160,7 @@ export function createWardrobe(saved, persist, now = Date.now) {
         return items.filter((item) => owned.has(item.id))
       return items.filter(({ slot }) =>
         category === 'glasses'
-          ? ['eyes', 'neck', 'hat', 'ears'].includes(slot)
+          ? ['eyes', 'neck', 'hat', 'ears', 'audio', 'bag'].includes(slot)
           : slot === category,
       )
     },
@@ -149,12 +174,23 @@ export function createWardrobe(saved, persist, now = Date.now) {
       listeners.add(apply)
       apply(current())
     },
+    placePhones(onNeck) {
+      if (!current().audio) return
+      if (fitting?.slot === 'audio') {
+        fittingNeck = !!onNeck
+        update()
+      } else {
+        outfit.onNeck = !!onNeck
+        update(true)
+      }
+    },
     select(choice) {
       const item = items.find(({ id }) => id === choice.id)
       if (!item) return
       const { slot, id } = item
       if (!owned.has(id)) {
         fitting = fitting === item ? null : item
+        fittingNeck = outfit.onNeck
         update()
         return
       }
@@ -172,6 +208,7 @@ export function createWardrobe(saved, persist, now = Date.now) {
       balance -= fitting.price
       owned.add(fitting.id)
       outfit[fitting.slot] = fitting.id
+      if (fitting.slot === 'audio') outfit.onNeck = fittingNeck
       fitting = null
       update(true)
     },

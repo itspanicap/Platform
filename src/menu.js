@@ -243,10 +243,27 @@ shop.watch((look) => {
 $('#buy').onclick = shop.buy
 $('#cancel-fit').onclick = shop.cancel
 
+const placement = document.createElement('div')
+placement.id = 'phone-placement'
+placement.setAttribute('role', 'group')
+$('#stage').append(placement)
+for (const onNeck of [false, true]) {
+  const button = document.createElement('button')
+  button.onclick = () => shop.placePhones(onNeck)
+  placement.append(button)
+}
 let activeCategory
 let dismissFit
 function syncShelf() {
   const { fitting, outfit } = shop
+  placement.hidden = !outfit.audio
+  if (outfit.audio) {
+    placement.setAttribute('aria-label', t('Положение наушников'))
+    for (const [i, button] of Array.from(placement.children).entries()) {
+      button.textContent = t(i ? 'На шее' : 'На голове')
+      button.ariaPressed = outfit.onNeck === !!i
+    }
+  }
   const bar = $('#fitting')
   if (fitting) {
     dismissFit?.cancel()

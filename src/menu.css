@@ -1541,3 +1541,36 @@ nav,
     linear-gradient(currentColor 0 0) 68% 55% / 27% 0.11em;
   background-repeat: no-repeat;
 }
+
+#phone-placement {
+  position: absolute;
+  z-index: 1;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #25252a;
+  padding: 0.24em;
+  display: flex;
+  border-radius: 2em;
+  font-size: min(1.48cqw, 3.1cqh);
+  box-shadow: 0 0.2em 0.8em #0003;
+}
+#lobby:not(.dressing) #phone-placement {
+  display: none;
+}
+#lobby #phone-placement button {
+  padding: 0.5em 1em;
+  font-size: inherit;
+  font-weight: 850;
+  border-radius: 2em;
+  white-space: nowrap;
+  color: #c8c7ce;
+}
+#lobby #phone-placement button[aria-pressed='true'] {
+  background: #9168f5;
+  color: white;
+}
+#lobby.dressing #stage:has(#phone-placement:not([hidden])) canvas {
+  bottom: 11%;
+  height: 78%;
+}
