@@ -1329,12 +1329,6 @@ nav,
   margin-left: 0.42em;
   font-weight: 950;
 }
-.chat-title small {
-  color: #d9c7ff;
-  background: #9c78ff32;
-  border-radius: 1em;
-  padding: 0.18em 0.7em;
-}
 #chat #chatClose {
   margin-left: auto;
   padding: 0;
