@@ -754,11 +754,6 @@
 #game #jump:before {
   background: #201d3199;
 }
-#game.split #stick:not(.active) {
-  opacity: 0.78;
-  left: calc(var(--left) + var(--size) * 0.79);
-  top: calc(100% - var(--bottom) - var(--size) * 0.76);
-}
 #game #jump {
   position: absolute;
   width: min(19.8cqh, 150px);
@@ -788,4 +783,41 @@
 }
 #game:has(#hud[inert]) #stick {
   display: none;
+}
+
+#game #speech {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  max-width: min(38cqw, 22em);
+  width: max-content;
+  font:
+    850 clamp(12px, 1.65cqw, 22px)/1.25 'Nunito Variable',
+    sans-serif;
+  color: #24212e;
+  text-align: center;
+  transform: translate(
+    calc(var(--sx) - 50%),
+    max(6px, calc(var(--sy) - 100% - 8px))
+  );
+}
+#speech span {
+  display: block;
+  padding: 0.55em 0.95em;
+  border-radius: 1.2em;
+  background: white;
+  overflow-wrap: anywhere;
+  box-shadow: 0 0.14em 0.5em #27144423;
+}
+#speech span:after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -0.36em;
+  width: 0.9em;
+  height: 0.9em;
+  border-radius: 0.15em;
+  background: white;
+  transform: translateX(-50%) rotate(45deg);
 }

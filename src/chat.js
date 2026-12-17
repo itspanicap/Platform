@@ -1,8 +1,8 @@
-import { t, language } from './i18n.js'
+import { t } from './i18n.js'
 import { watchEditor } from './display.js'
 
 const $ = (s) => document.querySelector(s)
-let reply, locale, closing
+let closing, bubbleAnimation
 export function closeChat() {
   const panel = $('#chat')
   if (panel.hidden || panel.inert) return
@@ -27,10 +27,10 @@ export function initChat() {
     toggle = $('#chatToggle'),
     input = $('#composer input')
   const log = $('#messages')
-  function append(author, message, mine = false) {
+  function append(author, message) {
     const row = document.createElement('div'),
       label = document.createElement('b')
-    row.classList.toggle('mine', mine)
+    row.className = 'mine'
     label.textContent = author
     row.append(label, document.createTextNode(message))
     log.append(row)
@@ -48,15 +48,24 @@ export function initChat() {
   function send(text) {
     text = text.trim()
     if (!text) return
-    append($('#nick span').textContent || t('Ты'), text, true)
-    clearTimeout(reply)
-    const response =
-      text === t('Спасибо!')
-        ? 'Пожалуйста!'
-        : text === t('За мной!')
-          ? 'Уже бегу!'
-          : 'Увидимся у круга!'
-    reply = setTimeout(() => append('Mochi', t(response)), 850)
+    append($('#nick span').textContent || t('Ты'), text)
+    const bubble = $('#speech')
+    bubbleAnimation?.cancel()
+    bubble.hidden = false
+    bubble.firstElementChild.textContent = text
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+    bubbleAnimation = bubble.firstElementChild.animate(
+      [
+        { opacity: 0, offset: 0, transform: 'translateY(.4em) scale(.94)' },
+        { opacity: 1, offset: reduced ? 0 : 0.04, transform: 'none' },
+        { opacity: 1, offset: reduced ? 1 : 0.93, transform: 'none' },
+        { opacity: 0, offset: 1, transform: 'none' },
+      ],
+      { duration: Math.min(9500, 3500 + text.length * 48) },
+    )
+    bubbleAnimation.onfinish = () => {
+      bubble.hidden = true
+    }
   }
   const fit = watchEditor(panel, (w, room) => {
     panel.classList.toggle(
@@ -82,12 +91,6 @@ export function initChat() {
     }
     panel.hidden = false
     toggle.ariaExpanded = true
-    if (locale !== language) {
-      clearTimeout(reply)
-      log.replaceChildren()
-      locale = language
-      append('Mochi', t('Привет! Соберём подарки?'))
-    }
     fit()
   }
   toggle.onclick = () => (panel.hidden || panel.inert ? open() : closeChat())

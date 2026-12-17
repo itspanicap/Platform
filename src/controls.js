@@ -1,7 +1,7 @@
 import { gamePoint, viewport } from './display.js'
 
 // All distances, including knob radius, are in CSS pixels.
-export function joystick(ox, oy, radius, width, height) {
+export function joystick(ox, oy, radius, width, height, follow = true) {
   const followDistance = 1.25 * radius
   const clamp = (x, size) =>
     Math.max(radius * 1.04, Math.min(size - radius * 1.04, x))
@@ -13,7 +13,7 @@ export function joystick(ox, oy, radius, width, height) {
     const x = dx * norm,
       y = dy * norm
     // Keep the base still for a little extra travel past the rim.
-    if (length > followDistance) {
+    if (follow && length > followDistance) {
       ox = px - x * followDistance
       oy = py - y * followDistance
     }
@@ -21,8 +21,8 @@ export function joystick(ox, oy, radius, width, height) {
     const strength =
       magnitude < 0.095 ? 0 : (magnitude - 0.095) / (0.905 * magnitude)
     return {
-      left: clamp(ox, width),
-      top: clamp(oy, height),
+      left: follow ? clamp(ox, width) : ox,
+      top: follow ? clamp(oy, height) : oy,
       knobX: x * radius,
       knobY: y * radius,
       x: x * strength,
@@ -104,17 +104,7 @@ export function controls(canvas) {
     if (split && x > view.width / 2) return
     pointer = e.pointerId
     canvas.setPointerCapture(pointer)
-    // On the visible pad, the rim responds immediately. Outside it the
-    // first touch becomes a floating neutral point, as in classic mode.
-    const anchored =
-      split && Math.hypot(x - stick.offsetLeft, y - stick.offsetTop) <= radius
-    track = joystick(
-      anchored ? stick.offsetLeft : x,
-      anchored ? stick.offsetTop : y,
-      radius,
-      view.width,
-      view.height,
-    )
+    track = joystick(x, y, radius, view.width, view.height, !split)
     move(e)
     stick.classList.add('active')
   })

@@ -1138,15 +1138,27 @@ nav,
   position: relative;
   isolation: isolate;
 }
-#settingsPage[inert] {
+#settingsPage,
+#languagePage {
+  transition:
+    opacity 0.19s,
+    transform 0.22s var(--ease),
+    visibility 0.22s;
+}
+#settingsPage[inert],
+#languagePage[inert] {
   visibility: hidden;
+  opacity: 0;
+  transform: translateX(-0.65em);
+}
+#languagePage[inert] {
+  transform: translateX(0.65em);
 }
 #languagePage {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
-  animation: arrive 0.22s var(--ease);
 }
 #profile #languageBack {
   position: absolute;

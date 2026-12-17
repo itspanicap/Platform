@@ -51,6 +51,8 @@ scene.add(
   ground(),
 )
 const fadeTrees = decorate(scene)
+const speech = document.querySelector('#speech')
+const anchor = vec()
 const hero = createChibi()
 watchOutfit(hero.dress)
 const carriedScale = 0.78
@@ -311,6 +313,14 @@ function render() {
   resized = false
   renderer.render(scene, camera)
   greeting(friend.project(camera), t, greetingProgress)
+  if (!speech.hidden) {
+    anchor.copy(hero.body.position)
+    anchor.y += 2.65
+    anchor.z -= 0.54
+    anchor.project(camera)
+    speech.style.setProperty('--sx', 50 + 50 * anchor.x + 'cqw')
+    speech.style.setProperty('--sy', 50 - 50 * anchor.y + 'cqh')
+  }
 }
 let prev = performance.now(),
   samples = 0,
@@ -352,6 +362,7 @@ function loop(now) {
   loopId = requestAnimationFrame(loop)
 }
 function resetRound() {
+  speech.hidden = true
   x = z = vx = vz = camX = camZ = done = stepIndex = rippleTimer = 0
   samples = elapsed = t = 0
   yaw = -0.47

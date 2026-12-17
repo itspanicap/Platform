@@ -192,11 +192,7 @@ $('#fav').onclick = () => go('favorites')
 $('#hanger').onclick = () => go('wardrobe')
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || e.defaultPrevented) return
-  if (
-    !$('#profile').hidden &&
-    !$('#preferences').hidden &&
-    !languagePage.hidden
-  )
+  if (!$('#profile').hidden && !$('#preferences').hidden && !languagePage.inert)
     expandLanguages(false)
   else if (!$('#profile').hidden) closeProfile()
   else if (shop.fitting) shop.cancel()
@@ -341,7 +337,7 @@ const locales = $('#languages')
 const localeButton = $('#locale')
 const languagePage = $('#languagePage')
 function expandLanguages(open) {
-  languagePage.hidden = !open
+  languagePage.inert = !open
   $('#settingsPage').inert = open
   if (open) {
     $('#languageBack').focus({ preventScroll: true })
@@ -492,7 +488,7 @@ function showPanel(mode) {
     input.value = name.textContent
     fitName()
     input.focus({ preventScroll: true })
-    input.select()
+    input.setSelectionRange(input.value.length, input.value.length)
   }
 }
 $('#earn').onclick = () => showPanel('reward')
