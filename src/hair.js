@@ -81,10 +81,11 @@ function underBand(source, hat) {
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i),
       y = p.getY(i) - band.base
-    const dz = p.getZ(i) - band.z + y * 0.17
+    const padY = (p.getY(i) - band.cupHeight) / band.cupScale
+    const dz = (p.getZ(i) - band.z) / band.cupScale + padY * 0.17
     const contact =
       (1 - smooth(0.188, 0.27, Math.abs(dz))) *
-      (1 - smooth(0.231, 0.325, Math.abs(y)))
+      (1 - smooth(0.231, 0.325, Math.abs(padY)))
     if (contact && Math.abs(x) > 0.511) {
       const fitted = x + (Math.sign(x) * 0.511 - x) * contact
       p.setX(i, fitted)

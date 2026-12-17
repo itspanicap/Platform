@@ -109,6 +109,8 @@ export const band = {
   width: 0.596,
   height: 0.659,
   base: 0.128,
+  cupHeight: 0.17,
+  cupScale: 0.9,
   z: 0.085,
   setback: 0.061,
 }
@@ -121,9 +123,9 @@ export function headphones(neck, hair, hat) {
     silver = 0xdadfe7,
     shadow = 0x868c9a
   const span = neck ? 0.214 : hair ? band.width : 0.474
-  const height = neck ? 0.186 : band.base
+  const cupHeight = neck ? 0.186 : band.cupHeight
   const z = neck ? 0.283 : band.z
-  const size = neck ? 0.65 : 1
+  const size = neck ? 0.65 : band.cupScale
   const arch = hair ? band.height : 0.493
   if (neck) {
     const strap = []
@@ -154,7 +156,7 @@ export function headphones(neck, hair, hat) {
       const breadth = 0.024 + 0.064 * Math.min(1, (t - 0.416) * 2.4)
       path.push([
         span * cos(a),
-        height + arch * t,
+        band.base + arch * t,
         z - band.setback * t,
         breadth,
         0.012,
@@ -195,8 +197,8 @@ export function headphones(neck, hair, hat) {
         [0, 1, 0],
       )
     } else {
-      const end = hat ? (hair ? 0.51 : 0.357) : height + 0.422 * arch
-      const start = height + 0.182
+      const end = hat ? (hair ? 0.51 : 0.357) : band.base + 0.422 * arch
+      const start = cupHeight + 0.165 * size
       const tip = hat ? (hair ? 0.48 : 0.395) : span * 0.908
       g.sweep(
         [
@@ -286,7 +288,7 @@ export function headphones(neck, hair, hat) {
       const v = u * 0.985 - s * y * 0.17
       g.positions.push(
         s * span + s * cos(angle) * x - sin(angle) * v,
-        height + y * 0.985 + s * u * 0.17,
+        cupHeight + y * 0.985 + s * u * 0.17,
         z + sin(angle) * x + s * cos(angle) * v,
       )
     }
