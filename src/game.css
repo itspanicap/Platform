@@ -33,8 +33,6 @@
     height: var(--size);
     transform: translate(-50%, -50%);
     border-radius: 50%;
-    background: #21183930;
-    border: calc(var(--size) * 0.026) solid #ffffffa1;
     opacity: 0;
     transition: opacity 0.14s;
   }
@@ -45,8 +43,8 @@
   #stick i {
     position: absolute;
     border-radius: 50%;
-    inset: 26%;
-    background: #ffffffbf;
+    inset: 27%;
+    background: white;
   }
   main {
     position: relative;
@@ -740,26 +738,21 @@
 #game #overlay {
   z-index: 3;
 }
-#game #stick,
 #game #jump {
-  background: linear-gradient(155deg, #493d69a8, #271e408c);
-  border: max(2px, 0.074em) solid #fffe;
-  border-radius: 50%;
-  box-shadow:
-    0 0.09em 0.26em #201a4530,
-    inset 0 0 0.24em #1a113f40;
+  background: none;
+  isolation: isolate;
 }
-#game #stick i {
-  inset: 24%;
-  background: linear-gradient(150deg, #fff 20%, #e7ddff);
-  box-shadow: 0 0.06em 0.22em #20113752;
-}
+#game #jump:before,
 #game #stick:before {
   content: '';
   position: absolute;
-  inset: 5%;
-  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='none' stroke='%23fff' stroke-width='4.6' stroke-linecap='round' stroke-linejoin='round' d='M43 10l7-6 7 6M43 90l7 6 7-6M10 43l-6 7 6 7M90 43l6 7-6 7'/%3E%3C/svg%3E")
-    center/contain no-repeat;
+  inset: 0;
+  mask: url('./burst.svg') center/contain no-repeat;
+  background: #201d31ac;
+  z-index: -1;
+}
+#game #jump:before {
+  background: #201d31c9;
 }
 #game.split #stick:not(.active) {
   opacity: 0.78;
@@ -776,12 +769,11 @@
   place-items: center;
 }
 #game #jump:active {
-  background: #8454dbcf;
   transform: scale(0.92);
 }
 #game #jump svg {
-  width: 60%;
-  height: 60%;
+  width: 52%;
+  height: 52%;
 }
 #game.split #stats {
   bottom: auto;

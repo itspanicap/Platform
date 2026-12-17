@@ -49,3 +49,26 @@ test('airborne poses unfold on descent and leave loaded arms steady', () => {
   assert.notDeepEqual(rising[arm], falling[arm])
   assert.deepEqual(loaded[arm], landing[arm])
 })
+
+test('flight holds the stride and suppresses torso bob until the landing settles', () => {
+  const jump = jumpMotion(),
+    hero = createChibi()
+  const dt = 1 / 60
+  const tick = (frame, flight) =>
+    hero.animate(frame * dt, dt, 1, false, 0, 0, 1, 0, flight)
+  const start = tick(0).step
+  const hips = hero.body.getObjectByName('Hips')
+  let y
+  for (let i = 1; i <= 40; i++) {
+    const flight = jump.step(dt, i === 1)
+    const pose = tick(i, flight)
+    assert.equal(pose.step, start)
+    if (i >= 7 && i < 32) {
+      assert.equal(pose.wave, 0)
+      y ??= hips.position.y
+      assert.equal(hips.position.y, y)
+    }
+  }
+  for (let i = 41; i <= 53; i++) tick(i, jump.step(dt, false))
+  assert.ok(tick(54, jump.step(dt, false)).step > start)
+})

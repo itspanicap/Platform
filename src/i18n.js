@@ -6,15 +6,8 @@ const en = {
   'В избранное': 'Favorite',
   Настройки: 'Settings',
   Язык: 'Language',
-  Управление: 'Controls',
-  Классика: 'Classic',
-  'С прыжком': 'Jump',
   'Звук игры': 'Game audio',
   'Звуки меню': 'Menu sounds',
-  'Двигайся касанием в любой части поля или клавишами WASD и стрелками.':
-    'Drag anywhere to move, or use WASD or the arrow keys.',
-  'Двигайся слева, прыгай справа. На клавиатуре — WASD или стрелки и пробел.':
-    'Move on the left, jump on the right. Use WASD or arrows and Space on a keyboard.',
   'Игровое меню': 'Game menu',
   Прыжок: 'Jump',
   Чат: 'Chat',

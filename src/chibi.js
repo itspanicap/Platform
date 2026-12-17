@@ -227,7 +227,7 @@ export function createChibi() {
     // Tuck the leading knee on ascent, open out on the way down.
     // Keep loaded arms stable so the parcel stack follows the hands.
     if (flight && (flight.height || flight.compression)) {
-      const air = smooth(0, 0.46, flight.height)
+      const air = flight.air ?? smooth(0, 0.46, flight.height)
       const fall = 1 - smooth(-4, 2, flight.velocity)
       const squash = flight.compression
       const sink = 0.078 * squash
@@ -256,7 +256,7 @@ export function createChibi() {
       arm.rotation.z += s * armSpread
       thigh.rotation.z = s * spread
     }
-    move(args[0], args[1], args[2], pose.turn, 0)
+    move(args[0], args[1], args[2] * (flight?.ground ?? 1), pose.turn, 0)
     return pose
   }
   // The rib cage leads

@@ -9,6 +9,8 @@ import '@fontsource-variable/nunito'
 import { setupDisplay } from './display'
 const $ = (s) => document.querySelector(s)
 const paths = {
+  gear: 'M8.15 5.33 9.62 4.68 10.09 2.18 13.91 2.18 14.38 4.68 15.85 5.33 17.15 6.28 19.55 5.44 21.46 8.74 19.53 10.40 19.70 12.00 19.53 13.60 21.46 15.26 19.55 18.56 17.15 17.72 15.85 18.67 14.38 19.32 13.91 21.82 10.09 21.82 9.62 19.32 8.15 18.67 6.85 17.72 4.45 18.56 2.54 15.26 4.47 13.60 4.30 12.00 4.47 10.40 2.54 8.74 4.45 5.44 6.85 6.28Z M15.6 12a3.6 3.6 0 1 1-7.2 0 3.6 3.6 0 1 1 7.2 0',
+
   games:
     'M7 4.5Q12 3.6 17 4.5C20 5 21.4 7.7 22.5 15.4C23.2 20.8 19.7 21.8 16.9 18.4L15.6 17H8.4L7.1 18.4C4.3 21.8.8 20.8 1.5 15.4C2.6 7.7 4 5 7 4.5ZM5 10a1 1 0 0 0 0 2h1v1a1 1 0 0 0 2 0v-1h1a1 1 0 0 0 0-2H8V9a1 1 0 0 0-2 0v1Zm9 2a1.3 1.3 0 1 0 2.6 0 1.3 1.3 0 0 0-2.6 0m3-3a1.3 1.3 0 1 0 2.6 0 1.3 1.3 0 0 0-2.6 0',
   heart:
@@ -191,7 +193,9 @@ $('#fav').onclick = () => go('favorites')
 $('#hanger').onclick = () => go('wardrobe')
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || e.defaultPrevented) return
-  if (!$('#profile').hidden) closeProfile()
+  if (!$('#profile').hidden && !$('#preferences').hidden && !locales.hidden)
+    expandLanguages(false)
+  else if (!$('#profile').hidden) closeProfile()
   else if (shop.fitting) shop.cancel()
   else if (route === 'wardrobe') back()
 })
@@ -330,20 +334,23 @@ for (const category of categories) {
   }
 }
 categories[0].click()
+const locales = $('#languages')
+const localeButton = $('#locale')
+function expandLanguages(open) {
+  locales.hidden = !open
+  localeButton.ariaExpanded = open
+}
+localeButton.onclick = () => expandLanguages(locales.hidden)
 function refreshSettings() {
-  const mode = localStorage.getItem('deck-mode') || 'jump'
-  for (const b of document.querySelectorAll('[data-mode]'))
-    b.ariaPressed = b.dataset.mode === mode
-  for (const b of document.querySelectorAll('[data-lang]'))
+  expandLanguages(false)
+  for (const b of locales.children) {
     b.ariaPressed = b.dataset.lang === language
-  $('#modeHint').textContent =
-    mode === 'classic'
-      ? t(
-          'Двигайся касанием в любой части поля или клавишами WASD и стрелками.',
-        )
-      : t(
-          'Двигайся слева, прыгай справа. На клавиатуре — WASD или стрелки и пробел.',
-        )
+    if (b.dataset.lang === language)
+      localeButton.firstElementChild.replaceChildren(
+        b.firstElementChild.cloneNode(true),
+        b.textContent,
+      )
+  }
   $('#sound').ariaChecked = localStorage.getItem('deck-muted') !== 'true'
   $('#soundsUI').ariaChecked = localStorage.getItem('deck-ui-muted') !== 'true'
 }
@@ -356,12 +363,19 @@ for (const [id, key] of [
     refreshSettings()
   }
 }
-for (const button of document.querySelectorAll('[data-mode]'))
-  button.onclick = () => {
-    localStorage.setItem('deck-mode', button.dataset.mode)
-    refreshSettings()
-  }
-for (const button of document.querySelectorAll('[data-lang]'))
+for (const [code, label, flag] of [
+  ['ru', 'Русский', new URL('./ru.svg', import.meta.url)],
+  ['en', 'English', new URL('./gb.svg', import.meta.url)],
+]) {
+  const button = document.createElement('button')
+  button.dataset.lang = code
+  button.lang = code
+  const image = new Image()
+  image.src = flag
+  image.alt = ''
+  image.draggable = false
+  button.append(image, label)
+  locales.append(button)
   button.onclick = () => {
     setLanguage(button.dataset.lang)
     refreshSettings()
@@ -370,7 +384,9 @@ for (const button of document.querySelectorAll('[data-lang]'))
     buildPalette()
     $('.categories [aria-pressed=true]').onclick()
     wallet.textContent = number(shop.balance)
+    localeButton.focus({ preventScroll: true })
   }
+}
 $('#settings').onclick = () => showPanel('settings')
 $('#settingsDone').onclick = () => closeProfile()
 const name = $('#nick span'),

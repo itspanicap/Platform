@@ -375,7 +375,7 @@ export function setPlaying(active) {
   audio.restorePreference()
   sdk.pause(!active)
   if (running === active) return
-  if (active) input.configure(localStorage.getItem('deck-mode') || 'jump')
+  if (active) input.configure('jump')
   running = active
   if (!active) {
     cancelAnimationFrame(loopId)

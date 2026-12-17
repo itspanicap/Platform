@@ -1121,8 +1121,14 @@ nav,
   -webkit-user-select: text;
   user-select: text;
 }
+#lobby #settings {
+  border-radius: 50%;
+  corner-shape: round;
+}
 #settings svg {
-  stroke-width: 1.85;
+  width: 1.65em;
+  height: 1.65em;
+  stroke-width: 2;
 }
 #preferences h2 {
   text-align: center;
@@ -1135,22 +1141,57 @@ nav,
   margin: 0.78em 0;
   font-size: 0.91em;
 }
-.preference > div {
+#preferences #locale,
+#preferences #languages button {
+  background: #ffffff0d;
+  border-radius: 0.9em;
+  padding: 0.62em 0.86em;
+  font-size: 0.95em;
+  justify-content: space-between;
+}
+#preferences #locale {
+  flex: none;
+  background: #343438;
+  min-width: 10em;
+}
+#locale span,
+#preferences #languages button {
   display: flex;
-  gap: 0.18em;
-  padding: 0.21em;
-  background: #131318;
-  border-radius: 2em;
+  align-items: center;
+  gap: 0.68em;
 }
-#preferences [role='group'] button {
-  flex: auto;
-  background: transparent;
-  color: #b5b4c1;
-  font-size: 0.85em;
-  padding: 0.62em 0.95em;
-  white-space: nowrap;
+#preferences img {
+  width: 1.65em;
+  border-radius: 0.25em;
 }
-#preferences [role='group'] [aria-pressed='true'],
+#locale svg {
+  width: 1em;
+}
+#locale[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+#languages {
+  display: grid;
+  gap: 0.25em;
+  max-height: 23cqh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#preferences #languages button {
+  justify-content: flex-start;
+  font-size: 0.87em;
+}
+#preferences #languages button[aria-pressed='true'] {
+  background: #9168f530;
+}
+#languages [aria-pressed='true']:after {
+  content: '✓';
+  margin-left: auto;
+  color: #c4acff;
+}
+#preferences #languages button:hover {
+  background: #ffffff1c;
+}
 #preferences [role='switch'][aria-checked='true'],
 #preferences #settingsDone {
   background: #9168f5;
@@ -1173,12 +1214,6 @@ nav,
 }
 #preferences [aria-checked='true']:before {
   transform: translateX(1.4em);
-}
-#modeHint {
-  font-size: 0.72em;
-  line-height: 1.35;
-  color: #bab9c5;
-  margin: 0.2em 0 1.45em;
 }
 #preferences #settingsDone {
   width: 100%;

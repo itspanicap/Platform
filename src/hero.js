@@ -128,21 +128,24 @@ export function animateRig({ body, hips, spine, head, sides }) {
     pace = 0,
     previousSpeed = 0,
     kick = 0
-  function animate(t, dt, speed, loaded, swim, yawVelocity, dx, dz) {
+  function animate(t, dt, speed, loaded, swim, yawVelocity, dx, dz, flight) {
+    const ground = flight?.ground ?? (flight?.height ? 0 : 1)
     const acceleration = (speed - previousSpeed) / Math.max(0.001, dt)
     previousSpeed = speed
     kick = damp(kick, T.MathUtils.clamp(acceleration * 0.14, -1, 1), 15, dt)
     pace = damp(pace, speed, 23, dt)
     turn = damp(turn, T.MathUtils.clamp(yawVelocity * 0.074, -1, 1), 12, dt)
     carry = damp(carry, +loaded, 17, dt)
-    const run = pace * (1 - swim)
-    step += dt * (6.5 * Math.sqrt(pace) + 7.25 * pace) * (1 - swim)
+    const run = pace * (1 - swim) * ground
+    const drive = kick * ground
+    if (!flight?.height)
+      step += ground * dt * (6.5 * Math.sqrt(pace) + 7.25 * pace) * (1 - swim)
     stroke += dt * (2.8 + 3.82 * pace) * swim
     const push = sin(stroke),
       reach = cos(stroke)
     const swimming = swim * (0.34 + 0.66 * pace) * (1 - 0.74 * carry)
     const lean = swimming * (0.83 + 0.064 * reach)
-    const idle = (1 - pace) * (1 - swim)
+    const idle = (1 - pace) * (1 - swim) * ground
     const breath = sin(t * 1.92),
       wave = sin(step),
       bounce = -cos(step * 2 - 0.31)
@@ -150,7 +153,7 @@ export function animateRig({ body, hips, spine, head, sides }) {
     // At mid-stance the supporting knee compresses. At toe-off the hips lift.
     const lift =
       (0.061 * bounce + 0.012) * run -
-      0.036 * Math.abs(kick) +
+      0.036 * Math.abs(drive) +
       swim * (0.037 * push + 0.017 * sin(t * 2.6))
     hips.position.set(-0.046 * run * cos(step), standingHeight + lift, 0)
     hips.rotation.set(
@@ -169,7 +172,7 @@ export function animateRig({ body, hips, spine, head, sides }) {
         0.129 * carry +
         0.28 * lean +
         0.079 * swim +
-        0.123 * kick +
+        0.123 * drive +
         0.032 * run * bounce,
       0.36 * sin(step - 0.21) * run * (0.21 + 0.79 * free) +
         0.011 * idle * breath,
@@ -179,7 +182,7 @@ export function animateRig({ body, hips, spine, head, sides }) {
       -0.076 -
         0.14 * run -
         (lean + 0.11 * swim) -
-        0.09 * kick +
+        0.09 * drive +
         0.045 * run * sin(2 * step - 0.92) +
         0.009 * idle * sin(t * 1.92 + 0.6),
       0.019 * sin(t * 0.94) * idle - 0.177 * wave * run * free + 0.24 * turn,
@@ -187,7 +190,7 @@ export function animateRig({ body, hips, spine, head, sides }) {
     )
     if (swim > 0)
       invSpine.copy(hips.quaternion).multiply(spine.quaternion).invert()
-    flexHat(dt, t, step, run, turn, kick, dx, dz)
+    flexHat(dt, t, step, run, turn, drive, dx, dz)
     for (const { s, arm, elbow, thigh, knee, foot } of sides) {
       const stride = wave * s * run
       const swing = Math.max(0, s * cos(step - 0.08)) * run
