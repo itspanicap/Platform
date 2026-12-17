@@ -122,8 +122,8 @@
     width: 1.04em;
     aspect-ratio: 1;
     background: #202024;
-    border-radius: 40%;
-    corner-shape: squircle;
+    border-radius: 50%;
+    corner-shape: round;
     display: grid;
     place-items: center;
   }

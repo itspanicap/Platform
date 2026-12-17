@@ -470,7 +470,8 @@ let x = 0,
   t = 0,
   stepIndex = 0,
   strokeIndex = -1,
-  rippleTimer = 0
+  rippleTimer = 0,
+  wasAirborne = false
 const pivot = vec()
 
 function frame(dt) {
@@ -525,42 +526,49 @@ function frame(dt) {
     flight,
   )
   if (flight.height > 0) {
+    if (!wasAirborne) {
+      audio.jump()
+      wasAirborne = true
+    }
     stepIndex = Math.floor(pose.step / Math.PI)
-  } else if (flight.landed) {
-    audio.foot(wet < 1 ? 'splash' : lawn(x, z) > 0 ? 'grass' : 'step', 1, 0)
-    for (const side of [-1, 1]) {
+  } else {
+    wasAirborne = false
+    if (flight.landed) {
+      audio.foot(wet < 1 ? 'splash' : lawn(x, z) > 0 ? 'grass' : 'step', 0.8, 0)
+      for (const side of [-1, 1]) {
+        fx.footstep(
+          x + 0.16 * side * cos(yaw),
+          z - 0.16 * side * sin(yaw),
+          wet < 1,
+        )
+      }
+    } else if (swim > 0.48) {
+      const stroke = Math.floor((pose.stroke - 0.65) / (2 * Math.PI))
+      if (stroke !== strokeIndex && speed > 0.14) {
+        audio.foot('splash', speed, 0)
+        for (const s of [-1, 1]) {
+          fx.footstep(
+            x + 0.625 * sin(yaw) + s * 0.582 * cos(yaw),
+            z + 0.625 * cos(yaw) - s * 0.582 * sin(yaw),
+            true,
+          )
+        }
+      }
+      strokeIndex = stroke
+    } else if (speed > 0.25 && Math.floor(pose.step / Math.PI) !== stepIndex) {
+      stepIndex = Math.floor(pose.step / Math.PI)
+      const side = stepIndex % 2 ? 0.164 : -0.164
+      audio.foot(
+        wet < 1 ? 'splash' : lawn(x, z) > 0 ? 'grass' : 'step',
+        speed,
+        side,
+      )
       fx.footstep(
-        x + 0.16 * side * cos(yaw),
-        z - 0.16 * side * sin(yaw),
+        x + side * cos(yaw) - 0.18 * sin(yaw),
+        z - side * sin(yaw) - 0.18 * cos(yaw),
         wet < 1,
       )
     }
-  } else if (swim > 0.48) {
-    const stroke = Math.floor((pose.stroke - 0.65) / (2 * Math.PI))
-    if (stroke !== strokeIndex && speed > 0.14) {
-      audio.foot('splash', speed, 0)
-      for (const s of [-1, 1]) {
-        fx.footstep(
-          x + 0.625 * sin(yaw) + s * 0.582 * cos(yaw),
-          z + 0.625 * cos(yaw) - s * 0.582 * sin(yaw),
-          true,
-        )
-      }
-    }
-    strokeIndex = stroke
-  } else if (speed > 0.25 && Math.floor(pose.step / Math.PI) !== stepIndex) {
-    stepIndex = Math.floor(pose.step / Math.PI)
-    const side = stepIndex % 2 ? 0.164 : -0.164
-    audio.foot(
-      wet < 1 ? 'splash' : lawn(x, z) > 0 ? 'grass' : 'step',
-      speed,
-      side,
-    )
-    fx.footstep(
-      x + side * cos(yaw) - 0.18 * sin(yaw),
-      z - side * sin(yaw) - 0.18 * cos(yaw),
-      wet < 1,
-    )
   }
   rippleTimer -= dt
   if (flight.height === 0 && wet < 0.97 && rippleTimer < 0) {
@@ -655,6 +663,7 @@ function resetWorld() {
   samples = elapsed = t = 0
   yaw = -0.47
   strokeIndex = -1
+  wasAirborne = false
   jump.reset()
   fx.reset()
 }
@@ -665,6 +674,7 @@ export function setPlaying(active, { silentConnect = false } = {}) {
   canvas.dispatchEvent(new Event('suspendinput'))
   audio.restorePreference()
   sdk.pause(!active)
+  if (!active) audio.stopAll()
   if (running === active) return Promise.resolve(true)
   if (active) input.configure('jump')
   running = active

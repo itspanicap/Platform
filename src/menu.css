@@ -384,7 +384,9 @@ nav,
   transform: scale(0.92);
   transition:
     opacity 0.6s,
-    transform 0.85s var(--spring);
+    transform 0.85s var(--spring),
+    bottom 0.34s var(--ease),
+    height 0.34s var(--ease);
 }
 #stage canvas.ready {
   opacity: 1;
@@ -1175,11 +1177,13 @@ nav,
   position: absolute;
   right: var(--right);
   top: calc(var(--t) + (var(--bar) - var(--icon)) / 2);
-  width: var(--icon);
-  height: var(--icon);
+  width: calc(var(--icon) * 1.22);
+  height: calc(var(--icon) * 1.22);
   padding: 0;
-  font-size: calc(var(--icon) * 0.33);
-  background: #ffffff20;
+  border-radius: 50%;
+  corner-shape: round;
+  font-size: calc(var(--icon) * 0.4);
+  background: #202024;
 }
 #pauseSettings svg,
 #settings svg {
@@ -1599,7 +1603,10 @@ nav,
   z-index: 1;
   bottom: 0;
   left: 50%;
-  transform: translateX(-50%);
+  transform: translateX(-50%) translateY(0.55em) scale(0.94);
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
   background: #25252a;
   padding: 0.24em;
   display: flex;
@@ -1607,9 +1614,20 @@ nav,
   corner-shape: round;
   font-size: min(1.48cqw, 3.1cqh);
   box-shadow: 0 0.2em 0.8em #0003;
+  transition:
+    opacity 0.24s var(--ease),
+    transform 0.3s var(--ease),
+    visibility 0s 0.24s;
 }
-#lobby:not(.dressing) #phone-placement {
-  display: none;
+#lobby.dressing #phone-placement.visible {
+  opacity: 1;
+  pointer-events: auto;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0) scale(1);
+  transition:
+    opacity 0.26s var(--ease),
+    transform 0.34s var(--spring),
+    visibility 0s;
 }
 #lobby #phone-placement button {
   padding: 0.5em 1em;
@@ -1624,7 +1642,7 @@ nav,
   background: #9168f5;
   color: white;
 }
-#lobby.dressing #stage:has(#phone-placement:not([hidden])) canvas {
+#lobby.dressing #stage:has(#phone-placement.visible) canvas {
   bottom: 11%;
   height: 78%;
 }
@@ -1635,12 +1653,19 @@ nav,
     padding: 1.45em;
   }
   #chat:not(.compact) {
-    font-size: clamp(12.5px, 1.05cqw, 15px);
-    width: min(22.5em, 34cqw, calc(var(--vw) - 22px - var(--l) - var(--r)));
+    --tool-inset: calc(min(5.1cqw, 9.2cqh) * 0.45);
+    --chat-left: max(var(--tool-inset), var(--l));
+    left: calc(var(--x) + var(--chat-left));
+    top: calc(
+      var(--y) + max(var(--tool-inset), var(--t)) + min(5cqw, 10.5cqh) +
+        min(1cqw, 1.8cqh)
+    );
+    font-size: clamp(13px, min(1.25cqw, 2.25cqh), 20px);
+    width: min(26em, 38cqw, calc(var(--vw) - var(--chat-left) - var(--r) - 12px));
     height: min(
-      14.5em,
-      36cqh,
-      calc(var(--vh) - min(8cqw, 14cqh) - var(--t) - var(--b))
+      17em,
+      40cqh,
+      calc(var(--vh) - min(10cqw, 18cqh) - var(--t) - var(--b))
     );
   }
 }

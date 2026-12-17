@@ -7,6 +7,7 @@ export const lengths = {
   step: 0.225,
   grass: 0.29,
   splash: 0.55,
+  jump: 0.24,
   wood: 0.49,
   pickup: 0.84,
   land: 0.31,
@@ -73,20 +74,30 @@ export function synthesize(name, variant = 0) {
   const pitch = 0.943 + random() * 0.12
   if (name === 'step' || name === 'grass') {
     const turf = name === 'grass'
-    mode(0, 109 * pitch, 0.42, 0.029, 0.81)
-    mode(0.003, 233 * pitch, 0.135, 0.026, 0.22)
-    noise(0, 65, 520, 0.94, 0.002, 0.028)
-    noise(0.002, 710, turf ? 2900 : 4780, 0.33, 0.001, 0.013)
-    const toe = 0.034 + random() * 0.016
-    mode(toe, 149 * pitch, 0.18, 0.02, 0.41)
-    noise(toe, 160, 1070, 0.58, 0.007, 0.029)
+    mode(0, (turf ? 92 : 104) * pitch, 0.58, 0.032, 0.52, 0.005)
+    mode(0.004, (turf ? 168 : 192) * pitch, 0.24, 0.024, 0.18, 0.005)
+    noise(0, 70, turf ? 420 : 480, 0.34, 0.006, 0.026)
+    const toe = 0.036 + random() * 0.014
+    mode(toe, (turf ? 128 : 142) * pitch, 0.22, 0.022, 0.28, 0.006)
+    noise(toe, 120, turf ? 680 : 760, 0.18, 0.009, 0.024)
     if (turf) {
-      for (let i = 0; i < 19; i++)
-        noise(0.006 + random() * 0.106, 1120, 2300 + random() * 5640, 0.112, 0.003, 0.012)
+      for (let i = 0; i < 6; i++)
+        noise(
+          0.008 + random() * 0.08,
+          380,
+          980 + random() * 620,
+          0.045,
+          0.007,
+          0.018,
+        )
     } else {
-      noise(toe + 0.006, 1600, 4350, 0.098, 0.009, 0.022)
-      mode(0.003, 813 * pitch, 0.048, 0.023, 0.04)
+      noise(toe + 0.004, 420, 1200, 0.05, 0.008, 0.018)
     }
+  }
+  if (name === 'jump') {
+    mode(0, 395 * pitch, 0.62, 0.072, -0.48, 0.005)
+    mode(0.006, 595 * pitch, 0.22, 0.052, -0.36, 0.007)
+    noise(0, 180, 920, 0.15, 0.012, 0.038)
   }
   if (name === 'splash') {
     mode(0, 95, 0.35, 0.055, 0.68)

@@ -6,8 +6,7 @@ export function sound(canvas) {
   let context,
     master,
     muted = localStorage.getItem('deck-muted') === 'true',
-    enabled = true,
-    lastKnock = -1
+    enabled = true
   const button = document.querySelector('#mute')
   const samples = new Map(),
     voices = new Set()
@@ -25,18 +24,9 @@ export function sound(canvas) {
   // Warm the cache a single effect at a time between frames. A sound may
   // still be requested before its idle turn, e.g. on a fast first pickup.
   function prepare() {
-    const queue = [
-      'step',
-      'pickup',
-      'land',
-      'wood',
-      'chime',
-      'splash',
-      'send',
-      'grass',
-    ]
-    for (let i = 1; i < 4; i++) queue.push('step', 'wood', 'grass', 'splash')
-    queue.push('land')
+    const queue = ['step', 'grass', 'splash', 'jump']
+    for (let i = 1; i < 4; i++) queue.push('step', 'grass', 'splash')
+    queue.push('jump')
     const seen = {}
     const idle =
       window.requestIdleCallback?.bind(window) ?? ((fn) => setTimeout(fn, 60))
@@ -93,6 +83,8 @@ export function sound(canvas) {
   })
   canvas.addEventListener('pointerdown', unlock)
   canvas.addEventListener('pointerup', unlock)
+  const gameShell = canvas.closest('#game')
+  if (gameShell) gameShell.addEventListener('pointerdown', unlock, { passive: true })
   addEventListener('keydown', (e) => {
     if (
       canvas.closest('[hidden],[inert]') ||
@@ -143,35 +135,28 @@ export function sound(canvas) {
       const water = surface === 'splash'
       play(
         surface,
-        (water ? 0.285 : 0.174) * (0.44 + 0.56 * speed),
+        (water ? 0.165 : 0.105) * (0.46 + 0.54 * speed),
         vary(),
-        side * 0.42,
+        side * 0.35,
         4,
       )
     },
-    impact(force, x, z) {
-      if (!context || force < 1.05 || context.currentTime - lastKnock < 0.066)
-        return
-      const dist = Math.hypot(x, z)
-      if (dist > 9) return
-      lastKnock = context.currentTime
-      play(
-        'wood',
-        Math.min(0.63, 0.12 + 0.1 * force) / (1 + 0.066 * dist * dist),
-        vary(),
-        x / 5,
-        4,
-      )
+    jump() {
+      play('jump', 0.145, 0.96 + 0.08 * Math.random(), 0, 2)
     },
-    pickup(count) {
-      play('pickup', 0.36, 2 ** ([0, 3, 5, 7, 10][count - 1] / 12))
+    stopAll() {
+      if (!context) return
+      for (const voice of voices) {
+        try {
+          voice.stop(context.currentTime + 0.04)
+        } catch {
+          // Ignore already stopped voice.
+        }
+      }
     },
-    send() {
-      play('send', 0.176, vary())
-    },
-    land(last) {
-      play('land', 0.25, vary(), 0, 2)
-      if (last) play('chime', 0.394)
-    },
+    impact() {},
+    pickup() {},
+    send() {},
+    land() {},
   }
 }

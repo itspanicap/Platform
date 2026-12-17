@@ -49,7 +49,7 @@ document
 const setLanguage = bindLanguage($('#app'))
 setupDisplay()
 initChat()
-menuSounds()
+const uiAudio = menuSounds()
 document.addEventListener('contextmenu', (e) => {
   if (e.target.closest('#app img, #reward, #shelf, .cover, .coins'))
     e.preventDefault()
@@ -153,6 +153,7 @@ async function navigate(next) {
     if (ticket !== transition) return
     try {
       if (next === 'play') {
+        uiAudio.playEnter()
         moduleGame = await import('./lake.js')
         if (ticket !== transition) return
         game.hidden = false
@@ -161,10 +162,12 @@ async function navigate(next) {
         await Promise.all([delay(350), ready])
       } else {
         moduleGame?.setPlaying(false)
+        uiAudio.playExit()
         game.hidden = true
         lobby.hidden = false
         refreshSettings()
         refreshOnlineCounts()
+        uiAudio.setLobbyMusic(true)
       }
     } catch (error) {
       console.error(error)
@@ -274,7 +277,9 @@ let activeCategory
 let dismissFit
 function syncShelf() {
   const { fitting, outfit } = shop
-  placement.hidden = !outfit.audio
+  const showPhones = !!outfit.audio && activeCategory === 'glasses'
+  placement.classList.toggle('visible', showPhones)
+  placement.inert = !showPhones
   if (outfit.audio) {
     placement.setAttribute('aria-label', t('Положение наушников'))
     for (const [i, button] of Array.from(placement.children).entries()) {
@@ -353,6 +358,7 @@ for (const category of categories) {
     if (shelf.hidden) {
       activeCategory = filter
       shelf.replaceChildren()
+      syncShelf()
       return
     }
     if (filter === 'backpack') shop.cancel()
@@ -430,6 +436,7 @@ for (const [id, key] of [
   $(id).onclick = () => {
     localStorage.setItem(key, localStorage.getItem(key) !== 'true')
     if (route === 'play') moduleGame.refreshSound()
+    if (key === 'deck-ui-muted') uiAudio.refresh()
     refreshSettings()
   }
 }
@@ -534,7 +541,39 @@ $('#watch').onclick = async () => {
   viewing = null
   offer(shop.waitSeconds && result !== 'rewarded' ? 'idle' : result)
 }
-$('#pauseSettings').onclick = () => showPanel('settings', true)
+let switchingPause = false
+async function switchPausePanel(mode) {
+  if (closing || switchingPause || panel.hidden) return
+  const dialog = $('#profile dialog')
+  const animate = !matchMedia('(prefers-reduced-motion: reduce)').matches
+  const dir = mode === 'settings' ? 1 : -1
+  switchingPause = true
+  dialog.inert = true
+  if (animate) {
+    await dialog.animate(
+      [
+        { opacity: 1, transform: 'none' },
+        { opacity: 0, transform: `translateX(${-dir * 0.65}em) scale(.975)` },
+      ],
+      { duration: 115, easing: 'ease-in' },
+    ).finished
+  }
+  dialog.inert = false
+  switchingPause = false
+  if (panel.hidden || closing || route !== 'play') return
+  showPanel(mode, true)
+  if (mode === 'exit') $('#pauseSettings').focus()
+  if (animate) {
+    dialog.animate(
+      [
+        { opacity: 0, transform: `translateX(${dir * 0.65}em) scale(.975)` },
+        { opacity: 1, transform: 'none' },
+      ],
+      { duration: 205, easing: 'cubic-bezier(.2,.75,.25,1)' },
+    )
+  }
+}
+$('#pauseSettings').onclick = () => switchPausePanel('settings')
 function showPanel(mode, switching = false) {
   if (closing || (!panel.hidden && !switching)) return
   const settings = mode === 'settings'
@@ -569,7 +608,10 @@ function showPanel(mode, switching = false) {
     offer()
     $(shop.waitSeconds ? '#skip' : '#watch').focus()
   } else if (exit) {
-    if (!switching) moduleGame.confirmExit()
+    if (!switching) {
+      moduleGame.confirmExit()
+      uiAudio.playExitOpen()
+    }
     $('#stay').focus()
   } else if (disconnected) {
     moduleGame?.confirmExit()
@@ -601,11 +643,9 @@ $('#upgrade').onclick = () => {
   location.replace(url.href)
 }
 async function closeProfile(resume = true) {
-  if (panel.hidden || closing) return
+  if (panel.hidden || closing || switchingPause) return
   if (resume && route === 'play' && !$('#preferences').hidden) {
-    showPanel('exit', true)
-    $('#pauseSettings').focus()
-    return
+    return switchPausePanel('exit')
   }
   closing = true
   clearTimeout(countdown)
