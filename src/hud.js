@@ -1,3 +1,4 @@
+import { t } from './i18n.js'
 import { viewport } from './display.js'
 import icons from './hud.webp?inline'
 import latin from '@fontsource/montserrat/files/montserrat-latin-900-normal.woff2?inline'
@@ -91,18 +92,18 @@ export function hud(limit) {
       ? types
           .map(
             (name, id) =>
-              `<article>${parcel(id, !totals[id])}<span class="outline">${name}</span><strong class="outline">×${totals[id]}</strong></article>`,
+              `<article>${parcel(id, !totals[id])}<span class="outline">${t(name)}</span><strong class="outline">×${totals[id]}</strong></article>`,
           )
           .join('')
       : goals
           .map(
             ([name, value, target], index) =>
-              `<article class="${value >= target ? 'complete' : ''}"><b class="sprite ${['star', 'p0', 'book'][index]}"></b><span>${name}</span><strong class="outline">${value >= target ? 'Готово' : value + ' / ' + target}</strong><div class="track"><i style="width:${Math.min(100, (value / target) * 100)}%"></i></div></article>`,
+              `<article class="${value >= target ? 'complete' : ''}"><b class="sprite ${['star', 'p0', 'book'][index]}"></b><span>${t(name)}</span><strong class="outline">${value >= target ? t('Готово') : value + ' / ' + target}</strong><div class="track"><i style="width:${Math.min(100, (value / target) * 100)}%"></i></div></article>`,
           )
           .join('')
     overlay.querySelector('footer').textContent = album
-      ? 'Отнеси подарки в белый круг. За каждый получишь звезду!'
-      : 'Цели на эту игру'
+      ? t('Отнеси подарки в белый круг. За каждый получишь звезду!')
+      : t('Цели на эту игру')
     overlay.hidden = false
     if (!reducedMotion.matches) {
       overlay.animate([{ opacity: 0 }, { opacity: 1 }], {
@@ -151,7 +152,12 @@ export function hud(limit) {
     if (e.target === overlay) hide()
   }
   addEventListener('keydown', (e) => {
-    if (!overlay.closest('[hidden]') && e.key === 'Escape') hide()
+    if (
+      !e.defaultPrevented &&
+      !overlay.closest('[hidden],[inert]') &&
+      e.key === 'Escape'
+    )
+      hide()
   })
   let previous = 0
   return {

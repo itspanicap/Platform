@@ -59,6 +59,9 @@ export function lifecycle(setAudio = () => {}) {
       ad = value
       sync()
     },
+    get canPlayUI() {
+      return audioAllowed && !blurred && !hostedPause && !ad
+    },
     get suspended() {
       return paused || blurred || hostedPause || ad
     },

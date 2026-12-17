@@ -1,3 +1,6 @@
+import { bindLanguage, language, t, number } from './i18n.js'
+import { initChat, closeChat } from './chat.js'
+import { menuSounds } from './menu-sound.js'
 import { ads, standalone } from './ads.js'
 import { platform } from './platform.js'
 import { items, colors, shop } from './wardrobe.js'
@@ -34,7 +37,14 @@ const icon = (k) =>
 document
   .querySelectorAll('[data-icon]')
   .forEach((b) => b.insertAdjacentHTML('afterbegin', icon(b.dataset.icon)))
+const setLanguage = bindLanguage($('#app'))
 setupDisplay()
+initChat()
+menuSounds()
+document.addEventListener('contextmenu', (e) => {
+  if (e.target.closest('#app img, #reward, #shelf, .cover, .coins'))
+    e.preventDefault()
+})
 document.querySelectorAll('#app button').forEach((button) => {
   button.tabIndex = -1
 })
@@ -68,14 +78,14 @@ function render(favorites) {
   $('#all').ariaPressed = !favorites
   $('#fav').ariaPressed = favorites
   $('nav').classList.toggle('favorites', favorites)
-  $('h1').textContent = favorites ? 'Избранное' : 'Все игры'
+  $('h1').textContent = favorites ? t('Избранное') : t('Все игры')
   $('h1').dataset.count = favorites ? liked.size : games.length
   grid.replaceChildren()
   games.forEach(([title, n], i) => {
     if (favorites && !liked.has(i)) return
     const card = document.createElement('article')
     card.style.setProperty('--delay', grid.childElementCount * 55 + 'ms')
-    card.innerHTML = `<button tabindex="-1" class="game"><div class="cover"><span class="art" style="background-image:url(./${i}.webp)"></span>${icon('play')}</div><strong>${title}</strong><small>${n.toLocaleString('ru-RU')} онлайн</small></button><button tabindex="-1" class="like" aria-label="В избранное — ${title}" aria-pressed="${liked.has(i)}">${icon('heart')}</button>`
+    card.innerHTML = `<button tabindex="-1" class="game"><div class="cover"><span class="art" style="background-image:url(./${i}.webp)"></span>${icon('play')}</div><strong>${title}</strong><small>${number(n)} ${t('онлайн')}</small></button><button tabindex="-1" class="like" aria-label="${t('В избранное')} — ${title}" aria-pressed="${liked.has(i)}">${icon('heart')}</button>`
     const button = card.firstElementChild
     let pressedAt = null
     button.onpointerdown = (e) => {
@@ -97,7 +107,9 @@ function render(favorites) {
   })
   if (!grid.children.length)
     grid.innerHTML =
-      '<p>Нажмите на сердечко на обложке, чтобы добавить игру в избранное.</p>'
+      '<p>' +
+      t('Нажмите на сердечко на обложке, чтобы добавить игру в избранное.') +
+      '</p>'
 }
 const delay = (ms) => new Promise((r) => setTimeout(r, ms))
 let route = '',
@@ -111,6 +123,7 @@ function go(next) {
 async function navigate(next) {
   const ticket = ++transition
   const previous = route
+  closeChat()
   route = next
   shop.cancel()
   closeProfile(false)
@@ -131,7 +144,7 @@ async function navigate(next) {
         moduleGame?.setPlaying(false)
         game.hidden = true
         lobby.hidden = false
-        audio()
+        refreshSettings()
       }
     } catch (error) {
       console.error(error)
@@ -140,7 +153,9 @@ async function navigate(next) {
       history.replaceState(null, '', location.pathname)
       next = route = ''
       alert(
-        'Не удалось запустить игру. Проверьте подключение и поддержку WebGL 2.',
+        t(
+          'Не удалось запустить игру. Проверьте подключение и поддержку WebGL 2.',
+        ),
       )
     }
     if (ticket !== transition) return
@@ -175,43 +190,47 @@ $('#all').onclick = () => go('')
 $('#fav').onclick = () => go('favorites')
 $('#hanger').onclick = () => go('wardrobe')
 addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape') return
+  if (e.key !== 'Escape' || e.defaultPrevented) return
   if (!$('#profile').hidden) closeProfile()
   else if (shop.fitting) shop.cancel()
   else if (route === 'wardrobe') back()
 })
 const shelf = $('#shelf')
 const palette = $('#palette')
-for (const [key, title] of [
-  ['skin', 'Цвет кожи'],
-  ['hairColor', 'Цвет волос'],
-]) {
-  const group = document.createElement('section')
-  group.innerHTML = '<h2>' + title + '</h2><div></div>'
-  const row = group.lastChild
-  colors[key].forEach((hex, i) => {
-    const swatch = document.createElement('button')
-    swatch.tabIndex = -1
-    swatch.style.setProperty(
-      '--delay',
-      (i % 9) * 15 + Math.floor(i / 9) * 35 + 'ms',
-    )
-    swatch.style.backgroundColor = '#' + hex
-    swatch.setAttribute('aria-label', title + ' #' + hex)
-    swatch.ariaPressed = shop.outfit[key] === hex
-    swatch.onclick = () => {
-      row.querySelector('[aria-pressed=true]').ariaPressed = false
-      swatch.ariaPressed = true
-      shop.recolor(key, hex)
-    }
-    row.append(swatch)
-  })
-  palette.append(group)
+function buildPalette() {
+  palette.replaceChildren()
+  for (const [key, label] of [
+    ['skin', 'Цвет кожи'],
+    ['hairColor', 'Цвет волос'],
+  ]) {
+    const title = t(label)
+    const group = document.createElement('section')
+    group.innerHTML = '<h2>' + title + '</h2><div></div>'
+    const row = group.lastChild
+    colors[key].forEach((hex, i) => {
+      const swatch = document.createElement('button')
+      swatch.tabIndex = -1
+      swatch.style.setProperty(
+        '--delay',
+        (i % 9) * 15 + Math.floor(i / 9) * 35 + 'ms',
+      )
+      swatch.style.backgroundColor = '#' + hex
+      swatch.setAttribute('aria-label', title + ' #' + hex)
+      swatch.ariaPressed = shop.outfit[key] === hex
+      swatch.onclick = () => {
+        row.querySelector('[aria-pressed=true]').ariaPressed = false
+        swatch.ariaPressed = true
+        shop.recolor(key, hex)
+      }
+      row.append(swatch)
+    })
+    palette.append(group)
+  }
 }
-
+buildPalette()
 const wallet = $('#wallet')
 shop.watch(() => {
-  wallet.textContent = shop.balance.toLocaleString('ru-RU')
+  wallet.textContent = number(shop.balance)
   wallet.setAttribute('aria-label', shop.balance + ' Meow Coins')
 })
 $('#buy').onclick = shop.buy
@@ -230,7 +249,10 @@ function syncShelf() {
   } else if (!bar.hidden && !dismissFit) {
     bar.inert = true
     dismissFit = bar.animate(
-      [{ opacity: 1 }, { opacity: 0, transform: 'translateY(-6px) scale(.94)' }],
+      [
+        { opacity: 1 },
+        { opacity: 0, transform: 'translateY(-6px) scale(.94)' },
+      ],
       matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 180,
     )
     dismissFit.onfinish = () => {
@@ -243,7 +265,14 @@ function syncShelf() {
     $('#buy .coins').textContent = fitting.price
     $('#buy').setAttribute(
       'aria-label',
-      'Купить «' + fitting.name + '» за ' + fitting.price + ' Meow Coins',
+      t('Купить') +
+        ' «' +
+        t(fitting.name) +
+        '» ' +
+        t('за') +
+        ' ' +
+        fitting.price +
+        ' Meow Coins',
     )
   }
   for (const card of shelf.children) {
@@ -280,7 +309,7 @@ for (const category of categories) {
       card.tabIndex = -1
       card.dataset.slot = slot
       card.dataset.id = id
-      card.title = name
+      card.title = t(name)
       if (!shop.owns(id)) {
         const cost = document.createElement('span')
         cost.className = 'coins'
@@ -288,7 +317,7 @@ for (const category of categories) {
         card.append(cost)
         card.setAttribute(
           'aria-label',
-          'Примерить «' + name + '», ' + price + ' Meow Coins',
+          t('Примерить') + ' «' + t(name) + '», ' + price + ' Meow Coins',
         )
       }
       card.style.setProperty('--delay', shelf.childElementCount * 28 + 'ms')
@@ -301,16 +330,51 @@ for (const category of categories) {
   }
 }
 categories[0].click()
-function audio(toggle) {
-  let muted = localStorage.getItem('deck-muted') === 'true'
-  if (toggle) localStorage.setItem('deck-muted', (muted = !muted))
-  $('#sound').innerHTML = icon(muted ? 'mute' : 'sound')
-  $('#sound').ariaPressed = !muted
+function refreshSettings() {
+  const mode = localStorage.getItem('deck-mode') || 'jump'
+  for (const b of document.querySelectorAll('[data-mode]'))
+    b.ariaPressed = b.dataset.mode === mode
+  for (const b of document.querySelectorAll('[data-lang]'))
+    b.ariaPressed = b.dataset.lang === language
+  $('#modeHint').textContent =
+    mode === 'classic'
+      ? t(
+          'Двигайся касанием в любой части поля или клавишами WASD и стрелками.',
+        )
+      : t(
+          'Двигайся слева, прыгай справа. На клавиатуре — WASD или стрелки и пробел.',
+        )
+  $('#sound').ariaChecked = localStorage.getItem('deck-muted') !== 'true'
+  $('#soundsUI').ariaChecked = localStorage.getItem('deck-ui-muted') !== 'true'
 }
-$('#sound').onclick = () => audio(true)
-audio()
+for (const [id, key] of [
+  ['#sound', 'deck-muted'],
+  ['#soundsUI', 'deck-ui-muted'],
+]) {
+  $(id).onclick = () => {
+    localStorage.setItem(key, localStorage.getItem(key) !== 'true')
+    refreshSettings()
+  }
+}
+for (const button of document.querySelectorAll('[data-mode]'))
+  button.onclick = () => {
+    localStorage.setItem('deck-mode', button.dataset.mode)
+    refreshSettings()
+  }
+for (const button of document.querySelectorAll('[data-lang]'))
+  button.onclick = () => {
+    setLanguage(button.dataset.lang)
+    refreshSettings()
+    $('#profile dialog').setAttribute('aria-label', t('Настройки'))
+    render($('#fav').ariaPressed === 'true')
+    buildPalette()
+    $('.categories [aria-pressed=true]').onclick()
+    wallet.textContent = number(shop.balance)
+  }
+$('#settings').onclick = () => showPanel('settings')
+$('#settingsDone').onclick = () => closeProfile()
 const name = $('#nick span'),
-  input = $('form input')
+  input = $('#profile form input')
 name.textContent = localStorage.getItem('deck-name') || 'Player_01'
 const panel = $('#profile')
 let closing = false
@@ -323,20 +387,20 @@ function offer(status = 'idle') {
   $('#offer').hidden = playing && standalone
   $('#promo').hidden = !$('#offer').hidden
   $('#prompt').textContent = {
-    idle: 'Посмотреть рекламу за монеты?',
-    playing: 'Загружаем рекламу…',
-    rewarded: 'Монеты начислены!',
-    cancelled: 'Просмотр прерван. Попробовать ещё?',
-    failed: 'Реклама пока недоступна. Попробуй позже.',
+    idle: t('Посмотреть рекламу за монеты?'),
+    playing: t('Загружаем рекламу…'),
+    rewarded: t('Монеты начислены!'),
+    cancelled: t('Просмотр прерван. Попробовать ещё?'),
+    failed: t('Реклама пока недоступна. Попробуй позже.'),
   }[status]
-  $('.prize small').textContent = earned ? 'Получено' : 'Получишь'
+  $('.prize small').textContent = earned ? t('Получено') : t('Получишь')
   $('.prize strong').textContent = '+' + coins + ' Meow Coins'
   $('#watch').hidden = playing || earned
   $('#skip').textContent = earned
-    ? 'Готово'
+    ? t('Готово')
     : playing
-      ? 'Закрыть без награды'
-      : 'Отмена'
+      ? t('Закрыть без награды')
+      : t('Отмена')
 }
 $('#watch').onclick = async () => {
   if (viewing || closing) return
@@ -356,22 +420,29 @@ $('#watch').onclick = async () => {
 }
 function showPanel(mode) {
   if (!panel.hidden) return
+  const settings = mode === 'settings'
+  $('#preferences').hidden = !settings
   const exit = mode === 'exit'
   const reward = mode === 'reward'
   $('#leave').hidden = !exit
   $('#reward').hidden = !reward
-  $('form').hidden = exit || reward
+  $('#profile form').hidden = exit || reward || settings
   $('#profile dialog').setAttribute(
     'aria-label',
-    reward
-      ? 'Meow Coins за рекламу'
-      : exit
-        ? 'Выйти из игры?'
-        : 'Сменить никнейм',
+    settings
+      ? t('Настройки')
+      : reward
+        ? t('Meow Coins за рекламу')
+        : exit
+          ? t('Выйти из игры?')
+          : t('Сменить никнейм'),
   )
   panel.hidden = false
   lobby.inert = game.inert = true
-  if (reward) {
+  if (settings) {
+    refreshSettings()
+    $('#settingsDone').focus()
+  } else if (reward) {
     offer()
     $('#watch').focus()
   } else if (exit) {
@@ -386,7 +457,10 @@ function showPanel(mode) {
 $('#earn').onclick = () => showPanel('reward')
 $('#skip').onclick = () => closeProfile()
 $('#nick').onclick = () => showPanel('name')
-$('#home').onclick = () => showPanel('exit')
+$('#home').onclick = () => {
+  closeChat()
+  showPanel('exit')
+}
 async function closeProfile(resume = true) {
   if (panel.hidden || closing) return
   closing = true
@@ -401,7 +475,15 @@ async function closeProfile(resume = true) {
   lobby.inert = game.inert = false
   if (exit && resume && route === 'play') moduleGame.setPlaying(true)
   if (resume)
-    $(!$('#reward').hidden ? '#earn' : exit ? '#home' : '#nick').focus({
+    $(
+      !$('#preferences').hidden
+        ? '#settings'
+        : !$('#reward').hidden
+          ? '#earn'
+          : exit
+            ? '#home'
+            : '#nick',
+    ).focus({
       preventScroll: true,
     })
 }
@@ -413,7 +495,7 @@ $('#cancel').onclick = $('#stay').onclick = () => closeProfile()
 panel.onclick = (e) => {
   if (e.target === panel) closeProfile()
 }
-$('form').onsubmit = (e) => {
+$('#profile form').onsubmit = (e) => {
   e.preventDefault()
   localStorage.setItem('deck-name', (name.textContent = input.value.trim()))
   closeProfile()

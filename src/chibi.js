@@ -223,6 +223,35 @@ export function createChibi() {
   }
   function animate(...args) {
     const pose = hero.animate(...args)
+    const flight = args[8]
+    // Tuck the leading knee on ascent, open out on the way down.
+    // Keep loaded arms stable so the parcel stack follows the hands.
+    if (flight && (flight.height || flight.compression)) {
+      const air = smooth(0, 0.46, flight.height)
+      const fall = 1 - smooth(-4, 2, flight.velocity)
+      const squash = flight.compression
+      const sink = 0.078 * squash
+      hips.position.y -= sink
+      pose.lift -= sink
+      spine.rotation.x += air * (fall * 0.24 - 0.095) + 0.13 * squash
+      head.rotation.x += air * (fall * 0.21 - 0.14)
+      for (const { s, arm, elbow, thigh, knee, foot } of sides) {
+        const lead = s === 1 ? 1 : 0
+        const tuck = (0.26 + 0.76 * lead) * (1 - 0.76 * fall)
+        thigh.rotation.x +=
+          (0.08 - tuck - thigh.rotation.x) * air - 0.54 * squash
+        knee.rotation.x +=
+          (1.03 + 0.25 * lead - 0.68 * fall - knee.rotation.x) * air +
+          1.09 * squash
+        foot.rotation.x += 0.19 * air - 0.55 * squash
+        if (!args[3]) {
+          arm.rotation.z += s * (0.73 + 0.52 * fall) * air
+          arm.rotation.x +=
+            (-0.27 + s * 0.49 * (1 - fall) - arm.rotation.x) * air
+          elbow.rotation.x -= 0.39 * air * (1 - fall)
+        }
+      }
+    }
     for (const { s, arm, thigh } of sides) {
       arm.rotation.z += s * armSpread
       thigh.rotation.z = s * spread

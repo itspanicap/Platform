@@ -1,3 +1,4 @@
+import { jumpMotion } from './jump.js'
 import { hud, greeting } from './hud.js'
 import { neighbor, neighborSite } from './neighbor.js'
 import { sound } from './sound.js'
@@ -62,6 +63,7 @@ const gifts = packages(scene),
   fx = effects(scene),
   depot = pad(scene),
   input = controls(canvas)
+const jump = jumpMotion()
 const friend = neighbor(scene)
 const obstacles = trees.map(([x, z, s]) => [x, z, 0.52 * s + 0.24])
 obstacles.push(
@@ -110,9 +112,9 @@ const target = vec(),
 function frame(dt) {
   t += dt
   clock.value = t
-  const [dx, dz] = input(),
+  const [dx, dz, jumpNow] = input(),
     depth = swimmer(x, z)
-  if (dx || dz) sdk.playing()
+  if (dx || dz || jumpNow) sdk.playing()
   const maxSpeed = 4.56 - depth * 1.93
   vx = damp(vx, maxSpeed * dx, 16, dt)
   vz = damp(vz, maxSpeed * dz, 16, dt)
@@ -139,11 +141,15 @@ function frame(dt) {
   }
   const padDist = Math.hypot(x - delivery.x, z - delivery.z)
   const wet = pond(x, z),
-    swim = swimmer(x, z)
-  const y = -0.23 * (1 - smooth(0.77, 1, wet)) - 0.76 * swim
+    water = swimmer(x, z)
+  const flight = jump.step(dt, jumpNow, depth > 0.3)
+  const swim = water * (1 - smooth(0, 0.5, flight.height))
+  const y = flight.height - 0.23 * (1 - smooth(0.77, 1, wet)) - 0.76 * swim
   hero.body.position.set(x, y, z)
   hero.body.rotation.y = yaw
-  shadow.position.set(x, Math.max(0.012, y + 0.014), z)
+  shadow.position.set(x, 0.014, z)
+  const size = 1 - 0.27 * flight.height
+  shadow.scale.set(0.69 * size, 1, 0.55 * size)
   shadow.visible = wet >= 0.98
   const pose = hero.animate(
     t,
@@ -154,8 +160,19 @@ function frame(dt) {
     (yaw - oldYaw) / Math.max(0.001, dt),
     dt ? (x - beforeX) / dt : vx,
     dt ? (z - beforeZ) / dt : vz,
+    flight,
   )
-  if (swim > 0.48) {
+  if (flight.height > 0) {
+    stepIndex = Math.floor(pose.step / Math.PI)
+  } else if (flight.landed) {
+    audio.foot(wet < 1 ? 'splash' : lawn(x, z) > 0 ? 'grass' : 'step', 1, 0)
+    for (const side of [-1, 1])
+      fx.footstep(
+        x + 0.16 * side * cos(yaw),
+        z - 0.16 * side * sin(yaw),
+        wet < 1,
+      )
+  } else if (swim > 0.48) {
     const stroke = Math.floor((pose.stroke - 0.65) / (2 * Math.PI))
     if (stroke !== strokeIndex && speed > 0.14) {
       audio.foot('splash', speed, 0)
@@ -182,7 +199,7 @@ function frame(dt) {
     )
   }
   rippleTimer -= dt
-  if (wet < 0.97 && rippleTimer < 0) {
+  if (flight.height === 0 && wet < 0.97 && rippleTimer < 0) {
     fx.ripple(x, z)
     rippleTimer = 1.01
   }
@@ -203,7 +220,12 @@ function frame(dt) {
         ((b.phase % 1) - 0.5) * 1.04 + 0.098 * sin(t * 1.5 + b.phase),
         0,
       )
-      if (d < 1.04 && stack.length < capacity && padDist > delivery.r) {
+      if (
+        flight.height < 0.46 &&
+        d < 1.04 &&
+        stack.length < capacity &&
+        padDist > delivery.r
+      ) {
         b.state = 'held'
         b.timer = 0
         stack.push(b)
@@ -269,7 +291,7 @@ function frame(dt) {
   ui.update(stack, done)
   fadeTrees(x, z, dt)
   depot.update(t, dt)
-  physics.update(dt, x, z)
+  physics.update(dt, x, z, flight.height)
   updateDisks()
   fx.update(t, dt, gifts)
   camX = damp(camX, x + 0.114 * vx, 7.4, dt)
@@ -339,6 +361,7 @@ function resetRound() {
     gift.state = 'free'
     gift.timer = 1
   }
+  jump.reset()
   physics.reset()
   depot.reset()
   friend.reset()
@@ -352,6 +375,7 @@ export function setPlaying(active) {
   audio.restorePreference()
   sdk.pause(!active)
   if (running === active) return
+  if (active) input.configure(localStorage.getItem('deck-mode') || 'jump')
   running = active
   if (!active) {
     cancelAnimationFrame(loopId)

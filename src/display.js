@@ -36,7 +36,7 @@ export function setupDisplay() {
       e.isPrimary &&
       e.button === 0 &&
       !document.fullscreenElement &&
-      !e.target.closest('#nick,#profile')
+      !e.target.closest('#nick,#profile,#chat,#chatToggle')
     )
       enter()
   })

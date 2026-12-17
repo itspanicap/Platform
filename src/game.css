@@ -721,3 +721,79 @@
     transform: translateY(0.2em);
   }
 }
+
+/* Shell controls stay interactive above the game's own menus. */
+#game {
+  isolation: isolate;
+}
+#game #tools {
+  z-index: 5;
+  gap: 0.23em;
+}
+#chatToggle svg {
+  width: 56%;
+  height: 56%;
+}
+#game #chatToggle[aria-expanded='true'] {
+  background: #9168f5;
+}
+#game #overlay {
+  z-index: 3;
+}
+#game #stick,
+#game #jump {
+  background: linear-gradient(155deg, #493d69a8, #271e408c);
+  border: max(2px, 0.074em) solid #fffe;
+  border-radius: 50%;
+  box-shadow:
+    0 0.09em 0.26em #201a4530,
+    inset 0 0 0.24em #1a113f40;
+}
+#game #stick i {
+  inset: 24%;
+  background: linear-gradient(150deg, #fff 20%, #e7ddff);
+  box-shadow: 0 0.06em 0.22em #20113752;
+}
+#game #stick:before {
+  content: '';
+  position: absolute;
+  inset: 5%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath fill='none' stroke='%23fff' stroke-width='4.6' stroke-linecap='round' stroke-linejoin='round' d='M43 10l7-6 7 6M43 90l7 6 7-6M10 43l-6 7 6 7M90 43l6 7-6 7'/%3E%3C/svg%3E")
+    center/contain no-repeat;
+}
+#game.split #stick:not(.active) {
+  opacity: 0.78;
+  left: calc(var(--left) + var(--size) * 0.79);
+  top: calc(100% - var(--bottom) - var(--size) * 0.76);
+}
+#game #jump {
+  position: absolute;
+  width: min(19.8cqh, 150px);
+  aspect-ratio: 1;
+  bottom: calc(var(--bottom) + 5cqh);
+  right: calc(var(--right) + 5cqh);
+  display: grid;
+  place-items: center;
+}
+#game #jump:active {
+  background: #8454dbcf;
+  transform: scale(0.92);
+}
+#game #jump svg {
+  width: 60%;
+  height: 60%;
+}
+#game.split #stats {
+  bottom: auto;
+  left: auto;
+  top: var(--top);
+  right: var(--right);
+  display: flex;
+  gap: 0.52em;
+}
+#game #hud[inert] #jump {
+  display: none;
+}
+#game:has(#hud[inert]) #stick {
+  display: none;
+}

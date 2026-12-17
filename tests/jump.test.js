@@ -1,0 +1,51 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { jumpMotion } from '../src/jump.js'
+import { createChibi } from '../src/chibi.js'
+
+test('single ballistic jump has the same apex, no double jump and one landing at different frame rates', () => {
+  for (const fps of [20, 30, 60, 120]) {
+    const flight = jumpMotion()
+    let peak = 0,
+      landings = 0,
+      compression = 0
+    for (let i = 0; i < fps; i++) {
+      const s = flight.step(1 / fps, i === 0 || i === Math.floor(0.4 * fps))
+      peak = Math.max(peak, s.height)
+      compression = Math.max(compression, s.compression)
+      assert.ok(s.height >= 0)
+      if (s.landed) landings++
+    }
+    assert.ok(Math.abs(peak - 7 / 6) < 0.005)
+    assert.equal(landings, 1)
+    assert.ok(compression > 0.9)
+    assert.equal(flight.step(0.01, true, true).height, 0)
+    flight.step(0.01, true)
+    flight.reset()
+    assert.equal(flight.step(0.01, false).height, 0)
+  }
+})
+test('airborne poses unfold on descent and leave loaded arms steady', () => {
+  function pose(velocity, loaded = false) {
+    const hero = createChibi()
+    hero.animate(1, 0.033, 0, loaded, 0, 0, 0, 0, {
+      height: 1,
+      velocity,
+      compression: 0,
+    })
+    const bones = {}
+    hero.body.traverse((o) => {
+      if (o.name) bones[o.name] = o.rotation.toArray().slice(0, 3)
+    })
+    return bones
+  }
+  const rising = pose(4),
+    falling = pose(-4),
+    loaded = pose(4, true),
+    landing = pose(-4, true)
+  const arm = Object.keys(rising).find((k) => k.startsWith('UpperArm'))
+  const knee = Object.keys(rising).find((k) => k.startsWith('Knee'))
+  assert.ok(rising[knee][0] > falling[knee][0])
+  assert.notDeepEqual(rising[arm], falling[arm])
+  assert.deepEqual(loaded[arm], landing[arm])
+})

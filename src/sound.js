@@ -1,3 +1,4 @@
+import { t } from './i18n.js'
 import { rate, synthesize } from './timbres.js'
 
 export function sound(canvas) {
@@ -72,7 +73,10 @@ export function sound(canvas) {
   function sync() {
     const on = enabled && !muted
     button.setAttribute('aria-pressed', String(!on))
-    button.setAttribute('aria-label', on ? 'Выключить звук' : 'Включить звук')
+    button.setAttribute(
+      'aria-label',
+      t(on ? 'Выключить звук' : 'Включить звук'),
+    )
     button.disabled = !enabled
     if (!master) return
     master.gain.setTargetAtTime(on ? 0.76 : 0, context.currentTime, 0.012)
@@ -91,7 +95,8 @@ export function sound(canvas) {
   canvas.addEventListener('pointerup', unlock)
   addEventListener('keydown', (e) => {
     if (
-      canvas.closest('[hidden]') ||
+      canvas.closest('[hidden],[inert]') ||
+      e.target.closest('input') ||
       e.repeat ||
       e.ctrlKey ||
       e.altKey ||
@@ -103,7 +108,7 @@ export function sound(canvas) {
       localStorage.setItem('deck-muted', muted)
       sync()
     }
-    if (/^(Key[WASDM]|Arrow)/.test(e.code)) unlock()
+    if (/^(Key[WASDM]|Arrow|Space)/.test(e.code)) unlock()
   })
   function play(name, volume, pitch = 1, pan = 0, variants = 1) {
     if (!context || !enabled || muted || voices.size >= 22) return

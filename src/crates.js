@@ -131,13 +131,13 @@ export function crates(scene, impact = () => {}) {
   })
   const rotation = new T.Quaternion()
   let accumulator = 0
-  function update(dt, x, z) {
+  function update(dt, x, z, height = 0) {
     accumulator += dt
     while (accumulator >= step) {
       // Kinematic motion sampled at a fixed rate preserves impulses on slow frames.
       const vx = (x - player.position.x) / accumulator,
         vz = (z - player.position.z) / accumulator
-      player.velocity.set(vx, 0, vz)
+      player.velocity.set(vx, (0.49 + height - player.position.y) / accumulator, vz)
       for (const { body } of items) {
         const p = body.position
         if (pond(p.x, p.z) < 0.99 && p.y < 0.82) {

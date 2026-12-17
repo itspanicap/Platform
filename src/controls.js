@@ -34,6 +34,28 @@ export function joystick(ox, oy, radius, width, height) {
 export function controls(canvas) {
   const stick = document.querySelector('#stick'),
     knob = stick.firstElementChild
+  const jump = document.querySelector('#jump')
+  const game = document.querySelector('#game')
+  let split = false,
+    requested = false
+  function blocked() {
+    return (
+      canvas.closest('[inert],[hidden]') ||
+      document.activeElement?.matches('input')
+    )
+  }
+  function configure(mode) {
+    split = mode === 'jump'
+    game.classList.toggle('split', split)
+    jump.hidden = !split
+    reset()
+  }
+  jump.addEventListener('pointerdown', (e) => {
+    if (e.button === 0 && split && !blocked()) requested = true
+  })
+  jump.addEventListener('click', (e) => {
+    if (e.detail === 0 && split && !blocked()) requested = true
+  })
   const keys = new Set(),
     valid = /^(Key[WASD]|Arrow(Up|Down|Left|Right))$/
   let pointer = null,
@@ -45,26 +67,28 @@ export function controls(canvas) {
     pointer = null
     axis = track = null
     stick.classList.remove('active')
+    stick.style.removeProperty('left')
+    stick.style.removeProperty('top')
+    knob.style.transform = ''
     view = viewport()
     const short = Math.min(view.width, view.height)
-    radius = short * 0.108
+    radius = Math.min(short * 0.108, 82)
     stick.style.setProperty('--size', radius * 2 + 'px')
   }
   release()
   function reset() {
     release()
     keys.clear()
+    requested = false
   }
   addEventListener('keydown', (e) => {
-    if (
-      canvas.closest('[hidden]') ||
-      canvas.inert ||
-      !valid.test(e.code) ||
-      e.ctrlKey ||
-      e.metaKey ||
-      e.altKey
-    )
+    if (blocked() || e.ctrlKey || e.metaKey || e.altKey) return
+    if (split && e.code === 'Space') {
+      e.preventDefault()
+      if (!e.repeat) requested = true
       return
+    }
+    if (!valid.test(e.code)) return
     e.preventDefault()
     keys.add(e.code)
   })
@@ -77,9 +101,20 @@ export function controls(canvas) {
   canvas.addEventListener('pointerdown', (e) => {
     if (pointer !== null || e.button !== 0) return
     const [x, y] = gamePoint(e, view)
+    if (split && x > view.width / 2) return
     pointer = e.pointerId
     canvas.setPointerCapture(pointer)
-    track = joystick(x, y, radius, view.width, view.height)
+    // On the visible pad, the rim responds immediately. Outside it the
+    // first touch becomes a floating neutral point, as in classic mode.
+    const anchored =
+      split && Math.hypot(x - stick.offsetLeft, y - stick.offsetTop) <= radius
+    track = joystick(
+      anchored ? stick.offsetLeft : x,
+      anchored ? stick.offsetTop : y,
+      radius,
+      view.width,
+      view.height,
+    )
     move(e)
     stick.classList.add('active')
   })
@@ -88,8 +123,13 @@ export function controls(canvas) {
     axis = track(...gamePoint(e, view))
     stick.style.left = axis.left + 'px'
     stick.style.top = axis.top + 'px'
+    const excursion = split ? 0.63 : 1
     knob.style.transform =
-      'translate(' + axis.knobX + 'px,' + axis.knobY + 'px)'
+      'translate(' +
+      axis.knobX * excursion +
+      'px,' +
+      axis.knobY * excursion +
+      'px)'
   }
   canvas.addEventListener('pointermove', move)
   for (const type of ['lostpointercapture', 'pointerup', 'pointercancel'])
@@ -97,13 +137,17 @@ export function controls(canvas) {
       if (pointer === e.pointerId) release()
     })
   const key = (a, b) => +(keys.has('Key' + a) || keys.has('Arrow' + b))
-  return () => {
+  function sample() {
+    const jumpNow = requested
+    requested = false
     const x = key('D', 'Right') - key('A', 'Left'),
       z = key('S', 'Down') - key('W', 'Up')
     if (x || z) {
       const len = Math.hypot(x, z)
-      return [x / len, z / len]
+      return [x / len, z / len, jumpNow]
     }
-    return axis ? [axis.x, axis.z] : [0, 0]
+    return [axis?.x ?? 0, axis?.z ?? 0, jumpNow]
   }
+  sample.configure = configure
+  return sample
 }
