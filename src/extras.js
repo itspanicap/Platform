@@ -7,7 +7,7 @@ const ink = 0x211e34,
 const sides = [-1, 1]
 
 // Rounded patches and cushioned panels with a flat middle.
-function panel(g, x, y, z, w, h, d, color, p = 0.38) {
+export function panel(g, x, y, z, w, h, d, color, p = 0.38) {
   g.profile(
     [
       [-1, 0.72],
@@ -22,7 +22,7 @@ function panel(g, x, y, z, w, h, d, color, p = 0.38) {
     p,
   )
 }
-function oval(g, x, y, z, w, h, d, color) {
+export function oval(g, x, y, z, w, h, d, color) {
   const radius = Math.max(w, h, d)
   const n = radius < 0.05 ? 8 : radius < 0.14 ? 12 : 20
   const rows = n / 2 + 1
@@ -321,7 +321,19 @@ function straps(g, color) {
   }
 }
 export function isPack(id) {
-  return ['bearpack', 'hike', 'burger', 'arcade', 'jetpack'].includes(id)
+  return [
+    'bearpack',
+    'hike',
+    'burger',
+    'arcade',
+    'jetpack',
+    'wings',
+    'board',
+    'guitar',
+    'cane',
+    'pretzel',
+    'pillow',
+  ].includes(id)
 }
 
 function backpack(g, teddy) {

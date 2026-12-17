@@ -1,4 +1,4 @@
-import { Sculpt, sin, cos, tint, TAU } from './mesh.js'
+import { Sculpt, sin, cos, tint, TAU, signed } from './mesh.js'
 
 const cream = 0xfff6db,
   gold = 0xffbe36,
@@ -8,6 +8,7 @@ const styles = new Map()
 // Anchors are in the hat's local frame. Dress scales and tilts both
 // contact points with the same transform as the fabric.
 const mounts = {
+  ushanka: [0.35, 0.711, 0.14, 0.36],
   beanie: [0.35, 0.751, 0.132, 0.36],
   cap: [0.343, 0.644, 0.135, 0.34],
   bucket: [0.379, 0.664, 0.143, 0.32],
@@ -413,11 +414,108 @@ function bucket(g, frog) {
   }
 }
 
+function ushanka(g) {
+  const denim = 0x38518b,
+    edge = 0x202b55,
+    wool = 0xffefd7
+  g.profile(
+    [
+      [0.39, 0.464, 0.453],
+      [0.39, 0.542, 0.519],
+      [0.443, 0.555, 0.53],
+      [0.692, 0.542, 0.515],
+      [0.767, 0.5, 0.48],
+      [0.814, 0.42, 0.399],
+      [0.834, 0.313, 0.284],
+      [0.838, 0.047, 0.042],
+    ],
+    32,
+    denim,
+    0.78,
+  )
+  // A rippled fur cuff folded up over the forehead.
+  const rows = [
+    [0.403, 0.42, 0.089],
+    [0.412, 0.467, 0.119],
+    [0.456, 0.497, 0.15],
+    [0.574, 0.5, 0.16],
+    [0.652, 0.48, 0.147],
+    [0.693, 0.428, 0.093],
+    [0.702, 0.35, 0.036],
+  ]
+  g.surface(rows.length, 44, (i, a) => {
+    const [y, w, d] = rows[i],
+      x = w * signed(cos(a), 0.84),
+      p = cos(15 * a + i) * 0.009 + 0.005 * sin(9 * a - i)
+    return [
+      x,
+      y + p,
+      0.491 - 1.05 * x * x + (d + p) * sin(a),
+      tint(wool, 0.93 + 6 * p),
+    ]
+  })
+  for (const s of [-1, 1]) {
+    g.sweep(
+      [
+        [s * 0.556, 0.482, 0, 0.292, 0.086],
+        [s * 0.572, 0.358, 0.011, 0.272, 0.092],
+        [s * 0.581, 0.116, 0.045, 0.208, 0.092],
+        [s * 0.588, -0.042, 0.078, 0.161, 0.086],
+        [s * 0.587, -0.103, 0.086, 0.094, 0.065],
+        [s * 0.587, -0.114, 0.091, 0.045, 0.038],
+      ],
+      14,
+      denim,
+      [0, 0, 1],
+    )
+    for (let i = 0; i <= 7; i++) {
+      const t = i / 7
+      g.organic(
+        s * (0.531 + 0.051 * t),
+        0.433 - 0.506 * t,
+        0.267 + 0.03 * sin(4 * t) - 0.092 * t,
+        0.081,
+        0.094,
+        0.083,
+        wool,
+        8,
+        5,
+        0.122,
+      )
+    }
+    g.sweep(
+      [
+        [s * 0.59, -0.074, 0.084, 0.018],
+        [s * 0.606, -0.182, 0.062, 0.016],
+        [s * 0.581, -0.25, 0.094, 0.016],
+      ],
+      7,
+      edge,
+    )
+    g.organic(s * 0.581, -0.265, 0.094, 0.064, 0.067, 0.062, wool, 10, 6, 0.16)
+  }
+  // Embroidered eight-point snowflake.
+  for (let i = 0; i < 8; i++) {
+    const a = (i * TAU) / 8
+    g.sweep(
+      [
+        [0, 0.553, 0.655, 0.013],
+        [0.068 * cos(a), 0.553 + 0.068 * sin(a), 0.659, 0.014],
+        [0.094 * cos(a), 0.553 + 0.094 * sin(a), 0.65, 0.004],
+      ],
+      6,
+      denim,
+      [0, 0, 1],
+    )
+  }
+}
+
 export function headwear(id) {
   if (!styles.has(id)) {
     const g = new Sculpt()
     if (id === 'beanie') beanie(g)
     else if (id === 'cap') cap(g)
+    else if (id === 'ushanka') ushanka(g)
     else if (id === 'noir') fedora(g)
     else bucket(g, id === 'frog')
     // Add rise above the band without moving the opening.

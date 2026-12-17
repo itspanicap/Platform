@@ -49,10 +49,10 @@ try {
   }, ids)
   if (errors.length) throw new Error(errors.join('\n'))
   await Promise.all(
-    cards.map(({ id, webp }) =>
+    cards.map(({ id, frames }) =>
       writeFile(
         new URL('../src/previews/' + id + '.webp', import.meta.url),
-        Buffer.from(webp, 'base64'),
+        encodeCard(frames),
       ),
     ),
   )
@@ -60,4 +60,47 @@ try {
 } finally {
   await browser?.close()
   await server.close()
+}
+
+// Animated WebP with independent transparent frames. Keep card rendering
+// offline and avoid a second WebGL context in the wardrobe.
+function encodeCard(frames) {
+  const images = frames.map((frame) => Buffer.from(frame, 'base64'))
+  if (images.length === 1) return images[0]
+  function chunk(tag, data) {
+    const header = Buffer.alloc(8)
+    header.write(tag)
+    header.writeUInt32LE(data.length, 4)
+    return Buffer.concat([header, data, Buffer.alloc(data.length % 2)])
+  }
+  const header = Buffer.from(images[0].subarray(20, 30))
+  header[0] = 0x12
+  const body = Buffer.concat([
+    Buffer.from('WEBP'),
+    chunk('VP8X', header),
+    chunk('ANIM', Buffer.alloc(6)),
+    ...images.map((frame) => {
+      if (frame.toString('ascii', 12, 16) !== 'VP8X')
+        throw new Error('Expected a transparent WebP')
+      const rect = Buffer.alloc(16)
+      header.copy(rect, 6, 4, 10)
+      rect.writeUIntLE(63, 12, 3)
+      rect[15] = 2
+      // ICC profiles written by some browsers are not valid inside ANMF.
+      const payload = [rect]
+      for (let offset = 30; offset < frame.length;) {
+        const length = frame.readUInt32LE(offset + 4)
+        const end = offset + 8 + length + (length % 2)
+        if (
+          ['ALPH', 'VP8 ', 'VP8L'].includes(
+            frame.toString('ascii', offset, offset + 4),
+          )
+        )
+          payload.push(frame.subarray(offset, end))
+        offset = end
+      }
+      return chunk('ANMF', Buffer.concat(payload))
+    }),
+  ])
+  return chunk('RIFF', body)
 }

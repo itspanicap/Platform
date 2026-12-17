@@ -1,3 +1,4 @@
+import { clock } from './mesh.js'
 import { isPack } from './extras.js'
 import * as T from 'three'
 import { watchOutfit, shop } from './wardrobe.js'
@@ -26,9 +27,11 @@ const haircutHeight = {
   tails: 3.01,
 }
 let targetHeight,
-  viewFromBack = false
+  viewFromBack = false,
+  widthNeeded = 0
 watchOutfit((look) => {
   hero.dress(look)
+  widthNeeded = look.bag === 'wings' ? 3.2 : look.pet ? 2.8 : 0
   viewFromBack = isPack(shop.fitting?.id)
   targetHeight =
     look.hat === 'hat'
@@ -40,6 +43,12 @@ watchOutfit((look) => {
           look.ears ? (look.hat ? 3.54 : 3.16) : 0,
           haircutHeight[look.hair] ?? 2.62,
         )
+  if (look.ears === 'sparks')
+    targetHeight = Math.max(
+      targetHeight,
+      look.hat ? 4 : look.hair ? 3.73 : 3.39,
+    )
+  if (look.pet) targetHeight = Math.max(targetHeight, 3)
 })
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const sun = new T.DirectionalLight(0xffedbd, 2.46)
@@ -149,11 +158,11 @@ function loop(now) {
   const dt = Math.min(0.065, (now - last) / 1000)
   last = now
   time += dt
-  if (frameHeight !== targetHeight) {
-    const snap = reduced.matches || Math.abs(frameHeight - targetHeight) < 0.002
-    frame(
-      snap ? targetHeight : T.MathUtils.damp(frameHeight, targetHeight, 13, dt),
-    )
+  clock.value = reduced.matches ? 0 : time
+  const goal = Math.max(targetHeight, widthNeeded / aspect)
+  if (frameHeight !== goal) {
+    const snap = reduced.matches || Math.abs(frameHeight - goal) < 0.002
+    frame(snap ? goal : T.MathUtils.damp(frameHeight, goal, 13, dt))
   }
   const faceFront =
     lobby.classList.contains('dressing') && faceTab.ariaPressed === 'true'

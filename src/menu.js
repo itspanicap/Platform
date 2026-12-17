@@ -3,7 +3,14 @@ import { initChat, closeChat } from './chat.js'
 import { menuSounds } from './menu-sound.js'
 import { ads, standalone } from './ads.js'
 import { platform } from './platform.js'
-import { colors, shop, adCoins, grantAd } from './wardrobe.js'
+import {
+  variants,
+  variantCard,
+  colors,
+  shop,
+  adCoins,
+  grantAd,
+} from './wardrobe.js'
 import { scrollPane } from './scroll.js'
 import '@fontsource-variable/nunito'
 import { setupDisplay, watchEditor } from './display'
@@ -21,7 +28,11 @@ const $ = (s) => document.querySelector(s)
   const url = new URL(location.href)
   if (url.searchParams.has('v')) {
     url.searchParams.delete('v')
-    history.replaceState(history.state, '', url.pathname + url.search + url.hash)
+    history.replaceState(
+      history.state,
+      '',
+      url.pathname + url.search + url.hash,
+    )
   }
 }
 const paths = {
@@ -290,28 +301,84 @@ shop.watch((look) => {
 $('#buy').onclick = shop.buy
 $('#cancel-fit').onclick = shop.cancel
 
-const placement = document.createElement('div')
-placement.id = 'phone-placement'
-placement.setAttribute('role', 'group')
-$('#stage').append(placement)
-for (const onNeck of [false, true]) {
-  const button = document.createElement('button')
-  button.onclick = () => shop.placePhones(onNeck)
-  placement.append(button)
-}
 let activeCategory
 let dismissFit
+let expanded
+function previewImage(card, id) {
+  const preview = new URL(`./previews/${id}.webp`, import.meta.url)
+  card.style.setProperty('--item', `url("${preview}")`)
+}
+
+// Move the parent to the start of its row so even the last column can
+// unfold to the right. A marker restores the exact catalogue order.
+function closeVariants() {
+  if (!expanded) return
+  const { card, row, marker } = expanded
+  card.ariaExpanded = false
+  marker.replaceWith(card)
+  row.remove()
+  expanded = null
+}
+function openVariants(card, item) {
+  const { id } = item
+  const { key, options } = variants[id]
+  const row = document.createElement('div')
+  row.className = 'variants'
+  row.setAttribute('role', 'group')
+  row.setAttribute('aria-label', t(item.name))
+  const marker = document.createComment(id)
+  const first =
+    Math.floor(Array.prototype.indexOf.call(shelf.children, card) / 4) * 4
+  shelf.children[first].before(row)
+  card.before(marker)
+  card.ariaExpanded = true
+  row.append(card)
+  expanded = { row, card, marker, item, key }
+  options.forEach(([value, name], i) => {
+    const button = document.createElement('button')
+    button.tabIndex = -1
+    button.style.setProperty('--delay', i * 45 + 'ms')
+    button.textContent = t(name)
+    button.ariaPressed = shop.outfit[key] === value
+    previewImage(button, variantCard(id, i))
+    button.onclick = () => shop.chooseVariant(id, value)
+    row.append(button)
+  })
+  row.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}
+
+function selectCard(card, item) {
+  const wasOpen = expanded?.card === card
+  const changing = expanded || variants[item.id]
+  const positions = new Map()
+  if (changing && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+    for (const node of shelf.querySelectorAll('[data-id]'))
+      positions.set(node, [node.offsetLeft, node.offsetTop])
+  closeVariants()
+  // First tap on a worn item reveals its variants. Second tap removes it.
+  if (!wasOpen && variants[item.id] && shop.outfit[item.slot] === item.id) {
+    if (shop.fitting && shop.fitting.id !== item.id) shop.cancel()
+  } else shop.select(item)
+  if (!wasOpen && variants[item.id]) openVariants(card, item)
+  for (const [node, [x, y]] of positions) {
+    const dx = x - node.offsetLeft,
+      dy = y - node.offsetTop
+    if (dx || dy)
+      node.animate(
+        [{ transform: `translate(${dx}px,${dy}px)` }, { transform: 'none' }],
+        { duration: 280, easing: 'cubic-bezier(.18,.83,.22,1)' },
+      )
+  }
+}
 function syncShelf() {
   const { fitting, outfit } = shop
-  const showPhones = !!outfit.audio && activeCategory === 'glasses'
-  placement.classList.toggle('visible', showPhones)
-  placement.inert = !showPhones
-  if (outfit.audio) {
-    placement.setAttribute('aria-label', t('Положение наушников'))
-    for (const [i, button] of Array.from(placement.children).entries()) {
-      button.textContent = t(i ? 'На шее' : 'На голове')
-      button.ariaPressed = outfit.onNeck === !!i
-    }
+  if (expanded) {
+    const { row, item, key } = expanded
+    if (outfit[item.slot] !== item.id) closeVariants()
+    else
+      variants[item.id].options.forEach(([value], i) => {
+        row.children[i + 1].ariaPressed = outfit[key] === value
+      })
   }
   const bar = $('#fitting')
   if (fitting) {
@@ -357,10 +424,22 @@ function syncShelf() {
   // A purchase in another tab can add a piece while the backpack is open.
   if (activeCategory === 'backpack') {
     const owned = shop.itemsFor('backpack')
-    if (owned.length !== shelf.childElementCount) renderCards(owned)
+    if (owned.length !== shelf.querySelectorAll('[data-id]').length)
+      renderCards(owned)
   }
-  for (const card of shelf.querySelectorAll('button')) {
+  for (const card of shelf.querySelectorAll('[data-id]')) {
     const { id, slot } = card.dataset
+    if (variants[id]) {
+      const { key, options } = variants[id]
+      if (id !== 'phones')
+        previewImage(
+          card,
+          variantCard(
+            id,
+            options.findIndex(([value]) => value === outfit[key]),
+          ),
+        )
+    }
     const trying = fitting?.id === id
     card.ariaPressed = outfit[slot] === id
     card.classList.toggle('trying', trying)
@@ -378,6 +457,7 @@ for (const category of categories) {
     for (const tab of categories) tab.ariaPressed = tab === category
     closet.scrollTop = 0
     resetCloset()
+    closeVariants()
     const filter = category.dataset.icon
     palette.hidden = filter !== 'colors' && filter !== 'face'
     for (const section of palette.children)
@@ -402,6 +482,7 @@ const faceHeadings = {
   moustache: 'Усы и борода',
 }
 function renderCards(list) {
+  closeVariants()
   shelf.replaceChildren()
   for (const item of list) {
     const { id, slot, name, price } = item
@@ -432,9 +513,9 @@ function renderCards(list) {
       '--delay',
       Math.min(shelf.childElementCount, 11) * 28 + 'ms',
     )
-    const preview = new URL(`./previews/${id}.webp`, import.meta.url)
-    card.style.setProperty('--item', `url("${preview}")`)
-    card.onclick = () => shop.select(item)
+    previewImage(card, id)
+    if (variants[id]) card.ariaExpanded = false
+    card.onclick = () => selectCard(card, item)
     shelf.append(card)
   }
 }
@@ -696,7 +777,8 @@ $('#home').onclick = () => {
 onDisconnect(() => {
   if (route !== 'play') return
   closeChat()
-  if (!panel.hidden && $('#disconnected').hidden) showPanel('disconnected', true)
+  if (!panel.hidden && $('#disconnected').hidden)
+    showPanel('disconnected', true)
   else showPanel('disconnected')
 })
 $('#upgrade').onclick = () => {

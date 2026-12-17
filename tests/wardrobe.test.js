@@ -3,7 +3,13 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { Raycaster, Vector3 } from 'three'
 import { createChibi } from '../src/chibi.js'
-import { readOutfit, items, createWardrobe } from '../src/wardrobe.js'
+import {
+  readOutfit,
+  items,
+  createWardrobe,
+  variants,
+  variantCard,
+} from '../src/wardrobe.js'
 
 const full = readOutfit({
   hat: 'hat',
@@ -782,4 +788,141 @@ test('long locs cover the nape and drape over a backpack without changing anothe
       coverage.add(Math.round(p.getX(i) * 10))
   }
   for (let i = -4; i <= 4; i++) assert.ok(coverage.has(i))
+})
+
+test('variants preview temporarily and unlock together for the catalogue price', () => {
+  let saved
+  const shop = createWardrobe({ balance: 500 }, (data) => (saved = data))
+  let balance = 500
+  for (const [id, key, choice, alternate] of [
+    ['square', 'squareTone', 'white', 'black'],
+    ['wire', 'wireTone', 'black', 'white'],
+    ['wings', 'wingTone', 'black', 'white'],
+    ['phones', 'onNeck', true, false],
+  ]) {
+    const item = items.find((it) => it.id === id)
+    const original = shop.outfit[key]
+    shop.select(item)
+    shop.chooseVariant(id, choice)
+    shop.chooseVariant(id, 'invalid')
+    assert.equal(shop.outfit[key], choice)
+    shop.recolor('skin', 'ffffff')
+    assert.equal(saved[key], original)
+    shop.cancel()
+    assert.equal(shop.outfit[key], original)
+    shop.select(item)
+    shop.chooseVariant(id, choice)
+    shop.buy()
+    balance -= item.price
+    assert.equal(saved[key], choice)
+    assert.equal(saved.balance, balance)
+    shop.chooseVariant(id, alternate)
+    assert.equal(saved[key], alternate)
+    shop.select(item)
+    shop.chooseVariant(id, choice)
+    assert.equal(saved[key], alternate)
+    shop.select(item)
+    assert.equal(saved.balance, balance)
+    assert.equal(saved.owned.filter((x) => x === id).length, 1)
+  }
+  const reloaded = createWardrobe(saved, () => {})
+  assert.equal(reloaded.outfit.wireTone, 'white')
+  assert.equal(reloaded.outfit.squareTone, 'black')
+  assert.equal(reloaded.outfit.wingTone, 'white')
+  assert.equal(
+    readOutfit({ wingTone: 'gold', wireTone: 'red', onNeck: 'true' }).wingTone,
+    'white',
+  )
+})
+
+test('wings, bee and effects animate independently and clear when a rig is reused', () => {
+  const a = createChibi(),
+    b = createChibi()
+  const look = readOutfit({
+    eyes: 'wire',
+    treat: 'boba',
+    bag: 'wings',
+    ears: 'sparks',
+    pet: 'bee',
+    hat: 'ushanka',
+  })
+  a.dress(look)
+  b.dress({ ...look, wingTone: 'black', wireTone: 'black' })
+  for (const name of ['wings', 'frames', 'pet', 'sparks', 'treat']) {
+    const l = a.body.getObjectByName(name),
+      r = b.body.getObjectByName(name)
+    assert.equal(l.geometry, r.geometry)
+    if (name === 'frames' || name === 'wings')
+      assert.notEqual(l.material.color.getHex(), r.material.color.getHex())
+  }
+  const wings = a.body.getObjectByName('wings')
+  const bee = a.body.getObjectByName('pet')
+  a.preview(1, 0.016)
+  const flight = bee.position.clone(),
+    beat = bee.morphTargetInfluences[0],
+    fold = wings.morphTargetInfluences[0]
+  a.preview(2, 0.016)
+  assert.notEqual(bee.morphTargetInfluences[0], beat)
+  assert.ok(bee.position.distanceTo(flight) > 0.5)
+  assert.notEqual(wings.morphTargetInfluences[0], fold)
+  assert.equal(b.body.getObjectByName('wings').morphTargetInfluences[0], 0)
+  a.dress(readOutfit({ bag: 'pillow', ears: 'kitty' }))
+  assert.ok(!wings.visible && !bee.visible)
+  assert.ok(
+    a.body.getObjectsByProperty('name', 'sparks').every((m) => !m.visible),
+  )
+  assert.equal(a.body.getObjectByName('floatingHearts').visible, true)
+  a.dress(readOutfit())
+  assert.equal(a.body.getObjectByName('floatingHearts').visible, false)
+})
+
+test('light strands and chain use the sleeve skeletons without changing the pose', () => {
+  const a = createChibi(),
+    b = createChibi()
+  for (const wrap of ['festoon', 'chain']) {
+    a.dress(readOutfit({ wrap, shirt: 'neko' }))
+    b.dress(readOutfit({ shirt: 'neko' }))
+    for (const h of [a, b]) h.preview(15.4, 0.016)
+    const parts = a.body.getObjectsByProperty('name', 'wrap')
+    assert.equal(parts.length, 3)
+    for (const mesh of parts.filter((m) => m.isSkinnedMesh)) {
+      const sleeve = a.body
+        .getObjectsByProperty('name', 'shirt')
+        .find((m) => m.parent === mesh.parent)
+      assert.equal(sleeve.skeleton, mesh.skeleton)
+      assert.deepEqual(
+        mesh.parent.rotation.toArray(),
+        b.body.getObjectByName(mesh.parent.name).rotation.toArray(),
+      )
+      assert.ok(
+        mesh.geometry.attributes.skinWeight.count ===
+          mesh.geometry.attributes.position.count,
+      )
+    }
+  }
+})
+
+test('every variant has a card and the sparkler preview contains transparent animation frames', () => {
+  const preview = (id) =>
+    readFileSync(new URL('../src/previews/' + id + '.webp', import.meta.url))
+  for (const [id, { options }] of Object.entries(variants)) {
+    const cards = options.map((_, i) =>
+      preview(variantCard(id, i)).toString('base64'),
+    )
+    assert.equal(new Set(cards).size, options.length)
+  }
+  const data = preview('sparks')
+  assert.equal(data[20] & 0x12, 0x12)
+  let count = 0
+  for (let i = 12; i < data.length;) {
+    const length = data.readUInt32LE(i + 4)
+    if (data.toString('ascii', i, i + 4) === 'ANMF') {
+      assert.ok(
+        ['ALPH', 'VP8L'].includes(data.toString('ascii', i + 24, i + 28)),
+      )
+      count++
+    }
+    i += 8 + length + (length % 2)
+  }
+  assert.ok(count > 1)
 })

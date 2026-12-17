@@ -1633,53 +1633,59 @@ nav,
   background-repeat: no-repeat;
 }
 
-#phone-placement {
-  position: absolute;
-  z-index: 1;
-  bottom: 0;
-  left: 50%;
-  transform: translateX(-50%) translateY(0.55em) scale(0.94);
-  opacity: 0;
-  pointer-events: none;
-  visibility: hidden;
-  background: #25252a;
-  padding: 0.24em;
+#shelf .variants {
   display: flex;
-  border-radius: 999px;
-  corner-shape: round;
-  font-size: min(1.48cqw, 3.1cqh);
-  box-shadow: 0 0.2em 0.8em #0003;
-  transition:
-    opacity 0.24s var(--ease),
-    transform 0.3s var(--ease),
-    visibility 0s 0.24s;
+  grid-column: 1 / -1;
+  gap: inherit;
+  border-radius: 2.35cqw;
+  background: #9069ff17;
 }
-#lobby.dressing #phone-placement.visible {
-  opacity: 1;
-  pointer-events: auto;
-  visibility: visible;
-  transform: translateX(-50%) translateY(0) scale(1);
-  transition:
-    opacity 0.26s var(--ease),
-    transform 0.34s var(--spring),
-    visibility 0s;
+#shelf .variants button {
+  flex: 1;
 }
-#lobby #phone-placement button {
-  padding: 0.5em 1em;
-  font-size: inherit;
-  font-weight: 850;
-  border-radius: 999px;
-  corner-shape: round;
-  white-space: nowrap;
-  color: #c8c7ce;
+#lobby #shelf .variants button[data-id] {
+  animation: none;
+  flex: 0 0 calc((100% - 3 * min(1cqw, 1.65cqh)) / 4);
 }
-#lobby #phone-placement button[aria-pressed='true'] {
-  background: #9168f5;
-  color: white;
+#lobby #shelf .variants button:not([data-id]) {
+  align-items: end;
+  color: #eee9ff;
+  padding-bottom: 0.62em;
+  font-size: min(1.31cqw, 2.54cqh);
+  animation: unfold .32s var(--ease) var(--delay) backwards;
 }
-#lobby.dressing #stage:has(#phone-placement.visible) canvas {
-  bottom: 11%;
-  height: 78%;
+#shelf .variants button:not([data-id]):before {
+  inset: 3% 5% 24%;
+}
+#lobby #shelf .variants button:not([data-id])[aria-pressed=true] {
+  background-color: #9168f544;
+  box-shadow: inset 0 0 0 .19cqw #b396ff;
+}
+#lobby #shelf button[aria-expanded]:after {
+  content: '';
+  position: absolute;
+  top: 12%;
+  left: 10%;
+  width: .56cqw;
+  height: .56cqw;
+  border: solid #fff;
+  border-width: .18cqw .18cqw 0 0;
+  transform: rotate(45deg);
+  transition: transform .25s var(--ease);
+  display: block;
+  background: none;
+  border-radius: 0;
+  animation: none;
+}
+#lobby #shelf button[aria-expanded=true]:after { transform: rotate(225deg); }
+#lobby #shelf button[aria-expanded][aria-pressed=true]:not(.trying) {
+  box-shadow: inset 0 0 0 .17cqw #fff9;
+}
+@keyframes unfold {
+  from { transform: translateX(-45%) scale(.82); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #lobby #shelf .variants button:not([data-id]) { animation: none; }
 }
 @media (hover: hover) and (pointer: fine) {
   #profile dialog {

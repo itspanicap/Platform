@@ -1,6 +1,43 @@
 export const faceSlots = ['eyeStyle', 'brows', 'mark', 'moustache', 'beard']
 
+const frames = [
+  ['gold', 'Золото'],
+  ['white', 'Белый'],
+  ['black', 'Чёрный'],
+]
+// Variants belong to their parent purchase. Keep each preference when unequipped.
+export const variants = {
+  wire: { key: 'wireTone', options: frames },
+  square: { key: 'squareTone', options: frames },
+  wings: { key: 'wingTone', options: frames.slice(1) },
+  phones: {
+    key: 'onNeck',
+    options: [
+      [false, 'На голове'],
+      [true, 'На шее'],
+    ],
+  },
+}
+export function variantCard(id, index) {
+  return index === 0 && id !== 'phones' ? id : id + '-' + index
+}
+
 export const items = [
+  { id: 'wire', slot: 'eyes', name: 'Круглая оправа', price: 45 },
+  { id: 'square', slot: 'eyes', name: 'Прямоугольная оправа', price: 45 },
+  { id: 'sparks', slot: 'ears', name: 'Рожки «Бенгальские огни»', price: 95 },
+  { id: 'ushanka', slot: 'hat', name: 'Ушанка «Полярная ночь»', price: 70 },
+  { id: 'boba', slot: 'treat', name: 'Бабл-ти «Клубника»', price: 40 },
+  { id: 'lolly', slot: 'treat', name: 'Леденец «Спираль»', price: 30 },
+  { id: 'festoon', slot: 'wrap', name: 'Гирлянда «Огоньки»', price: 75 },
+  { id: 'chain', slot: 'wrap', name: 'Золотая цепь', price: 60 },
+  { id: 'wings', slot: 'bag', name: 'Ангельские крылья', price: 120 },
+  { id: 'bee', slot: 'pet', name: 'Пчёлка «Мёд»', price: 90 },
+  { id: 'board', slot: 'bag', name: 'Скейт «Шах и мат»', price: 65 },
+  { id: 'pretzel', slot: 'bag', name: 'Солёный крендель', price: 45 },
+  { id: 'pillow', slot: 'bag', name: 'Подушка «Сердце»', price: 70 },
+  { id: 'cane', slot: 'bag', name: 'Карамельная трость', price: 45 },
+  { id: 'guitar', slot: 'bag', name: 'Гитара «Жемчуг»', price: 85 },
   { id: 'longlocs', slot: 'hair', name: 'Длинные дреды «Золото»', price: 95 },
   { id: 'ribbon', slot: 'hair', name: 'Высокий хвост «Каскад»', price: 85 },
   { id: 'highfade', slot: 'hair', name: 'Высокий фейд', price: 70 },
@@ -121,8 +158,11 @@ export function readOutfit(saved) {
     shirt: 'sky',
     pants: 'denim',
     hat: null,
-    onNeck: saved?.onNeck === true,
   }
+  for (const { key, options } of Object.values(variants))
+    outfit[key] = options.some(([value]) => value === saved?.[key])
+      ? saved[key]
+      : options[0][0]
   for (const [key, palette] of Object.entries(colors))
     if (palette.includes(saved?.[key])) outfit[key] = saved[key]
   for (const { slot, id } of items)
@@ -155,15 +195,28 @@ export function createWardrobe(saved, persist, now = Date.now) {
       owned.add(id)
   const listeners = new Set()
   let fitting = null,
-    fittingNeck = false
+    fittingVariant = {}
   const current = () =>
     fitting
       ? {
           ...outfit,
           [fitting.slot]: fitting.id,
-          onNeck: fitting.slot === 'audio' ? fittingNeck : outfit.onNeck,
+          ...fittingVariant,
         }
       : outfit
+  function chooseVariant(id, value) {
+    const item = items.find((item) => item.id === id)
+    if (!item || current()[item.slot] !== id) return
+    const variant = variants[id]
+    if (!variant?.options.some(([option]) => option === value)) return
+    if (fitting?.id === id) {
+      fittingVariant = { [variant.key]: value }
+      update()
+    } else {
+      outfit[variant.key] = value
+      update(true)
+    }
+  }
   function update(save = false) {
     if (save) persist({ ...outfit, balance, nextAd, owned: [...owned] })
     const look = current()
@@ -216,7 +269,17 @@ export function createWardrobe(saved, persist, now = Date.now) {
           .sort((a, b) => faceSlots.indexOf(a.slot) - faceSlots.indexOf(b.slot))
       return items.filter(({ slot }) =>
         category === 'glasses'
-          ? ['eyes', 'neck', 'hat', 'ears', 'audio', 'bag'].includes(slot)
+          ? [
+              'eyes',
+              'neck',
+              'hat',
+              'ears',
+              'audio',
+              'bag',
+              'wrap',
+              'treat',
+              'pet',
+            ].includes(slot)
           : slot === category,
       )
     },
@@ -231,22 +294,16 @@ export function createWardrobe(saved, persist, now = Date.now) {
       apply(current())
     },
     placePhones(onNeck) {
-      if (!current().audio) return
-      if (fitting?.slot === 'audio') {
-        fittingNeck = !!onNeck
-        update()
-      } else {
-        outfit.onNeck = !!onNeck
-        update(true)
-      }
+      chooseVariant('phones', onNeck)
     },
+    chooseVariant,
     select(choice) {
       const item = items.find(({ id }) => id === choice.id)
       if (!item) return
       const { slot, id } = item
       if (!owned.has(id)) {
         fitting = fitting === item ? null : item
-        fittingNeck = outfit.onNeck
+        fittingVariant = {}
         update()
         return
       }
@@ -267,7 +324,7 @@ export function createWardrobe(saved, persist, now = Date.now) {
       balance -= fitting.price
       owned.add(fitting.id)
       outfit[fitting.slot] = fitting.id
-      if (fitting.slot === 'audio') outfit.onNeck = fittingNeck
+      Object.assign(outfit, fittingVariant)
       fitting = null
       update(true)
     },

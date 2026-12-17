@@ -38,6 +38,12 @@ const ALLOWED_OUTFIT_SLOTS = [
   'ears',
   'audio',
   'bag',
+  'treat',
+  'wrap',
+  'pet',
+  'wireTone',
+  'squareTone',
+  'wingTone',
 ]
 
 function sanitizeOutfit(raw) {

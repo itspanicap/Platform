@@ -1,3 +1,6 @@
+import { bee, frames, horns, treat, wrap } from './trinkets.js'
+import { backItems, backwear } from './backwear.js'
+import { particles, bulbs, jetLight, arcadeLight } from './wearable-effects.js'
 import { facialHair } from './face.js'
 import {
   pixelGlasses,
@@ -358,6 +361,8 @@ function printTexture(id) {
 
 // The cut and bone weights are identical across rigs. Bind each player's
 // meshes separately and share only their immutable geometry buffers.
+const bagFabric = fabric()
+const chainMetal = paint({ rim: 0.25, gloss: 0.48 })
 const cuts = new Map()
 function cut(id, build) {
   if (!cuts.has(id)) cuts.set(id, build())
@@ -465,6 +470,26 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
       style.morphTargetInfluences[0] = quiet ? 0 : sway
       style.morphTargetInfluences[1] =
         packClearance + (quiet ? 0 : trail * (1 - packClearance * 0.6))
+    }
+    const wings = pieces.wings?.[0]
+    if (wings?.visible)
+      wings.morphTargetInfluences[0] = quiet
+        ? 0
+        : 0.46 + 0.37 * sin(2.72 * t) + 0.1 * speed * sin(7 * t)
+    const pet = pieces.pet?.[0]
+    if (pet?.visible) {
+      const phase = quiet ? 0 : 0.97 * t
+      pet.position.set(
+        1.04 * cos(phase),
+        0.87 + 0.14 * sin(phase * 3) + 0.046 * sin(phase * 7),
+        0.88 * sin(phase),
+      )
+      pet.rotation.set(
+        0.13 * sin(phase * 4),
+        -phase - 0.39,
+        0.2 * cos(phase * 3),
+      )
+      pet.morphTargetInfluences[0] = quiet ? 0.19 : 0.48 + 0.48 * sin(48 * t)
     }
     if (!pieces.ears?.[0].visible) return
     for (const ear of pieces.ears) {
@@ -627,16 +652,103 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
       const phones = pieces.audio[0]
       if (phones.parent !== parent) parent.add(phones)
       phones.geometry = geo
+      // The earflaps cover the temples. Seat the cups just outside the fur.
+      phones.scale.x = !onNeck && hatId === 'ushanka' ? (hair ? 1.24 : 1.21) : 1
       phones.position.z = onNeck ? (neck ? 0.114 : knit ? 0.066 : 0.033) : 0
     } else show('audio', false)
-    if (bag) {
-      const geo = cut(bag, () => luggage(bag))
-      show('bag', true, () => [attach(spine, new T.Mesh(geo, fabric()))])
+    const custom = backItems.includes(bag)
+    if (bag && bag !== 'wings') {
+      const geo = cut(bag, () => (custom ? backwear(bag) : luggage(bag)))
+      show('bag', true, () => [attach(spine, new T.Mesh(geo, bagFabric))])
       const pack = pieces.bag[0]
+      pack.material =
+        bag === 'jetpack'
+          ? jetLight
+          : bag === 'arcade'
+            ? arcadeLight
+            : bagFabric
       pack.geometry = geo
-      pack.scale.z = knit ? 1.089 : shirt ? 1 : 0.92
-      pack.position.z = !isPack(bag) && neck ? 0.052 : 0
+      pack.scale.z = custom ? 1 : knit ? 1.089 : shirt ? 1 : 0.92
+      pack.position.z = custom
+        ? knit
+          ? -0.022
+          : shirt
+            ? 0
+            : 0.041
+        : !isPack(bag) && neck
+          ? 0.052
+          : 0
     } else show('bag', false)
+    show('floatingHearts', bag === 'pillow', () => {
+      const hearts = particles(false)
+      spine.add(hearts)
+      return [hearts]
+    })
+    show('wings', bag === 'wings', () => [
+      attach(
+        spine,
+        new T.Mesh(
+          cut('wings', () => backwear('wings')),
+          paint({
+            rim: 0.32,
+            gloss: 0.092,
+            fragment: `
+      outgoingLight += edge*vec3(.058,.077,.13);
+    `,
+          }),
+        ),
+      ),
+    ])
+    if (bag === 'wings')
+      pieces.wings[0].material.color.set(
+        look.wingTone === 'black' ? 0x3d3951 : 0xffffff,
+      )
+    show('pet', look.pet, () => [
+      attach(
+        spine,
+        new T.Mesh(cut('bee', bee), paint({ rim: 0.22, gloss: 0.16 })),
+      ),
+    ])
+    if (look.treat) {
+      const geo = cut(look.treat, () => treat(look.treat))
+      show('treat', true, () => [
+        attach(head, new T.Mesh(geo, paint({ rim: 0.15, gloss: 0.2 }))),
+      ])
+      pieces.treat[0].geometry = geo
+    } else show('treat', false)
+    if (eyes === 'square' || eyes === 'wire') {
+      const geo = cut(eyes, () => frames(eyes === 'square'))
+      show('frames', true, () => [
+        attach(head, new T.Mesh(geo, paint({ rim: 0.18, gloss: 0.37 }))),
+      ])
+      const frame = pieces.frames[0]
+      frame.geometry = geo
+      frame.material.color.set(
+        { gold: 0xffb12b, black: 0x161520, white: 0xffffff }[
+          look[eyes + 'Tone']
+        ] ?? 0xffb12b,
+      )
+    } else show('frames', false)
+    if (look.wrap) {
+      const fit = knit ? 2 : shirt ? 1 : 0
+      const geo = cut(look.wrap + fit, () => [
+        wrap(look.wrap, 0, fit),
+        ...sides.map(({ s, elbow }) => {
+          const cuff = wrap(look.wrap, s, fit)
+          bend(cuff, elbow, Math.atan2(elbow.position.x, -elbow.position.y))
+          return cuff
+        }),
+      ])
+      const mat = look.wrap === 'festoon' ? bulbs : chainMetal
+      show('wrap', true, () => [
+        attach(spine, new T.Mesh(geo[0], mat)),
+        ...sides.map(({ armMesh }, i) => fitted(armMesh, geo[i + 1], mat)),
+      ])
+      pieces.wrap.forEach((mesh, i) => {
+        mesh.geometry = geo[i]
+        mesh.material = mat
+      })
+    } else show('wrap', false)
     show('eyes', eyes === 'shades', () => [attach(head, sunglasses())])
     show('round', eyes === 'round', () => [attach(head, rounds())])
     show('neck', neck === 'scarf', () => [attach(spine, scarf())])
@@ -649,8 +761,28 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
       accessory.material.color.set(silk)
       accessory.scale.z = knit ? 1.1 : shirt ? 1 : 0.86
     }
-    show('ears', ears, () => [-1, 1].map(() => attach(head, catEar())))
-    if (ears)
+    show('sparks', ears === 'sparks', () => {
+      const light = particles(true)
+      head.add(light)
+      return [
+        attach(head, new T.Mesh(cut('horns', horns), paint({ gloss: 0.16 }))),
+        light,
+      ]
+    })
+    if (ears === 'sparks') {
+      const [x, y, z] = earFit[hair] ?? earFit.bare
+      const base = pieces.sparks[0]
+      if (hatId) {
+        mountEar(base, other ? pieces.headwear[0] : hat, hatId, 1)
+        base.position.y += hatId === 'ushanka' ? 0.109 : 0.054
+      } else base.position.set(x, y, z)
+      base.position.x = 0
+      pieces.sparks[1].position.copy(base.position)
+    }
+    show('ears', ears === 'kitty', () =>
+      [-1, 1].map(() => attach(head, catEar())),
+    )
+    if (ears === 'kitty')
       pieces.ears.forEach((ear, i) => {
         const s = i ? 1 : -1
         if (hatId) mountEar(ear, other ? pieces.headwear[0] : hat, hatId, s)
