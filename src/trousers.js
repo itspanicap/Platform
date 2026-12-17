@@ -3,26 +3,27 @@ import { Sculpt, signed, cos, sin, smooth, tint } from './mesh.js'
 // Hem, calf, knee and thigh widths are independent of the waistband.
 // Offset the outer seam rather than widening through the neighbouring leg.
 export const cuts = {
-  ash: [0x9899a5, 0xe6e7ef, 0x5d5d6c],
+  ash: [0xa4a5ad, 0xdddfe5, 0x72747f],
   sprint: [0x1e2031, 0xfffcfa, 0x101223],
   biscuit: [0xd7af81, 0xffe6ba, 0x956440],
   skater: [0x477299, 0xffd491, 0x243c66],
-  flare: [0x8569bc, 0xffdb7c, 0x513c8f],
+  flare: [0x695e98, 0xffefdc, 0x473d70],
   hoops: [0xd33748, 0xfff3d4, 0x642242],
   slate: [0x474957, 0x8c90a4, 0x292839],
 }
 const shapes = {
   ash: [
-    [-0.45, 0.176],
-    [-0.435, 0.182],
-    [-0.392, 0.181],
-    [-0.371, 0.215],
-    [-0.344, 0.234],
-    [-0.309, 0.239],
-    [-0.273, 0.234],
-    [-0.213, 0.242],
-    [-0.155, 0.235],
-    [-0.09, 0.219],
+    [-0.481, 0.203],
+    [-0.468, 0.219],
+    [-0.445, 0.223],
+    [-0.426, 0.216],
+    [-0.406, 0.227],
+    [-0.372, 0.225],
+    [-0.338, 0.217],
+    [-0.31, 0.218],
+    [-0.253, 0.212],
+    [-0.167, 0.204],
+    [-0.09, 0.193],
   ],
   sprint: [
     [-0.419, 0.174],
@@ -54,15 +55,16 @@ const shapes = {
     [-0.09, 0.216],
   ],
   flare: [
-    [-0.47, 0.254],
-    [-0.459, 0.27],
-    [-0.443, 0.266],
-    [-0.431, 0.259],
-    [-0.373, 0.222],
-    [-0.31, 0.192],
-    [-0.246, 0.177],
-    [-0.19, 0.179],
-    [-0.09, 0.194],
+    [-0.463, 0.217],
+    [-0.456, 0.227],
+    [-0.438, 0.226],
+    [-0.433, 0.223],
+    [-0.374, 0.208],
+    [-0.312, 0.193],
+    [-0.249, 0.183],
+    [-0.198, 0.182],
+    [-0.14, 0.186],
+    [-0.09, 0.184],
   ],
   hoops: [
     [-0.265, 0.215],
@@ -88,7 +90,7 @@ const shapes = {
 export function tailoredLeg(id, side) {
   const [base, accent, dark] = cuts[id]
   const g = new Sculpt(),
-    balloon = id === 'ash',
+    relaxed = id === 'ash',
     short = id === 'hoops',
     sport = id === 'sprint',
     wide = id === 'skater'
@@ -105,22 +107,29 @@ export function tailoredLeg(id, side) {
     const hem = i <= 3
     const outside = side * cos(a)
     const ease = Math.max(0, w - 0.18)
-    const fold = balloon
-      ? 0.011 *
-        sin(3 * a + 18 * y) *
-        smooth(-0.39, -0.34, y) *
-        (1 - smooth(-0.29, -0.14, y))
+    const fold = relaxed
+      ? 0.016 *
+        sin(2 * a + 19 * y + side) *
+        smooth(-0.47, -0.422, y) *
+        (1 - smooth(-0.38, -0.24, y))
       : 0
     const pleat = id === 'slate' ? 0.013 * Math.abs(sin(a)) ** 56 : 0
-    const rib = (balloon || id === 'biscuit') && hem ? 0.004 * cos(24 * a) : 0
-    const faded = wide
-      ? 0.93 + 0.45 * Math.max(0, sin(a)) * smooth(-0.46, -0.295, y)
-      : 1
+    const rib = id === 'biscuit' && hem ? 0.004 * cos(24 * a) : 0
+    const faded =
+      id === 'flare'
+        ? 1 + 0.42 * Math.max(0, sin(a)) ** 5 * smooth(-0.46, -0.245, y)
+        : wide
+          ? 0.93 + 0.45 * Math.max(0, sin(a)) * smooth(-0.46, -0.295, y)
+          : 1
     let color = tint(base, faded * (1 + 4 * fold))
-    if (i < 2 || (i === 4 && (balloon || wide || id === 'slate'))) color = dark
-    else if (hem && (short || id === 'flare')) color = accent
-    else if (hem && (balloon || sport || id === 'biscuit'))
-      color = tint(base, 0.75)
+    if (
+      i < 2 ||
+      (i === 4 && (wide || id === 'slate')) ||
+      (id === 'flare' && i === 3)
+    )
+      color = dark
+    else if (hem && short) color = accent
+    else if (hem && (sport || id === 'biscuit')) color = tint(base, 0.75)
     if (short && i === 5) color = dark
     if (short && outside > 0.94) color = accent
     return [
@@ -148,9 +157,9 @@ export function tailoredLeg(id, side) {
     }
     g.sweep(path, 8, sport || wide ? accent : dark, [0, 0, 1])
   }
-  if (wide || balloon || id === 'slate') {
+  if (wide || id === 'slate') {
     const x = side * (wide ? 0.109 : 0.078),
-      z = wide ? 0.233 : balloon ? 0.232 : 0.201
+      z = wide ? 0.233 : 0.201
     g.profile(
       [
         [-0.209, 0.078, 0.008, x, -z],
@@ -165,19 +174,19 @@ export function tailoredLeg(id, side) {
   }
   if (id === 'flare' || short) {
     const y = short ? -0.134 : -0.36,
-      z = short ? 0.233 : 0.234
+      z = short ? 0.233 : 0.217
     if (side === 1)
       for (const [scale, depth] of [
         [1, 0],
         [0.65, 0.007],
       ]) {
         g.surface(2, 10, (j, a, k) => {
-          const r = (k % 2 ? 0.033 : 0.063) * scale,
+          const r = (k % 2 ? 0.033 : 0.063) * scale * (short ? 1 : 0.71),
             dy = r * cos(a)
           return [
             0.062 + r * sin(a),
             y + dy,
-            z - (short ? 0.16 : 0.56) * dy + j * 0.009 + depth,
+            z - (short ? 0.16 : 0.235) * dy + j * 0.009 + depth,
             scale === 1 ? accent : base,
           ]
         })

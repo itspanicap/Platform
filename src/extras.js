@@ -1,9 +1,8 @@
-import { Sculpt, sin, cos, tint } from './mesh.js'
+import { Sculpt, sin, cos, tint, signed } from './mesh.js'
 
 const ink = 0x211e34,
   milk = 0xfff6e2,
-  gold = 0xffb440,
-  plum = 0x8354f0
+  gold = 0xffb440
 const sides = [-1, 1]
 
 // Rounded patches and cushioned panels with a flat middle.
@@ -108,118 +107,187 @@ export function heartGlasses() {
 
 export const band = {
   width: 0.596,
-  height: 0.68,
+  height: 0.659,
   base: 0.128,
   z: 0.085,
   setback: 0.061,
 }
 
-// The same padded cups are rotated towards the chest in the neck pose.
-export function headphones(neck, wide, hat) {
+// A white canopy between two rails, telescoping stems and swivel cups.
+// With a hat the concealed section of the band isn't drawn at all.
+export function headphones(neck, hair, hat) {
   const g = new Sculpt()
-  const span = neck ? 0.231 : wide ? band.width : 0.501
-  const height = neck ? 0.19 : band.base
-  const z = neck ? 0.275 : band.z
-  const path = []
-  for (let i = 0; i <= 32; i++) {
-    const a = (i * Math.PI) / 32,
-      t = sin(a),
-      h = neck ? 0.104 : hat ? 0.18 : wide ? band.height : 0.49
-    path.push([
-      span * cos(a),
-      height + h * t,
-      z - (neck ? 0.585 : hat ? 0.68 : band.setback) * t,
-      neck ? 0.055 : 0.081,
-      neck ? 0.032 : 0.035,
-    ])
-  }
-  g.sweep(path, 14, ink, neck || hat ? [0, 1, 0] : [0, 0, 1], 0.58)
+  const white = 0xfffefd,
+    silver = 0xdadfe7,
+    shadow = 0x868c9a
+  const span = neck ? 0.214 : hair ? band.width : 0.474
+  const height = neck ? 0.186 : band.base
+  const z = neck ? 0.283 : band.z
+  const size = neck ? 0.65 : 1
+  const arch = hair ? band.height : 0.493
   if (neck) {
-    // Swivel joints curve from the cushions over the shoulders.
+    const strap = []
+    for (let i = 0; i <= 28; i++) {
+      const a = (Math.PI * i) / 28
+      strap.push([
+        (0.256 + 0.058 * sin(2 * a) ** 2) * cos(a),
+        0.304 + 0.044 * sin(a),
+        0.228 - 0.523 * sin(a),
+        0.049,
+        0.024,
+      ])
+    }
+    g.sweep(strap, 12, silver, [0, 1, 0], 0.65)
+    for (const side of sides) {
+      g.sweep(
+        strap.map(([x, y, z]) => [x, y + side * 0.042, z, 0.014]),
+        8,
+        white,
+        [0, 1, 0],
+      )
+    }
+  } else if (!hat) {
+    const path = []
+    for (let i = 0; i <= 40; i++) {
+      const a = 0.43 + ((Math.PI - 0.86) * i) / 40,
+        t = sin(a)
+      const breadth = 0.024 + 0.064 * Math.min(1, (t - 0.416) * 2.4)
+      path.push([
+        span * cos(a),
+        height + arch * t,
+        z - band.setback * t,
+        breadth,
+        0.012,
+      ])
+    }
+    g.sweep(path, 12, 0xd6d7dc, [0, 0, 1], 0.58)
     for (const s of sides) {
       g.sweep(
-        [
-          [s * 0.23, 0.219, 0.274, 0.045],
-          [s * 0.263, 0.274, 0.187, 0.035],
-          [s * 0.244, 0.291, 0.063, 0.032],
-          [s * 0.189, 0.283, -0.089, 0.028],
-        ],
-        12,
-        ink,
+        path.map(([x, y, z, w]) => [x, y, z + s * w, 0.019]),
+        10,
+        white,
+        [0, 0, 1],
       )
+    }
+    // Fabric ribs stay within the outer rails.
+    for (let i = 4; i < 38; i += 2) {
+      const [x, y, z, w] = path[i]
       g.sweep(
         [
-          [s * 0.244, 0.237, 0.26, 0.015],
-          [s * 0.29, 0.271, 0.183, 0.016],
-          [s * 0.272, 0.287, 0.07, 0.015],
+          [x * 1.018, y + 0.01, z - w, 0.003],
+          [x * 1.018, y + 0.01, z + w, 0.003],
         ],
-        8,
-        plum,
+        5,
+        0xf7f8fd,
       )
     }
-  } else {
-    g.sweep(
-      path
-        .slice(3, -3)
-        .map(([x, y, z]) => [
-          x * 1.036,
-          y + (hat ? 0 : 0.028),
-          z - (hat ? 0.026 : 0),
-          0.056,
-          0.015,
-        ]),
-      10,
-      plum,
-      hat ? [0, 1, 0] : [0, 0, 1],
-    )
   }
   for (const s of sides) {
-    const size = neck ? 0.732 : 1
-    // Local X points outward. Keep the cushions and controls in one mesh.
+    if (neck) {
+      g.sweep(
+        [
+          [s * 0.219, 0.283, 0.282, 0.016],
+          [s * 0.237, 0.302, 0.27, 0.017],
+          [s * 0.256, 0.304, 0.222, 0.021],
+        ],
+        12,
+        shadow,
+        [0, 1, 0],
+      )
+    } else {
+      const end = hat ? (hair ? 0.51 : 0.357) : height + 0.422 * arch
+      const start = height + 0.182
+      const tip = hat ? (hair ? 0.48 : 0.395) : span * 0.908
+      g.sweep(
+        [
+          [s * span, start - 0.025, z, 0.014],
+          [s * span, start + 0.005, z, 0.017],
+          [s * span * 0.988, start + (end - start) * 0.36, z - 0.005, 0.016],
+          [s * tip, end, z - 0.026, 0.017],
+        ],
+        14,
+        0xaeb6c5,
+        [0, 0, 1],
+      )
+      if (!hat) {
+        g.sweep(
+          [
+            [s * span * 0.958, end - 0.061, z - 0.018, 0.023],
+            [s * tip, end, z - 0.026, 0.04],
+            [s * span * 0.884, end + 0.026, z - 0.03, 0.045],
+          ],
+          14,
+          white,
+          [0, 0, 1],
+        )
+      }
+    }
     const cup = new Sculpt()
+    // Plush cushion, narrow recessed seam, one softly domed aluminium shell.
     const rings = [
-      [-0.13, 0.125, ink],
-      [-0.103, 0.174, ink],
-      [-0.058, 0.19, 0x474660],
-      [-0.019, 0.18, ink],
-      [-0.012, 0.163, ink],
-      [0.004, 0.175, plum],
-      [0.028, 0.174, 0xbba4ff],
-      [0.033, 0.167, ink],
-      [0.081, 0.159, 0x343252],
-      [0.112, 0.126, ink],
-      [0.119, 0.109, plum],
-      [0.12, 0.098, 0xbca8ff],
-      [0.122, 0.093, ink],
-      [0.128, 0.018, ink],
+      [-0.121, 0.71, 0xbbbdc5],
+      [-0.114, 0.86, 0xe1e1e7],
+      [-0.09, 0.951, white],
+      [-0.053, 0.966, white],
+      [-0.029, 0.936, 0xd1d3db],
+      [-0.024, 0.89, shadow],
+      [-0.017, 0.887, 0x9e9fa6],
+      [-0.014, 0.973, 0xd4d7de],
+      [-0.005, 1, white],
+      [0.027, 1, 0xf3f5f9],
+      [0.057, 0.969, 0xe9ecf1],
+      [0.084, 0.891, 0xe7e9ef],
+      [0.102, 0.763, 0xe1e5ed],
+      [0.111, 0.55, 0xe6e9ef],
+      [0.114, 0.28, 0xe6e9ef],
+      [0.114, 0.085, 0xe6e9ef],
     ]
-    cup.surface(rings.length, 36, (i, a) => {
+    cup.surface(rings.length, 40, (i, a) => {
       const [x, r, c] = rings[i]
-      return [x, r * cos(a), -r * sin(a), c]
+      return [
+        x,
+        0.198 * r * signed(cos(a), 0.74),
+        -0.152 * r * signed(sin(a), 0.74),
+        c,
+      ]
     })
-    for (let k = -1; k <= 1; k++) {
+    if (s === 1) {
+      cup.profile(
+        [
+          [0.179, 0.019, 0.019, 0.023, -0.077],
+          [0.19, 0.022, 0.022, 0.023, -0.077],
+          [0.194, 0.024, 0.024, 0.023, -0.077, shadow],
+          [0.202, 0.023, 0.023, 0.023, -0.077],
+        ],
+        18,
+        silver,
+      )
+      panel(cup, 0.019, 0.19, 0.066, 0.01, 0.008, 0.031, 0xc5c8cf, 0.64)
+    }
+    for (const sign of sides)
       panel(
         cup,
-        0.128,
-        0,
-        k * 0.038,
-        0.007,
-        k === 0 ? 0.059 : 0.031,
-        0.01,
-        0xeedfff,
+        0.035,
+        -0.105,
+        sign * 0.139,
+        0.005,
+        0.021,
+        0.004,
+        0x868993,
         0.65,
       )
-    }
     const offset = g.positions.length / 3
-    const angle = neck ? 1.21 : 0.2
+    const angle = neck ? 1.19 : 0.198
     for (let i = 0; i < cup.positions.length; i += 3) {
       const x = cup.positions[i] * size,
         y = cup.positions[i + 1] * size,
         u = cup.positions[i + 2] * size
+      // Tilt the cup down along the jaw, mirrored on the other side.
+      const v = u * 0.985 - s * y * 0.17
       g.positions.push(
-        s * span + s * cos(angle) * x - sin(angle) * u,
-        height + y,
-        z + sin(angle) * x + s * cos(angle) * u,
+        s * span + s * cos(angle) * x - sin(angle) * v,
+        height + y * 0.985 + s * u * 0.17,
+        z + sin(angle) * x + s * cos(angle) * v,
       )
     }
     g.colors.push(...cup.colors)

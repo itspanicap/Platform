@@ -73,29 +73,38 @@ function underHat(source, brim, radius) {
   return shaped
 }
 
-// Tuck only strands under the padded arch. Hat mode uses a rear band.
-function underBand(source) {
+// The pads always touch the temples. Only uncovered hair needs a groove
+// under the headband. Reuse the fitted hat mesh for each type of brim.
+function underBand(source, hat) {
   const shaped = source.clone()
   const p = shaped.attributes.position
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i),
       y = p.getY(i) - band.base
-    if (y < 0) continue
+    const dz = p.getZ(i) - band.z + y * 0.17
+    const contact =
+      (1 - smooth(0.188, 0.27, Math.abs(dz))) *
+      (1 - smooth(0.231, 0.325, Math.abs(y)))
+    if (contact && Math.abs(x) > 0.511) {
+      const fitted = x + (Math.sign(x) * 0.511 - x) * contact
+      p.setX(i, fitted)
+    }
+    if (hat || y < 0) continue
     const r = Math.hypot(x / band.width, y / band.height)
     if (r < 0.94) continue
     const z = band.z - (band.setback * y) / (r * band.height)
     const weight = 1 - smooth(0.075, 0.185, Math.abs(p.getZ(i) - z))
     const scale = 1 - weight * (1 - 0.94 / r)
-    p.setXY(i, x * scale, band.base + y * scale)
+    p.setXY(i, p.getX(i) * scale, band.base + y * scale)
   }
   shaped.computeVertexNormals()
   return shaped
 }
 export function hairGeometry(id, hat = false, phones = false) {
-  if (phones && !hat) {
-    const key = id + '-band'
-    if (!styles.has(key)) styles.set(key, underBand(hairGeometry(id)))
-    return styles.get(key)
+  if (phones) {
+    const source = hairGeometry(id, hat)
+    if (!styles.has(source)) styles.set(source, underBand(source, hat))
+    return styles.get(source)
   }
   if (hat) {
     const holiday = hat === true || hat === 'hat'

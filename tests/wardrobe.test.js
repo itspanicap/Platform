@@ -472,7 +472,7 @@ test('headphones move between bones without removing other accessories or deform
 
 test('different trouser cuts follow the knees through running and leave skin below shorts', () => {
   const { body, dress, animate, parts } = createChibi()
-  const widths = new Set()
+  const profiles = new Map()
   for (const pants of [
     'ash',
     'sprint',
@@ -487,9 +487,22 @@ test('different trouser cuts follow the knees through running and leave skin bel
     assert.equal(leg.geometry.drawRange.count === Infinity, pants === 'hoops')
     const cloth = leg.parent.children.find((m) => m.name === 'pants')
     assert.equal(cloth.skeleton, leg.skeleton)
-    cloth.geometry.computeBoundingBox()
-    const size = cloth.geometry.boundingBox.getSize(new Vector3())
-    widths.add(size.x.toFixed(3))
+    // Straight pants and flares can have the same hem width. Compare
+    // the outer seam at the thigh, knee and ankle in the rest pose.
+    const p = cloth.geometry.attributes.position
+    const outline = [
+      [-0.185, -0.08],
+      [-0.32, -0.21],
+      [-0.5, -0.405],
+    ].map(([lo, hi]) => {
+      let extent = 0
+      for (let i = 0; i < p.count; i++) {
+        if (p.getY(i) >= lo && p.getY(i) <= hi)
+          extent = Math.max(extent, p.getX(i))
+      }
+      return Math.round(extent * 1000)
+    })
+    profiles.set(pants, outline)
     for (let i = 0; i < 12; i++) {
       animate(i / 20, 0.05, 1, false, 1, 1, 0.8, 0.5)
       body.updateMatrixWorld(true)
@@ -499,5 +512,37 @@ test('different trouser cuts follow the knees through running and leave skin bel
       assert.ok(ankle.distanceTo(body.position) < 1.25)
     }
   }
-  assert.equal(widths.size, 7)
+  assert.equal(new Set([...profiles.values()].map((p) => p.join(','))).size, 7)
+  const [hip, knee, hem] = profiles.get('ash')
+  assert.ok(hip <= knee && knee <= hem)
+  const [thigh, calf, opening] = profiles.get('flare')
+  assert.ok(opening > calf && opening < 1.4 * calf && calf < 1.15 * thigh)
+})
+
+test('owned headphones retain their slot and tuck the band inside every hat', () => {
+  const saved = {
+    owned: ['phones', 'ash', 'flare'],
+    audio: 'phones',
+    pants: 'ash',
+    balance: 7,
+  }
+  const shop = createWardrobe(saved, () => {})
+  assert.equal(shop.outfit.audio, 'phones')
+  assert.equal(shop.balance, 7)
+  assert.ok(saved.owned.every(shop.owns))
+  const { body, dress } = createChibi()
+  for (const hair of [null, 'wave', 'ringlets']) {
+    dress({ ...shop.outfit, hair })
+    const phones = body.getObjectByName('audio')
+    const top = () => {
+      phones.geometry.computeBoundingBox()
+      return phones.geometry.boundingBox.max.y
+    }
+    const open = top()
+    for (const { id: hat } of items.filter((item) => item.slot === 'hat')) {
+      dress({ ...shop.outfit, hair, hat })
+      assert.ok(phones.visible && top() < open - 0.17)
+      assert.ok(top() <= (hair ? 0.54 : 0.39))
+    }
+  }
 })

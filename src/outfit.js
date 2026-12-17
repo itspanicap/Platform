@@ -130,6 +130,21 @@ function waist(id) {
     denim,
     0.85,
   )
+  if (id === 'ash') {
+    for (const s of [-1, 1]) {
+      g.sweep(
+        [
+          [s * 0.027, -0.156, 0.273, 0.009],
+          [s * 0.03, -0.214, 0.27, 0.01],
+          [s * 0.046, -0.278, 0.246, 0.01],
+          [s * 0.038, -0.345 + s * 0.019, 0.226, 0.009],
+          [s * 0.038, -0.373 + s * 0.019, 0.222, 0.009, 0.009, 0x585965],
+        ],
+        8,
+        0xfff8ed,
+      )
+    }
+  }
   const covered = g.indices.length
   if (['ash', 'hoops', 'sprint', 'biscuit'].includes(id)) {
     // An elastic waist and tied drawcord instead of belt loops.
@@ -494,12 +509,27 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
     ])
     if (audio) {
       const parent = onNeck ? spine : head
-      const mode = onNeck ? 'neck' : hatId ? 'hat' : hair ? 'hair' : 'bare'
+      const mode = onNeck
+        ? 'neck'
+        : (hatId ? 'hat-' : '') + (hair ? 'hair' : 'bare')
       const geo = cut('phones-' + mode, () =>
-        headphones(onNeck, !!hair || !!hatId, !!hatId),
+        headphones(onNeck, !!hair, !!hatId),
       )
       show('audio', true, () => [
-        attach(parent, new T.Mesh(geo, paint({ rim: 0.2, gloss: 0.13 }))),
+        attach(
+          parent,
+          new T.Mesh(
+            geo,
+            paint({
+              rim: 0.16,
+              gloss: 0.12,
+              fragment: `
+        float metalLight = dot(outgoingLight,vec3(.25,.6,.15));
+        outgoingLight = mix(outgoingLight,metalLight*vec3(.984,1.,1.025),.84);
+        `,
+            }),
+          ),
+        ),
       ])
       const phones = pieces.audio[0]
       if (phones.parent !== parent) parent.add(phones)

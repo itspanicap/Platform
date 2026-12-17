@@ -1,7 +1,7 @@
 export const items = [
-  { id: 'ash', slot: 'pants', name: 'Шаровары «Дым»', price: 55 },
+  { id: 'ash', slot: 'pants', name: 'Оверсайз «Дым»', price: 55 },
   { id: 'midnight', slot: 'shirt', name: 'Чёрное худи на молнии', price: 60 },
-  { id: 'phones', slot: 'audio', name: 'Наушники «Пульс»', price: 75 },
+  { id: 'phones', slot: 'audio', name: 'Белые AirPods Max', price: 75 },
   { id: 'sprint', slot: 'pants', name: 'Трико «Спринт»', price: 35 },
   { id: 'hearts', slot: 'eyes', name: 'Очки «Сердечки»', price: 45 },
   { id: 'cable', slot: 'shirt', name: 'Вязаный свитер «Ваниль»', price: 55 },
