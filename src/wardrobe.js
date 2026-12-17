@@ -55,7 +55,7 @@ export const items = [
   { id: 'silk', slot: 'hair', name: 'Длинные волны', price: 150 },
   { id: 'tails', slot: 'hair', name: 'Два хвостика', price: 150 },
   { id: 'kitty', slot: 'ears', name: 'Кошачьи ушки', price: 90 },
-  { id: 'hat', slot: 'hat', name: 'Праздничная шапка', price: 0 },
+  { id: 'hat', slot: 'hat', name: 'Праздничная шапка', price: 55 },
   { id: 'tieBlack', slot: 'neck', name: 'Чёрный галстук', price: 35 },
   { id: 'tieWhite', slot: 'neck', name: 'Белый галстук', price: 35 },
   { id: 'tieRed', slot: 'neck', name: 'Красный галстук', price: 35 },

@@ -17,6 +17,13 @@ import {
   validateName,
 } from './net.js'
 const $ = (s) => document.querySelector(s)
+{
+  const url = new URL(location.href)
+  if (url.searchParams.has('v')) {
+    url.searchParams.delete('v')
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash)
+  }
+}
 const paths = {
   gear: 'M9.6 3.8Q9.9 1 12 1T14.4 3.8Q14.7 5.4 16.1 4.5Q18.4 2.7 20 4.3T19.5 7.9Q18.6 9.3 20.2 9.6Q23 9.9 23 12T20.2 14.4Q18.6 14.7 19.5 16.1Q21.3 18.4 19.7 20T16.1 19.5Q14.7 18.6 14.4 20.2Q14.1 23 12 23T9.6 20.2Q9.3 18.6 7.9 19.5Q5.6 21.3 4 19.7T4.5 16.1Q5.4 14.7 3.8 14.4Q1 14.1 1 12T3.8 9.6Q5.4 9.3 4.5 7.9Q2.7 5.6 4.3 4T7.9 4.5Q9.3 5.4 9.6 3.8Z M16 12a4 4 0 1 0-8 0 4 4 0 1 0 8 0',
   games:
@@ -672,16 +679,10 @@ onDisconnect(() => {
   if (!panel.hidden && $('#disconnected').hidden) showPanel('disconnected', true)
   else showPanel('disconnected')
 })
-$('#upgrade').onclick = async () => {
-  try {
-    await fetch(location.pathname, { cache: 'reload' })
-  } catch {
-    // Proceed with reload even if prefetch fails.
-  }
+$('#upgrade').onclick = () => {
   const url = new URL(location.href)
-  url.searchParams.delete('v')
-  history.replaceState(null, '', url.pathname + url.search + url.hash)
-  location.reload()
+  url.searchParams.set('v', String(Date.now()))
+  location.replace(url.href)
 }
 async function closeProfile(resume = true) {
   if (panel.hidden || closing || switchingPause) return
