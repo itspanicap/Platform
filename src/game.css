@@ -912,28 +912,41 @@
   pointer-events: none;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0.55em;
   font:
-    850 clamp(12px, 1.25cqw, 15px)/1.2 'Nunito Variable',
+    850 0.27em/1.2 'Nunito Variable',
     sans-serif;
   color: #fff;
 }
 #connection,
 #release {
   background: #202024;
-  border-radius: 13px;
-  box-shadow: 0 3px 10px #170e3030;
+  border-radius: 0.9em;
+  box-shadow: 0 0.22em 0.7em #170e3030;
 }
 #connection {
   display: inline-block;
-  padding: 7px 11px;
+  padding: 0.5em 0.8em;
 }
 #release {
   border-radius: 999px;
+  corner-shape: round;
   display: flex;
   align-items: center;
   gap: 0.75em;
-  padding: 4px 4px 4px 12px;
+  padding: 0.28em 0.28em 0.28em 0.9em;
+  animation: releaseIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes releaseIn {
+  from {
+    opacity: 0;
+    transform: translateY(-0.5em) scale(0.92);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #release {
+    animation: none;
+  }
 }
 #release b {
   font-weight: 850;
@@ -942,7 +955,7 @@
   pointer-events: auto;
   color: #fff;
   background: #7946df;
-  padding: 0.62em 0.85em;
+  padding: 0.56em 0.9em;
   border-radius: 999px;
   corner-shape: round;
   font-weight: 900;
@@ -951,10 +964,10 @@
   background: #8854ed;
 }
 #game #upgrade:focus-visible {
-  outline: 2px solid white;
+  outline: 0.14em solid white;
 }
 @media (pointer: coarse) {
   #game #upgrade {
-    min-height: 36px;
+    min-height: 2.35em;
   }
 }

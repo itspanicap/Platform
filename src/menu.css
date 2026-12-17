@@ -1401,8 +1401,22 @@ nav,
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  padding: 0.25em 0.5em;
+  scrollbar-color: #ffffff36 transparent;
+  padding: 0.25em 0.45em 0.25em 0.5em;
   overflow-wrap: anywhere;
+}
+#messages::-webkit-scrollbar {
+  width: 0.34em;
+}
+#messages::-webkit-scrollbar-track {
+  background: transparent;
+}
+#messages::-webkit-scrollbar-thumb {
+  background: #ffffff30;
+  border-radius: 999px;
+}
+#messages::-webkit-scrollbar-thumb:hover {
+  background: #ffffff52;
 }
 #messages div {
   margin-bottom: 0.28em;
