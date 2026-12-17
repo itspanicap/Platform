@@ -157,8 +157,8 @@ async function navigate(next) {
         if (ticket !== transition) return
         game.hidden = false
         lobby.hidden = true
-        moduleGame.setPlaying(true)
-        await delay(560)
+        const ready = moduleGame.setPlaying(true, { silentConnect: true })
+        await Promise.all([delay(350), ready])
       } else {
         moduleGame?.setPlaying(false)
         game.hidden = true
@@ -179,7 +179,7 @@ async function navigate(next) {
       )
     }
     if (ticket !== transition) return
-    lobby.inert = game.inert = false
+    if (panel.hidden) lobby.inert = game.inert = false
     document.body.classList.remove('loading')
   }
   if (next === 'play') return
@@ -643,9 +643,6 @@ $('#reconnect').onclick = async () => {
   if (route === 'play') moduleGame?.reconnect()
 }
 $('#cancel').onclick = $('#stay').onclick = () => closeProfile()
-panel.onclick = (e) => {
-  if (e.target === panel && $('#disconnected').hidden) closeProfile()
-}
 let nameTicket = 0
 input.oninput = () => {
   $('#nameError').textContent = ''

@@ -29,7 +29,8 @@ const renderer = new T.WebGLRenderer({
   antialias: true,
   powerPreference: 'high-performance',
 })
-renderer.shadowMap.enabled = true
+const SHADOWS_ENABLED = false
+renderer.shadowMap.enabled = SHADOWS_ENABLED
 renderer.shadowMap.autoUpdate = false
 renderer.shadowMap.type = T.PCFShadowMap
 
@@ -67,6 +68,7 @@ const input = controls(canvas)
 const jump = jumpMotion()
 const obstacles = trees.map(([tx, tz, s]) => [tx, tz, 0.52 * s + 0.24])
 const updateDisks = batchDisks(scene, shadow)
+updateDisks()
 const { damp, clamp } = T.MathUtils
 
 // Remote peer manager with 120ms buffered interpolation, live outfits, name tags and speech bubbles.
@@ -126,6 +128,8 @@ function createPeers() {
         bubbleAnim: null,
         shadow: pShadow,
         rippleAt: 0,
+        lastX: '',
+        lastY: '',
         samples: [],
       })
     },
@@ -233,15 +237,24 @@ function createPeers() {
   }
 
   function projectLabels() {
-    for (const { hero: chibi, label, bubble } of peers.values()) {
+    for (const peer of peers.values()) {
+      const { hero: chibi, label, bubble } = peer
       proj.copy(chibi.body.position)
       proj.y += 2.45
       proj.project(camera)
       const offscreen = !chibi.body.visible || Math.abs(proj.z) > 1
       label.hidden = offscreen
       if (!offscreen) {
-        label.style.left = (proj.x + 1) * 50 + '%'
-        label.style.top = (1 - proj.y) * 50 + '%'
+        const px = ((proj.x + 1) * 50).toFixed(2) + 'cqw'
+        const py = ((1 - proj.y) * 50).toFixed(2) + 'cqh'
+        if (px !== peer.lastX) {
+          peer.lastX = px
+          label.style.setProperty('--px', px)
+        }
+        if (py !== peer.lastY) {
+          peer.lastY = py
+          label.style.setProperty('--py', py)
+        }
       }
       if (!bubble.hidden) {
         if (offscreen) {
@@ -260,7 +273,7 @@ function createPeers() {
   }
 
   return {
-    start: () => connectLake(handlers),
+    start: (silent = false) => connectLake(handlers, { silent }),
     stop: () => disconnectLake(true),
     reconnect: () => reconnectLake(),
     update,
@@ -273,7 +286,7 @@ const peers = createPeers()
 let resized = true
 let lastShadow = -Infinity
 let distance = 13.3
-let pixelBudget = 2450000
+let pixelBudget = 1800000
 
 function resize() {
   resized = true
@@ -405,7 +418,6 @@ function frame(dt) {
   }
   peers.update(t, dt, x, y, z, yaw, speed, swim, flight)
   fadeTrees(x, z, dt)
-  updateDisks()
   fx.update(t, dt, [])
   camX = damp(camX, x + 0.114 * vx, 7.4, dt)
   camZ = damp(camZ, z + 0.114 * vz, 7.4, dt)
@@ -416,7 +428,10 @@ function render() {
   pivot.set(camX, 0.72, camZ)
   camera.position.set(camX, 0.72 + distance * 0.74, camZ + distance * 0.673)
   camera.lookAt(pivot)
-  if (resized || Math.hypot(vx, vz) > 0.05 || t - lastShadow >= 0.032) {
+  if (
+    SHADOWS_ENABLED &&
+    (resized || Math.hypot(vx, vz) > 0.05 || t - lastShadow >= 0.032)
+  ) {
     trackSun(resized)
     renderer.shadowMap.needsUpdate = true
     lastShadow = t
@@ -494,26 +509,27 @@ function resetWorld() {
 }
 resetWorld()
 
-export function setPlaying(active) {
+export function setPlaying(active, { silentConnect = false } = {}) {
   pausedModal = false
   canvas.dispatchEvent(new Event('suspendinput'))
   audio.restorePreference()
   sdk.pause(!active)
-  if (running === active) return
+  if (running === active) return Promise.resolve(true)
   if (active) input.configure('jump')
   running = active
   if (!active) {
     peers.stop()
     cancelAnimationFrame(loopId)
     resetWorld()
-    return
+    return Promise.resolve(true)
   }
-  peers.start()
+  const ready = peers.start(silentConnect)
   resize()
   frame(0)
   sdk.ready()
   prev = performance.now()
   loopId = requestAnimationFrame(loop)
+  return ready
 }
 
 sdk.pause(true)

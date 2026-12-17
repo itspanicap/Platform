@@ -838,16 +838,40 @@
 }
 .peer {
   position: absolute;
+  left: 0;
+  top: 0;
   pointer-events: none;
-  transform: translate(-50%, -100%);
-  color: #fff;
+  transform: translate3d(var(--px, -999px), var(--py, -999px), 0)
+    translate(-50%, -100%);
+  will-change: transform;
+  color: #ffffff;
   font:
-    800 13px 'Nunito Variable',
+    900 clamp(12px, min(1.8cqw, 3.2cqh), 18px)/1.1 'Nunito Variable',
     sans-serif;
   white-space: nowrap;
-  border-radius: 20px;
-  background: #30234bc9;
-  padding: 2px 8px;
+  --edge: #090809;
+  text-shadow:
+    0.1em 0em var(--edge),
+    0.087em 0.05em var(--edge),
+    0.05em 0.087em var(--edge),
+    0em 0.1em var(--edge),
+    -0.05em 0.087em var(--edge),
+    -0.087em 0.05em var(--edge),
+    -0.1em 0em var(--edge),
+    -0.087em -0.05em var(--edge),
+    -0.05em -0.087em var(--edge),
+    0em -0.1em var(--edge),
+    0.05em -0.087em var(--edge),
+    0.087em -0.05em var(--edge);
+}
+@media (hover: hover) and (pointer: fine) {
+  .peer {
+    font-size: clamp(11px, min(1.18cqw, 2.25cqh), 14px);
+  }
+  #game #speech,
+  #game .peer-speech {
+    font-size: 0.36em;
+  }
 }
 #game #session {
   position: absolute;

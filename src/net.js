@@ -192,133 +192,159 @@ function clearRuntime() {
   activeHandlers?.clear()
 }
 
-export function connectLake(handlers) {
+export function connectLake(handlers, { silent = false } = {}) {
   if (handlers) activeHandlers = handlers
   disconnectLake(false)
   intentionalClose = false
-  setStatusBadge(t('Подключение…'))
+  if (!silent) setStatusBadge(t('Подключение…'))
 
-  const url = new URL(wsEndpoint('ws'))
-  url.searchParams.set('build', BUILD_ID)
-
-  let ws
-  try {
-    ws = new WebSocket(url.href)
-  } catch {
-    setStatusBadge('')
-    disconnectListener?.()
-    return
-  }
-  ws.binaryType = 'arraybuffer'
-  socket = ws
-
-  ws.onopen = () => {
-    if (socket !== ws) return
-    sendJson({
-      type: 'hello',
-      name: currentPlayerName(),
-      outfit: shop.outfit,
-      build: BUILD_ID,
-    })
-    heartbeat = setInterval(() => {
-      if (socket === ws && ws.readyState === WebSocket.OPEN) {
-        sendJson({ type: 'ping', t: Date.now() })
-      }
-    }, 15000)
-  }
-
-  ws.onmessage = (event) => {
-    if (socket !== ws) return
-    if (event.data instanceof ArrayBuffer) {
-      const bytes = new Uint8Array(event.data)
-      if (bytes[0] === MSG_PEERS_POSE) {
-        for (const { id, state } of decodePeersPose(bytes)) {
-          if (id !== selfId) activeHandlers?.pose(id, state)
-        }
-      }
-      return
+  return new Promise((resolve) => {
+    let settled = false
+    const finish = (ok) => {
+      if (settled) return
+      settled = true
+      clearTimeout(connectTimer)
+      resolve(ok)
     }
-    let msg
+
+    const url = new URL(wsEndpoint('ws'))
+    url.searchParams.set('build', BUILD_ID)
+
+    let ws
     try {
-      msg = JSON.parse(event.data)
+      ws = new WebSocket(url.href)
     } catch {
+      setStatusBadge('')
+      finish(false)
+      disconnectListener?.()
       return
     }
-    switch (msg.type) {
-      case 'welcome':
-        selfId = msg.id
-        setStatusBadge('')
-        if (
-          msg.currentBuild &&
-          BUILD_ID !== 'dev' &&
-          msg.currentBuild !== BUILD_ID
-        ) {
-          latestServerBuild = msg.currentBuild
-          showUpdateBanner()
-        } else if (
-          latestServerBuild &&
-          BUILD_ID !== 'dev' &&
-          latestServerBuild !== BUILD_ID
-        ) {
-          showUpdateBanner()
-        }
-        activeHandlers?.ready(msg)
-        for (const peer of msg.peers || []) {
-          if (peer.id === selfId) continue
-          activeHandlers?.enter(peer.id, peer.name, peer.outfit)
-          if (peer.state) activeHandlers?.pose(peer.id, peer.state)
-        }
-        break
-      case 'enter':
-        if (msg.id !== selfId) activeHandlers?.enter(msg.id, msg.name, msg.outfit)
-        break
-      case 'leave':
-        activeHandlers?.leave(msg.id)
-        break
-      case 'outfit':
-        if (msg.id !== selfId) activeHandlers?.outfit?.(msg.id, msg.outfit)
-        break
-      case 'name':
-        if (msg.id !== selfId) activeHandlers?.rename?.(msg.id, msg.name)
-        break
-      case 'chat':
-        chatListener?.({
-          type: 'message',
-          id: msg.id,
-          name: msg.name,
-          text: msg.text,
-          mine: msg.id === selfId,
-        })
-        if (msg.id !== selfId) activeHandlers?.speech?.(msg.id, msg.text)
-        break
-      case 'chat_error':
-        chatListener?.({
-          type: 'error',
-          error: formatServerError(msg.error),
-        })
-        break
-      case 'release':
-        if (msg.build && msg.build !== BUILD_ID) {
-          latestServerBuild = msg.build
-          showUpdateBanner()
-        }
-        break
-    }
-  }
+    ws.binaryType = 'arraybuffer'
+    socket = ws
 
-  ws.onerror = () => {
-    // Wait for onclose to handle UI state cleanly once.
-  }
+    const connectTimer = setTimeout(() => {
+      if (!settled && socket === ws) {
+        try {
+          ws.close()
+        } catch {
+          // Ignore close errors.
+        }
+      }
+    }, 8000)
 
-  ws.onclose = () => {
-    if (socket !== ws) return
-    socket = null
-    clearRuntime()
-    setStatusBadge('')
-    if (!intentionalClose) {
-      disconnectListener?.()
+    ws.onopen = () => {
+      if (socket !== ws) return
+      sendJson({
+        type: 'hello',
+        name: currentPlayerName(),
+        outfit: shop.outfit,
+        build: BUILD_ID,
+      })
+      heartbeat = setInterval(() => {
+        if (socket === ws && ws.readyState === WebSocket.OPEN) {
+          sendJson({ type: 'ping', t: Date.now() })
+        }
+      }, 15000)
     }
-  }
+
+    ws.onmessage = (event) => {
+      if (socket !== ws) return
+      if (event.data instanceof ArrayBuffer) {
+        const bytes = new Uint8Array(event.data)
+        if (bytes[0] === MSG_PEERS_POSE) {
+          for (const { id, state } of decodePeersPose(bytes)) {
+            if (id !== selfId) activeHandlers?.pose(id, state)
+          }
+        }
+        return
+      }
+      let msg
+      try {
+        msg = JSON.parse(event.data)
+      } catch {
+        return
+      }
+      switch (msg.type) {
+        case 'welcome':
+          selfId = msg.id
+          setStatusBadge('')
+          if (
+            msg.currentBuild &&
+            BUILD_ID !== 'dev' &&
+            msg.currentBuild !== BUILD_ID
+          ) {
+            latestServerBuild = msg.currentBuild
+            showUpdateBanner()
+          } else if (
+            latestServerBuild &&
+            BUILD_ID !== 'dev' &&
+            latestServerBuild !== BUILD_ID
+          ) {
+            showUpdateBanner()
+          }
+          activeHandlers?.ready(msg)
+          for (const peer of msg.peers || []) {
+            if (peer.id === selfId) continue
+            activeHandlers?.enter(peer.id, peer.name, peer.outfit)
+            if (peer.state) activeHandlers?.pose(peer.id, peer.state)
+          }
+          finish(true)
+          break
+        case 'enter':
+          if (msg.id !== selfId) activeHandlers?.enter(msg.id, msg.name, msg.outfit)
+          break
+        case 'leave':
+          activeHandlers?.leave(msg.id)
+          break
+        case 'outfit':
+          if (msg.id !== selfId) activeHandlers?.outfit?.(msg.id, msg.outfit)
+          break
+        case 'name':
+          if (msg.id !== selfId) activeHandlers?.rename?.(msg.id, msg.name)
+          break
+        case 'chat':
+          chatListener?.({
+            type: 'message',
+            id: msg.id,
+            name: msg.name,
+            text: msg.text,
+            mine: msg.id === selfId,
+          })
+          if (msg.id !== selfId) activeHandlers?.speech?.(msg.id, msg.text)
+          break
+        case 'chat_error':
+          chatListener?.({
+            type: 'error',
+            error: formatServerError(msg.error),
+          })
+          break
+        case 'release':
+          if (msg.build && msg.build !== BUILD_ID) {
+            latestServerBuild = msg.build
+            showUpdateBanner()
+          }
+          break
+      }
+    }
+
+    ws.onerror = () => {
+      // Wait for onclose to handle UI state cleanly once.
+    }
+
+    ws.onclose = () => {
+      if (socket !== ws) {
+        finish(false)
+        return
+      }
+      socket = null
+      clearRuntime()
+      setStatusBadge('')
+      finish(false)
+      if (!intentionalClose) {
+        disconnectListener?.()
+      }
+    }
+  })
 }
 
 export function reconnectLake() {

@@ -163,25 +163,19 @@ export function headphones(neck, hair, hat) {
         0.012,
       ])
     }
-    g.sweep(path, 12, 0xd6d7dc, [0, 0, 1], 0.58)
+    g.sweep(
+      path.map(([x, y, z, w, h]) => [x, y, z, Math.max(0.012, w - 0.008), h]),
+      12,
+      0xe2e4ec,
+      [0, 0, 1],
+      0.58,
+    )
     for (const s of sides) {
       g.sweep(
         path.map(([x, y, z, w]) => [x, y, z + s * w, 0.019]),
         10,
         white,
         [0, 0, 1],
-      )
-    }
-    // Fabric ribs stay within the outer rails.
-    for (let i = 4; i < 38; i += 2) {
-      const [x, y, z, w] = path[i]
-      g.sweep(
-        [
-          [x * 1.018, y + 0.01, z - w, 0.003],
-          [x * 1.018, y + 0.01, z + w, 0.003],
-        ],
-        5,
-        0xf7f8fd,
       )
     }
   }
