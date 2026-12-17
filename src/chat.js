@@ -1,8 +1,9 @@
-import { t } from './i18n.js'
 import { watchEditor } from './display.js'
+import { onChatEvent, sendChat } from './net.js'
 
 const $ = (s) => document.querySelector(s)
 let closing, bubbleAnimation
+
 export function closeChat() {
   const panel = $('#chat')
   if (panel.hidden || panel.inert) return
@@ -22,18 +23,17 @@ export function closeChat() {
   closing.onfinish = finish
 }
 
-// Repeat the NPC cloud scallops instead of stretching them across long lines.
-function shapeSpeech([
-  {
-    target,
-    contentRect: { width, height },
-  },
-]) {
-  if (!width) return
+export function shapeSpeechBubble(target) {
+  const rect = target.getBoundingClientRect()
+  const width = rect.width
+  const height = rect.height
+  if (!width || !height) return
   const unit = parseFloat(getComputedStyle(target).fontSize) / 34
+  if (!unit) return
   const w = width / unit,
     h = height / unit
   const svg = target.querySelector('svg')
+  if (!svg) return
   svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h)
   function edge(length, depth) {
     const count = Math.max(1, Math.round(Math.abs(length) / 25))
@@ -58,18 +58,28 @@ function shapeSpeech([
   svg.firstElementChild.setAttribute('d', d)
 }
 
+function shapeSpeech([{ target }]) {
+  shapeSpeechBubble(target)
+}
+
 export function initChat() {
   new ResizeObserver(shapeSpeech).observe($('#speech'))
   const panel = $('#chat'),
     toggle = $('#chatToggle'),
     input = $('#composer input')
   const log = $('#messages')
-  function append(author, message) {
-    const row = document.createElement('div'),
-      label = document.createElement('b')
-    row.className = 'mine'
-    label.textContent = author
-    row.append(label, document.createTextNode(message))
+
+  function append(author, message, mine = false, system = false) {
+    const row = document.createElement('div')
+    if (system) {
+      row.className = 'system'
+      row.textContent = message
+    } else {
+      const label = document.createElement('b')
+      if (mine) row.className = 'mine'
+      label.textContent = author
+      row.append(label, document.createTextNode(message))
+    }
     log.append(row)
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches)
       row.animate(
@@ -82,14 +92,13 @@ export function initChat() {
     if (log.childElementCount > 40) log.firstElementChild.remove()
     log.scrollTop = log.scrollHeight
   }
-  function send(text) {
-    text = text.trim()
-    if (!text) return
-    append($('#nick span').textContent || t('Ты'), text)
+
+  function showOwnBubble(text) {
     const bubble = $('#speech')
     bubbleAnimation?.cancel()
     bubble.hidden = false
     bubble.querySelector('span').textContent = text
+    requestAnimationFrame(() => shapeSpeechBubble(bubble))
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
     bubbleAnimation = bubble.firstElementChild.animate(
       [
@@ -104,6 +113,16 @@ export function initChat() {
       bubble.hidden = true
     }
   }
+
+  onChatEvent((event) => {
+    if (event.type === 'message') {
+      append(event.name, event.text, event.mine, false)
+      if (event.mine) showOwnBubble(event.text)
+    } else if (event.type === 'error') {
+      append('', event.error, false, true)
+    }
+  })
+
   const fit = watchEditor(panel, (w, room) => {
     panel.classList.toggle(
       'compact',
@@ -132,16 +151,17 @@ export function initChat() {
   }
   toggle.onclick = () => (panel.hidden || panel.inert ? open() : closeChat())
   $('#chatClose').onclick = closeChat
-  // Don't let a keyboard resize move the send target mid-tap.
   panel.addEventListener('pointerdown', (event) => {
     if (event.target.closest('button') && document.activeElement === input)
       event.preventDefault()
   })
   $('#composer').onsubmit = (e) => {
     e.preventDefault()
-    if (!input.value.trim()) return
-    send(input.value)
-    input.value = ''
+    const text = input.value.trim()
+    if (!text) return
+    if (sendChat(text)) {
+      input.value = ''
+    }
     if (navigator.maxTouchPoints) input.blur()
     else input.focus({ preventScroll: true })
   }

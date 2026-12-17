@@ -5,8 +5,13 @@
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build --base ./",
+    "build:test": "node scripts/build-env.mjs test",
+    "build:prod": "node scripts/build-env.mjs prod",
     "test": "node --test tests/*.test.js",
-    "pages": "npm run build -- --outDir docs",
+    "pages": "node scripts/build-env.mjs test docs",
+    "deploy:server:test": "node scripts/deploy-server.mjs test",
+    "deploy:server:prod": "node scripts/deploy-server.mjs prod",
+    "deploy:cf": "node scripts/deploy-cf.mjs",
     "previews": "node tools/render-previews.js"
   },
   "dependencies": {

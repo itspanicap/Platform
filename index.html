@@ -112,6 +112,7 @@
                 pattern=".*\S.*"
                 autocomplete="off"
             /></label>
+            <p id="nameError" role="alert"></p>
 
             <div>
               <button type="button" id="cancel">Отмена</button
@@ -170,6 +171,14 @@
               <button id="stay">Отмена</button><button id="exit">Выйти</button>
             </div>
           </section>
+          <section id="disconnected" hidden>
+            <img draggable="false" src="./disconnect.png" width="110" alt="" />
+            <h2>Соединение прервано</h2>
+            <div>
+              <button id="disconnectMenu">В меню</button
+              ><button id="reconnect">Переподключиться</button>
+            </div>
+          </section>
           <section id="reward" hidden>
             <div id="offer">
               <img
@@ -224,8 +233,15 @@
         <main>
           <div id="world">
             <canvas
-              aria-label="Двигайтесь с помощью WASD, стрелок или перетаскивания по игровому полю. Соберите подарки и отнесите их в белый круг."
+              aria-label="Двигайтесь с помощью WASD, стрелок или перетаскивания по игровому полю."
             ></canvas>
+            <div id="session" hidden>
+              <span role="status" id="connection" hidden></span>
+              <div id="release" role="status" hidden>
+                <b></b>
+                <button id="upgrade"></button>
+              </div>
+            </div>
             <div id="speech" hidden aria-hidden="true">
               <div>
                 <svg><path /></svg><span></span>
@@ -281,7 +297,7 @@
             <button id="jump" aria-label="Прыжок" hidden>
               <img src="./src/jump.png" alt="" draggable="false" />
             </button>
-            <div id="stats">
+            <div id="stats" hidden>
               <div class="stat">
                 <i></i
                 ><output id="held" aria-label="Подарки в руках">0/5</output>
@@ -290,13 +306,13 @@
                 <i></i><output id="delivered" aria-label="Доставлено">0</output>
               </div>
             </div>
-            <button id="album" class="tile glossy">
+            <button id="album" class="tile glossy" hidden>
               <i class="sprite book"></i><span class="outline">Альбом</span>
             </button>
-            <button id="goals" class="tile glossy">
+            <button id="goals" class="tile glossy" hidden>
               <i class="sprite cup"></i><span class="outline">Цели</span>
             </button>
-            <div id="slots" aria-hidden="true"></div>
+            <div id="slots" aria-hidden="true" hidden></div>
           </div>
           <div id="overlay" hidden>
             <section role="dialog" aria-modal="true" aria-labelledby="heading">

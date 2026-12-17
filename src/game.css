@@ -785,8 +785,15 @@
 #game:has(#hud[inert]) #stick {
   display: none;
 }
+@media (hover: hover) and (pointer: fine) {
+  #game #jump,
+  #game #stick {
+    display: none !important;
+  }
+}
 
-#game #speech {
+#game #speech,
+#game .peer-speech {
   position: absolute;
   top: 0;
   left: 0;
@@ -803,7 +810,8 @@
     max(6px, calc(var(--sy) - 100% - 0.6em))
   );
 }
-#speech div {
+#speech div,
+.peer-speech div {
   position: relative;
   padding: 0.22em 0.76em 0.26em;
   overflow-wrap: anywhere;
@@ -811,7 +819,8 @@
   filter: drop-shadow(0 0.13em 0.13em #34266430);
   transform-origin: 50% calc(100% + 0.4em);
 }
-#speech svg {
+#speech svg,
+.peer-speech svg {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -820,9 +829,77 @@
   z-index: -1;
   fill: #323238;
 }
-#speech span {
+#speech span,
+.peer-speech span {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
   overflow: hidden;
+}
+.peer {
+  position: absolute;
+  pointer-events: none;
+  transform: translate(-50%, -100%);
+  color: #fff;
+  font:
+    800 13px 'Nunito Variable',
+    sans-serif;
+  white-space: nowrap;
+  border-radius: 20px;
+  background: #30234bc9;
+  padding: 2px 8px;
+}
+#game #session {
+  position: absolute;
+  right: var(--right);
+  top: var(--top);
+  z-index: 6;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font:
+    850 clamp(12px, 1.25cqw, 15px)/1.2 'Nunito Variable',
+    sans-serif;
+  color: #fff;
+}
+#connection,
+#release {
+  background: #202024;
+  border-radius: 13px;
+  box-shadow: 0 3px 10px #170e3030;
+}
+#connection {
+  display: inline-block;
+  padding: 7px 11px;
+}
+#release {
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  gap: 0.75em;
+  padding: 4px 4px 4px 12px;
+}
+#release b {
+  font-weight: 850;
+}
+#game #upgrade {
+  pointer-events: auto;
+  color: #fff;
+  background: #7946df;
+  padding: 0.62em 0.85em;
+  border-radius: 999px;
+  corner-shape: round;
+  font-weight: 900;
+}
+#game #upgrade:hover {
+  background: #8854ed;
+}
+#game #upgrade:focus-visible {
+  outline: 2px solid white;
+}
+@media (pointer: coarse) {
+  #game #upgrade {
+    min-height: 36px;
+  }
 }

@@ -172,22 +172,44 @@ export function tailoredLeg(id, side) {
   }
   if (id === 'flare' || short) {
     const y = short ? -0.134 : -0.36,
-      z = short ? 0.204 : 0.217
+      z = short ? 0.204 : 0.217,
+      cx = short ? 0.045 : 0.062,
+      slope = short ? 0.04 : 0.235
     if (side === 1)
       for (const [scale, depth] of [
         [1, 0],
         [0.65, 0.007],
       ]) {
-        g.surface(2, 10, (j, a, k) => {
-          const r = (k % 2 ? 0.033 : 0.063) * scale * (short ? 1 : 0.71),
-            dy = r * cos(a)
-          return [
-            (short ? 0.045 : 0.062) + r * sin(a),
-            y + dy,
-            z - (short ? 0.04 : 0.235) * dy + j * 0.009 + depth,
-            scale === 1 ? accent : base,
-          ]
-        })
+        const starColor = scale === 1 ? accent : base
+        const start = g.positions.length / 3
+        g.surface(
+          2,
+          10,
+          (j, a, k) => {
+            const r = (k % 2 ? 0.029 : 0.063) * scale * (short ? 1 : 0.71),
+              dy = r * cos(a)
+            return [
+              cx + r * sin(a),
+              y + dy,
+              z - slope * dy + j * 0.009 + depth,
+              starColor,
+            ]
+          },
+          false,
+        )
+        const backCenter = g.point(cx, y, z + depth, starColor)
+        const frontCenter = g.point(cx, y, z + 0.009 + depth, starColor)
+        for (let k = 0; k < 10; k++) {
+          const next = (k + 1) % 10
+          g.indices.push(
+            backCenter,
+            start + k,
+            start + next,
+            frontCenter,
+            start + 10 + next,
+            start + 10 + k,
+          )
+        }
       }
   }
   if (wide) {

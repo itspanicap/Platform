@@ -117,6 +117,11 @@ export function controls(canvas) {
   canvas.addEventListener('contextmenu', (e) => e.preventDefault())
   canvas.addEventListener('pointerdown', (e) => {
     if (pointer !== null || e.button !== 0) return
+    if (
+      e.pointerType === 'mouse' &&
+      matchMedia('(hover: hover) and (pointer: fine)').matches
+    )
+      return
     const [x, y] = gamePoint(e, view)
     if (split && x > view.width / 2) return
     pointer = e.pointerId

@@ -1,0 +1,348 @@
+import { language, number, t } from './i18n.js'
+import { decodePeersPose, MSG_PEERS_POSE } from './protocol.js'
+import { shop } from './wardrobe.js'
+
+const DEFAULT_SERVER = 'https://node-oneshot.com/bopiko-test'
+export const BUILD_ID = import.meta.env.VITE_BUILD_ID || 'dev'
+
+function resolveServerUrl() {
+  try {
+    const param = new URLSearchParams(location.search).get('server')
+    if (param && /^https?:\/\//i.test(param)) return param.replace(/\/+$/, '')
+  } catch {
+    // Ignore non-browser environments.
+  }
+  const envUrl = import.meta.env.VITE_SERVER_URL
+  return (envUrl || DEFAULT_SERVER).replace(/\/+$/, '')
+}
+
+export const SERVER_URL = resolveServerUrl()
+
+function serverEndpoint(path) {
+  return SERVER_URL + '/' + path.replace(/^\/+/, '')
+}
+
+function wsEndpoint(path) {
+  const httpUrl = new URL(serverEndpoint(path))
+  httpUrl.protocol = httpUrl.protocol === 'https:' ? 'wss:' : 'ws:'
+  return httpUrl.href
+}
+
+const errorMessages = {
+  length: ['Проверь длину текста', 'Check the length'],
+  symbols: ['Недопустимые символы', 'Unsupported characters'],
+  language: ['Недопустимая лексика', 'Offensive language'],
+  contact: ['Ссылки и контакты запрещены', 'Links and contact details are blocked'],
+  slow: ['Слишком часто. Подожди немного', 'Too fast. Try again shortly'],
+  reserved: ['Служебное имя', 'Reserved name'],
+  offline: ['Нет связи с сервером', 'Server unavailable'],
+}
+
+export function formatServerError(code) {
+  const pair = errorMessages[code] || errorMessages.offline
+  return language === 'ru' ? pair[0] : pair[1]
+}
+
+export async function validateName(raw) {
+  try {
+    const res = await fetch(serverEndpoint('name'), {
+      method: 'POST',
+      headers: { 'content-type': 'text/plain; charset=utf-8' },
+      body: String(raw ?? ''),
+      signal: AbortSignal.timeout(5000),
+    })
+    const data = await res.json()
+    return data.value ? data : { error: formatServerError(data.error) }
+  } catch {
+    return { error: formatServerError('offline') }
+  }
+}
+
+export async function fetchStatus() {
+  const res = await fetch(serverEndpoint('status'), {
+    cache: 'no-store',
+    signal: AbortSignal.timeout(5000),
+  })
+  if (!res.ok) throw new Error('HTTP ' + res.status)
+  return res.json()
+}
+
+export async function onlineLabel() {
+  const data = await fetchStatus()
+  if (data.build && BUILD_ID !== 'dev' && data.build !== BUILD_ID) {
+    showUpdateBanner()
+  }
+  return number(data.online ?? 0) + ' ' + t('онлайн')
+}
+
+let socket = null
+let selfId = 0
+let intentionalClose = false
+let heartbeat = null
+let activeHandlers = null
+let disconnectListener = null
+let chatListener = null
+let latestServerBuild = null
+
+export function onDisconnect(fn) {
+  disconnectListener = fn
+}
+
+export function onChatEvent(fn) {
+  chatListener = fn
+}
+
+export function getSelfId() {
+  return selfId
+}
+
+export function isConnected() {
+  return !!(selfId && socket && socket.readyState === WebSocket.OPEN)
+}
+
+function setStatusBadge(text) {
+  const session = document.querySelector('#session')
+  const badge = document.querySelector('#connection')
+  if (!session || !badge) return
+  if (text) {
+    badge.textContent = text
+    badge.hidden = false
+    session.hidden = false
+  } else {
+    badge.hidden = true
+    const release = document.querySelector('#release')
+    if (release?.hidden) session.hidden = true
+  }
+}
+
+export function showUpdateBanner() {
+  const session = document.querySelector('#session')
+  const release = document.querySelector('#release')
+  if (!session || !release) return
+  release.querySelector('b').textContent = t('Доступно обновление')
+  const btn = release.querySelector('#upgrade')
+  btn.textContent = t('Обновить')
+  release.hidden = false
+  session.hidden = false
+}
+
+export function hideUpdateBanner() {
+  const release = document.querySelector('#release')
+  if (release) release.hidden = true
+  const badge = document.querySelector('#connection')
+  const session = document.querySelector('#session')
+  if (session && badge?.hidden) session.hidden = true
+}
+
+export function refreshSessionText() {
+  const release = document.querySelector('#release')
+  if (release && !release.hidden) {
+    release.querySelector('b').textContent = t('Доступно обновление')
+    release.querySelector('#upgrade').textContent = t('Обновить')
+  }
+  const badge = document.querySelector('#connection')
+  if (badge && !badge.hidden) {
+    badge.textContent = t('Подключение…')
+  }
+}
+
+export function sendPose(bytes) {
+  if (!selfId || !socket || socket.readyState !== WebSocket.OPEN) return false
+  if (socket.bufferedAmount >= 2048) return false
+  socket.send(bytes)
+  return true
+}
+
+function sendJson(payload) {
+  if (!socket || socket.readyState !== WebSocket.OPEN) return false
+  socket.send(JSON.stringify(payload))
+  return true
+}
+
+export function sendChat(text) {
+  if (!isConnected()) {
+    chatListener?.({ type: 'error', error: formatServerError('offline') })
+    return false
+  }
+  return sendJson({ type: 'chat', text })
+}
+
+export function sendOutfit(outfit) {
+  if (!isConnected()) return false
+  return sendJson({ type: 'outfit', outfit })
+}
+
+export function sendName(name) {
+  if (!isConnected()) return false
+  return sendJson({ type: 'name', name })
+}
+
+function currentPlayerName() {
+  return (
+    document.querySelector('#nick span')?.textContent?.trim() ||
+    localStorage.getItem('deck-name') ||
+    'Player_01'
+  )
+}
+
+function clearRuntime() {
+  clearInterval(heartbeat)
+  heartbeat = null
+  selfId = 0
+  activeHandlers?.clear()
+}
+
+export function connectLake(handlers) {
+  if (handlers) activeHandlers = handlers
+  disconnectLake(false)
+  intentionalClose = false
+  setStatusBadge(t('Подключение…'))
+
+  const url = new URL(wsEndpoint('ws'))
+  url.searchParams.set('build', BUILD_ID)
+
+  let ws
+  try {
+    ws = new WebSocket(url.href)
+  } catch {
+    setStatusBadge('')
+    disconnectListener?.()
+    return
+  }
+  ws.binaryType = 'arraybuffer'
+  socket = ws
+
+  ws.onopen = () => {
+    if (socket !== ws) return
+    sendJson({
+      type: 'hello',
+      name: currentPlayerName(),
+      outfit: shop.outfit,
+      build: BUILD_ID,
+    })
+    heartbeat = setInterval(() => {
+      if (socket === ws && ws.readyState === WebSocket.OPEN) {
+        sendJson({ type: 'ping', t: Date.now() })
+      }
+    }, 15000)
+  }
+
+  ws.onmessage = (event) => {
+    if (socket !== ws) return
+    if (event.data instanceof ArrayBuffer) {
+      const bytes = new Uint8Array(event.data)
+      if (bytes[0] === MSG_PEERS_POSE) {
+        for (const { id, state } of decodePeersPose(bytes)) {
+          if (id !== selfId) activeHandlers?.pose(id, state)
+        }
+      }
+      return
+    }
+    let msg
+    try {
+      msg = JSON.parse(event.data)
+    } catch {
+      return
+    }
+    switch (msg.type) {
+      case 'welcome':
+        selfId = msg.id
+        setStatusBadge('')
+        if (
+          msg.currentBuild &&
+          BUILD_ID !== 'dev' &&
+          msg.currentBuild !== BUILD_ID
+        ) {
+          latestServerBuild = msg.currentBuild
+          showUpdateBanner()
+        } else if (
+          latestServerBuild &&
+          BUILD_ID !== 'dev' &&
+          latestServerBuild !== BUILD_ID
+        ) {
+          showUpdateBanner()
+        }
+        activeHandlers?.ready(msg)
+        for (const peer of msg.peers || []) {
+          if (peer.id === selfId) continue
+          activeHandlers?.enter(peer.id, peer.name, peer.outfit)
+          if (peer.state) activeHandlers?.pose(peer.id, peer.state)
+        }
+        break
+      case 'enter':
+        if (msg.id !== selfId) activeHandlers?.enter(msg.id, msg.name, msg.outfit)
+        break
+      case 'leave':
+        activeHandlers?.leave(msg.id)
+        break
+      case 'outfit':
+        if (msg.id !== selfId) activeHandlers?.outfit?.(msg.id, msg.outfit)
+        break
+      case 'name':
+        if (msg.id !== selfId) activeHandlers?.rename?.(msg.id, msg.name)
+        break
+      case 'chat':
+        chatListener?.({
+          type: 'message',
+          id: msg.id,
+          name: msg.name,
+          text: msg.text,
+          mine: msg.id === selfId,
+        })
+        if (msg.id !== selfId) activeHandlers?.speech?.(msg.id, msg.text)
+        break
+      case 'chat_error':
+        chatListener?.({
+          type: 'error',
+          error: formatServerError(msg.error),
+        })
+        break
+      case 'release':
+        if (msg.build && msg.build !== BUILD_ID) {
+          latestServerBuild = msg.build
+          showUpdateBanner()
+        }
+        break
+    }
+  }
+
+  ws.onerror = () => {
+    // Wait for onclose to handle UI state cleanly once.
+  }
+
+  ws.onclose = () => {
+    if (socket !== ws) return
+    socket = null
+    clearRuntime()
+    setStatusBadge('')
+    if (!intentionalClose) {
+      disconnectListener?.()
+    }
+  }
+}
+
+export function reconnectLake() {
+  if (!activeHandlers) return
+  connectLake(activeHandlers)
+}
+
+export function disconnectLake(hideBanner = true) {
+  intentionalClose = true
+  const ws = socket
+  socket = null
+  clearRuntime()
+  if (ws) {
+    try {
+      ws.close(1000, 'leave')
+    } catch {
+      // Ignore close errors.
+    }
+  }
+  setStatusBadge('')
+  if (hideBanner) hideUpdateBanner()
+}
+
+// Keep remote peers in sync if outfit changes while playing.
+shop.watch((look) => {
+  if (isConnected()) sendOutfit(look)
+})

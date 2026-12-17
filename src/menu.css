@@ -861,13 +861,17 @@ nav,
 #profile input:focus {
   outline-color: #af8fff;
 }
-#leave {
+#leave,
+#disconnected {
   text-align: center;
 }
-#leave h2 {
+#leave h2,
+#disconnected h2 {
   margin: 0.3em 0 0.85em;
 }
-#leave div {
+#leave div,
+#disconnected div {
+  display: flex;
   gap: 0.6em;
 }
 #profile button {
@@ -884,16 +888,26 @@ nav,
   background: #eb3946;
   color: white;
 }
-
-#leave div {
-  display: flex;
-  gap: 0.6em;
+#profile #reconnect {
+  background: #9168f5;
+  color: white;
 }
-#leave img {
+#leave img,
+#disconnected img {
   width: 6.5em;
   height: auto;
   display: block;
   margin: auto;
+}
+#nameError {
+  margin: -0.55em 0 0.9em;
+  min-height: 1.25em;
+  font-size: 0.85em;
+  color: #ff7c89;
+  font-weight: 800;
+}
+#nameError:empty {
+  display: none;
 }
 #lobby .categories {
   gap: 0.35cqw;
@@ -1358,6 +1372,10 @@ nav,
 #messages .mine b {
   color: #c6abff;
 }
+#messages .system {
+  color: #ff8e99;
+  font-size: 0.92em;
+}
 #composer {
   background: #ffffff14;
   padding: 0.25em;
@@ -1551,7 +1569,8 @@ nav,
   background: #25252a;
   padding: 0.24em;
   display: flex;
-  border-radius: 2em;
+  border-radius: 999px;
+  corner-shape: round;
   font-size: min(1.48cqw, 3.1cqh);
   box-shadow: 0 0.2em 0.8em #0003;
 }
@@ -1562,7 +1581,8 @@ nav,
   padding: 0.5em 1em;
   font-size: inherit;
   font-weight: 850;
-  border-radius: 2em;
+  border-radius: 999px;
+  corner-shape: round;
   white-space: nowrap;
   color: #c8c7ce;
 }

@@ -7,6 +7,13 @@ import { colors, shop, adCoins, grantAd } from './wardrobe.js'
 import { scrollPane } from './scroll.js'
 import '@fontsource-variable/nunito'
 import { setupDisplay, watchEditor } from './display'
+import {
+  onDisconnect,
+  onlineLabel,
+  refreshSessionText,
+  sendName,
+  validateName,
+} from './net.js'
 const $ = (s) => document.querySelector(s)
 const paths = {
   gear: 'M9.6 3.8Q9.9 1 12 1T14.4 3.8Q14.7 5.4 16.1 4.5Q18.4 2.7 20 4.3T19.5 7.9Q18.6 9.3 20.2 9.6Q23 9.9 23 12T20.2 14.4Q18.6 14.7 19.5 16.1Q21.3 18.4 19.7 20T16.1 19.5Q14.7 18.6 14.4 20.2Q14.1 23 12 23T9.6 20.2Q9.3 18.6 7.9 19.5Q5.6 21.3 4 19.7T4.5 16.1Q5.4 14.7 3.8 14.4Q1 14.1 1 12T3.8 9.6Q5.4 9.3 4.5 7.9Q2.7 5.6 4.3 4T7.9 4.5Q9.3 5.4 9.6 3.8Z M16 12a4 4 0 1 0-8 0 4 4 0 1 0 8 0',
@@ -58,13 +65,7 @@ document.addEventListener('dragstart', (e) => {
   if (!e.target.closest('input')) e.preventDefault()
 })
 $('#mute').innerHTML = icon('sound') + icon('mute')
-const games = [
-  ['Throw Treats', 1248],
-  ['Neon Drift', 856],
-  ['Lava Run', 2134],
-  ['Pirate Bay', 643],
-  ['Slime Valley', 1572],
-]
+const games = [['Lake Park']]
 const liked = new Set(JSON.parse(localStorage.getItem('deck-stars') || '[]'))
 const catalog = $('#catalog'),
   grid = $('#grid'),
@@ -75,19 +76,29 @@ const resetCatalog = scrollPane(catalog)
 const closet = $('#closet')
 const resetCloset = scrollPane(closet)
 grid.addEventListener('contextmenu', (event) => event.preventDefault())
+let onlineTimer
+function refreshOnlineCounts() {
+  const badges = grid.querySelectorAll('article small')
+  if (!badges.length) return
+  onlineLabel()
+    .catch(() => t('Нет связи'))
+    .then((label) => {
+      for (const el of badges) el.textContent = label
+    })
+}
 function render(favorites) {
   resetCatalog()
   $('#all').ariaPressed = !favorites
   $('#fav').ariaPressed = favorites
   $('nav').classList.toggle('favorites', favorites)
   $('h1').textContent = favorites ? t('Избранное') : t('Все игры')
-  $('h1').dataset.count = favorites ? liked.size : games.length
+  $('h1').dataset.count = favorites ? Number(liked.has(0)) : games.length
   grid.replaceChildren()
-  games.forEach(([title, n], i) => {
+  games.forEach(([title], i) => {
     if (favorites && !liked.has(i)) return
     const card = document.createElement('article')
     card.style.setProperty('--delay', grid.childElementCount * 55 + 'ms')
-    card.innerHTML = `<button tabindex="-1" class="game"><div class="cover"><span class="art" style="background-image:url(./${i}.webp)"></span>${icon('play')}</div><strong>${title}</strong><small>${number(n)} ${t('онлайн')}</small></button><button tabindex="-1" class="like" aria-label="${t('В избранное')} — ${title}" aria-pressed="${liked.has(i)}">${icon('heart')}</button>`
+    card.innerHTML = `<button tabindex="-1" class="game"><div class="cover"><span class="art" style="background-image:url(./lake.png)"></span>${icon('play')}</div><strong>${title}</strong><small>…</small></button><button tabindex="-1" class="like" aria-label="${t('В избранное')} — ${title}" aria-pressed="${liked.has(i)}">${icon('heart')}</button>`
     const button = card.firstElementChild
     let pressedAt = null
     button.onpointerdown = (e) => {
@@ -112,7 +123,13 @@ function render(favorites) {
       '<p>' +
       t('Нажмите на сердечко на обложке, чтобы добавить игру в избранное.') +
       '</p>'
+  else refreshOnlineCounts()
 }
+clearInterval(onlineTimer)
+onlineTimer = setInterval(() => {
+  if (!document.hidden && route !== 'play' && route !== 'wardrobe')
+    refreshOnlineCounts()
+}, 15000)
 const delay = (ms) => new Promise((r) => setTimeout(r, ms))
 let route = '',
   moduleGame,
@@ -136,7 +153,7 @@ async function navigate(next) {
     if (ticket !== transition) return
     try {
       if (next === 'play') {
-        moduleGame = await import('./main.js')
+        moduleGame = await import('./lake.js')
         if (ticket !== transition) return
         game.hidden = false
         lobby.hidden = true
@@ -147,6 +164,7 @@ async function navigate(next) {
         game.hidden = true
         lobby.hidden = false
         refreshSettings()
+        refreshOnlineCounts()
       }
     } catch (error) {
       console.error(error)
@@ -195,7 +213,7 @@ addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || e.defaultPrevented) return
   if (!$('#profile').hidden && !$('#preferences').hidden && !languagePage.inert)
     expandLanguages(false)
-  else if (!$('#profile').hidden) closeProfile()
+  else if (!$('#profile').hidden && $('#disconnected').hidden) closeProfile()
   else if (shop.fitting) shop.cancel()
   else if (route === 'wardrobe') back()
 })
@@ -431,6 +449,7 @@ for (const [code, label, flag] of [
   button.onclick = () => {
     setLanguage(button.dataset.lang)
     refreshSettings()
+    refreshSessionText()
     $('#profile dialog').setAttribute('aria-label', t('Настройки'))
     render($('#fav').ariaPressed === 'true')
     buildPalette()
@@ -522,10 +541,12 @@ function showPanel(mode, switching = false) {
   $('#preferences').hidden = !settings
   const exit = mode === 'exit'
   const reward = mode === 'reward'
+  const disconnected = mode === 'disconnected'
   $('#pauseSettings').hidden = !exit
   $('#leave').hidden = !exit
+  $('#disconnected').hidden = !disconnected
   $('#reward').hidden = !reward
-  $('#profile form').hidden = exit || reward || settings
+  $('#profile form').hidden = exit || reward || settings || disconnected
   $('#profile dialog').setAttribute(
     'aria-label',
     settings
@@ -534,7 +555,9 @@ function showPanel(mode, switching = false) {
         ? t('Meow Coins за рекламу')
         : exit
           ? t('Выйти из игры?')
-          : t('Сменить никнейм'),
+          : disconnected
+            ? t('Соединение прервано')
+            : t('Сменить никнейм'),
   )
   panel.classList.toggle('editing', mode === 'name')
   panel.hidden = false
@@ -548,7 +571,11 @@ function showPanel(mode, switching = false) {
   } else if (exit) {
     if (!switching) moduleGame.confirmExit()
     $('#stay').focus()
+  } else if (disconnected) {
+    moduleGame?.confirmExit()
+    $('#reconnect').focus()
   } else {
+    $('#nameError').textContent = ''
     input.value = name.textContent
     fitName()
     input.focus({ preventScroll: true })
@@ -562,6 +589,17 @@ $('#home').onclick = () => {
   closeChat()
   showPanel('exit')
 }
+onDisconnect(() => {
+  if (route !== 'play') return
+  closeChat()
+  if (!panel.hidden && $('#disconnected').hidden) showPanel('disconnected', true)
+  else showPanel('disconnected')
+})
+$('#upgrade').onclick = () => {
+  const url = new URL(location.href)
+  url.searchParams.set('v', String(Date.now()))
+  location.replace(url.href)
+}
 async function closeProfile(resume = true) {
   if (panel.hidden || closing) return
   if (resume && route === 'play' && !$('#preferences').hidden) {
@@ -574,6 +612,7 @@ async function closeProfile(resume = true) {
   viewing?.abort()
   viewing = null
   const exit = !$('#leave').hidden
+  const wasDisconnected = !$('#disconnected').hidden
   panel.classList.add('closing')
   input.blur()
   await delay(matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220)
@@ -582,7 +621,7 @@ async function closeProfile(resume = true) {
   closing = false
   lobby.inert = game.inert = false
   if (exit && resume && route === 'play') moduleGame.setPlaying(true)
-  if (resume)
+  if (resume && !wasDisconnected)
     $(
       !$('#preferences').hidden
         ? '#settings'
@@ -595,17 +634,38 @@ async function closeProfile(resume = true) {
       preventScroll: true,
     })
 }
-$('#exit').onclick = async () => {
+$('#exit').onclick = $('#disconnectMenu').onclick = async () => {
   await closeProfile(false)
   if (route === 'play') back()
 }
+$('#reconnect').onclick = async () => {
+  await closeProfile(false)
+  if (route === 'play') moduleGame?.reconnect()
+}
 $('#cancel').onclick = $('#stay').onclick = () => closeProfile()
 panel.onclick = (e) => {
-  if (e.target === panel) closeProfile()
+  if (e.target === panel && $('#disconnected').hidden) closeProfile()
 }
-$('#profile form').onsubmit = (e) => {
+let nameTicket = 0
+input.oninput = () => {
+  $('#nameError').textContent = ''
+  nameTicket++
+}
+$('#profile form').onsubmit = async (e) => {
   e.preventDefault()
-  localStorage.setItem('deck-name', (name.textContent = input.value.trim()))
+  const ticket = ++nameTicket
+  const raw = input.value
+  $('#nameError').textContent = t('Проверяем…')
+  const { value, error } = await validateName(raw)
+  if (ticket !== nameTicket || closing || panel.hidden || raw !== input.value)
+    return
+  if (error) {
+    $('#nameError').textContent = error
+    return
+  }
+  $('#nameError').textContent = ''
+  localStorage.setItem('deck-name', (name.textContent = value))
+  sendName(value)
   closeProfile()
 }
 for (let i = 0; i < 23; i++) {
