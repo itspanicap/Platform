@@ -557,8 +557,11 @@ test('face choices stack with legacy glasses and restore independently', () => {
     (data) => (saved = data),
   )
   assert.equal(shop.outfit.eyeStyle, 'classic')
-  assert.ok(shop.itemsFor('face').some((item) => item.id === 'round'))
-  assert.ok(!shop.itemsFor('glasses').some((item) => item.slot === 'eyes'))
+  assert.ok(!shop.itemsFor('face').some((item) => item.slot === 'eyes'))
+  assert.deepEqual(
+    shop.itemsFor('glasses').filter((item) => item.slot === 'eyes'),
+    items.filter((item) => item.slot === 'eyes'),
+  )
   for (const id of ['feline', 'soft', 'scar', 'curl', 'lumber']) {
     shop.select({ id })
     shop.buy()
@@ -701,4 +704,82 @@ test('choosing colours never equips removed hair, eyes or facial hair', () => {
       assert.ok(box.min.z > 0 && box.max.x < 0.24 && box.min.x > -0.24)
     }
   }
+})
+
+test('selecting owned gear after a fitting restores it before a second click removes it', () => {
+  let saved
+  const shop = createWardrobe(
+    { hair: 'wolf', owned: ['locs'], balance: 17 },
+    (data) => (saved = data),
+  )
+  for (const id of ['wolf', 'locs', 'wave']) {
+    shop.select({ id: 'static' })
+    assert.equal(shop.outfit.hair, 'static')
+    shop.select({ id })
+    assert.equal(shop.fitting, null)
+    assert.equal(shop.outfit.hair, id)
+    assert.equal(saved.hair, id)
+    assert.equal(saved.balance, 17)
+    assert.ok(!saved.owned.includes('static'))
+    shop.select({ id })
+    assert.equal(saved.hair, null)
+  }
+  shop.select({ id: 'starry' })
+  shop.select({ id: 'classic' })
+  assert.equal(saved.eyeStyle, 'classic')
+})
+
+test('pixel silhouettes and packs stay closed and use a single indexed mesh each', () => {
+  const { body, dress } = createChibi()
+  for (const [id, slot, limit] of [
+    ['pixel', 'eyes', 400],
+    ['arcade', 'bag', 2500],
+    ['burger', 'bag', 3000],
+    ['jetpack', 'bag', 3000],
+    ['bearpack', 'bag', 3000],
+    ['hike', 'bag', 3000],
+  ]) {
+    dress(readOutfit({ [slot]: id }))
+    const pieces = body.getObjectsByProperty(
+      'name',
+      slot === 'eyes' ? 'pixel' : 'bag',
+    )
+    assert.equal(pieces.length, 1)
+    const [mesh] = pieces
+    assert.ok(mesh.visible && mesh.isMesh && !Array.isArray(mesh.material))
+    assert.equal(mesh.children.length, 0)
+    const { index, attributes } = mesh.geometry
+    assert.ok(index.count / 3 <= limit, id)
+    assert.ok(attributes.position.array.every(Number.isFinite))
+    const n = attributes.position.count,
+      edges = new Set()
+    for (let i = 0; i < index.count; i += 3)
+      for (let j = 0; j < 3; j++) {
+        const a = index.array[i + j],
+          b = index.array[i + ((j + 1) % 3)]
+        if (!edges.delete(b * n + a)) edges.add(a * n + b)
+      }
+    assert.equal(edges.size, 0, id)
+  }
+})
+
+test('long locs cover the nape and drape over a backpack without changing another rig', () => {
+  const a = createChibi(),
+    b = createChibi()
+  const look = readOutfit({ hair: 'longlocs' })
+  a.dress(look)
+  b.dress({ ...look, bag: 'burger' })
+  for (const rig of [a, b]) rig.preview(0, 0, 0, true)
+  const hair = a.body.getObjectByName('hair'),
+    other = b.body.getObjectByName('hair')
+  assert.equal(hair.geometry, other.geometry)
+  assert.equal(hair.morphTargetInfluences[1], 0)
+  assert.ok(other.morphTargetInfluences[1] > 0)
+  const p = hair.geometry.attributes.position
+  const coverage = new Set()
+  for (let i = 0; i < p.count; i++) {
+    if (p.getY(i) < -0.38 && p.getZ(i) < -0.29)
+      coverage.add(Math.round(p.getX(i) * 10))
+  }
+  for (let i = -4; i <= 4; i++) assert.ok(coverage.has(i))
 })

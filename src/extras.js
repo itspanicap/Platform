@@ -1,3 +1,4 @@
+import { ShapeUtils, Vector2 } from 'three'
 import { Sculpt, sin, cos, tint, signed } from './mesh.js'
 
 const ink = 0x211e34,
@@ -16,14 +17,17 @@ function panel(g, x, y, z, w, h, d, color, p = 0.38) {
       [0.93, 0.9],
       [1, 0.68],
     ].map(([v, r]) => [y + h * v, w * r, d * r, x, z]),
-    24,
+    Math.max(w, h) < 0.1 ? 8 : Math.max(w, h) < 0.25 ? 12 : 16,
     color,
     p,
   )
 }
 function oval(g, x, y, z, w, h, d, color) {
-  g.surface(10, 24, (i, a) => {
-    const b = (i / 9 - 0.5) * 3.06
+  const radius = Math.max(w, h, d)
+  const n = radius < 0.05 ? 8 : radius < 0.14 ? 12 : 20
+  const rows = n / 2 + 1
+  g.surface(rows, n, (i, a) => {
+    const b = (i / (rows - 1) - 0.5) * 3.06
     return [
       x + w * cos(a) * cos(b),
       y + h * sin(b),
@@ -151,8 +155,8 @@ export function headphones(neck, hair, hat) {
     }
   } else if (!hat) {
     const path = []
-    for (let i = 0; i <= 40; i++) {
-      const a = 0.43 + ((Math.PI - 0.86) * i) / 40,
+    for (let i = 0; i <= 26; i++) {
+      const a = 0.43 + ((Math.PI - 0.86) * i) / 26,
         t = sin(a)
       const breadth = 0.024 + 0.064 * Math.min(1, (t - 0.416) * 2.4)
       path.push([
@@ -239,7 +243,7 @@ export function headphones(neck, hair, hat) {
       [0.114, 0.28, 0xe6e9ef],
       [0.114, 0.085, 0xe6e9ef],
     ]
-    cup.surface(rings.length, 40, (i, a) => {
+    cup.surface(rings.length, 28, (i, a) => {
       const [x, r, c] = rings[i]
       return [
         x,
@@ -256,7 +260,7 @@ export function headphones(neck, hair, hat) {
           [0.194, 0.024, 0.024, 0.023, -0.077, shadow],
           [0.202, 0.023, 0.023, 0.023, -0.077],
         ],
-        18,
+        10,
         silver,
       )
       panel(cup, 0.019, 0.19, 0.066, 0.01, 0.008, 0.031, 0xc5c8cf, 0.64)
@@ -307,7 +311,7 @@ function straps(g, color) {
         [s * 0.225, 0.302, -0.087, 0.044, 0.021],
         [s * 0.211, 0.215, -0.323, 0.039, 0.019],
       ],
-      12,
+      8,
       color,
       [0, 1, 0],
       0.51,
@@ -466,76 +470,168 @@ export function luggage(id) {
 
 function burger(g) {
   straps(g, 0xad4828)
-  const bun = 0xf29939,
-    z = -0.409
+  // Model the stack upright in circular sections, then turn its flat base
+  // against the back. The straps stay in chest coordinates.
+  const start = g.positions.length
+  const bun = 0xf29939
   g.profile(
     [
-      [-0.311, 0.205, 0.129, 0, z, 0xc66427],
-      [-0.289, 0.31, 0.173, 0, z],
-      [-0.26, 0.341, 0.189, 0, z],
-      [-0.198, 0.342, 0.189, 0, z, 0xffca65],
+      [0, 0.233],
+      [0.022, 0.294],
+      [0.055, 0.309],
+      [0.087, 0.309, 0.309, 0, 0, 0xffca65],
     ],
-    32,
+    24,
     bun,
-    0.75,
   )
-  oval(g, 0, -0.154, z, 0.368, 0.087, 0.207, 0x692b25)
-  // Draped cheddar and ruffled lettuce, all in one batch with the straps.
-  g.surface(3, 48, (i, a) => {
-    const r = 0.98 + 0.07 * cos(4 * a)
+  g.profile(
+    [
+      [0.081, 0.293],
+      [0.109, 0.338],
+      [0.158, 0.341],
+      [0.18, 0.31],
+    ],
+    24,
+    0x6e3329,
+  )
+  g.surface(3, 32, (i, a) => {
+    const corner = Math.max(0, -cos(4 * a))
+    const r = 0.313 + 0.053 * corner
     return [
-      0.355 * signed(cos(a), 0.53) * r,
-      -0.103 + i * 0.019 - 0.06 * Math.max(0, -cos(4 * a)) ** 3,
-      z + 0.218 * signed(sin(a), 0.53) * r,
-      0xffc321,
-    ]
-  })
-  oval(g, 0, -0.041, z, 0.355, 0.051, 0.215, 0xf32f29)
-  g.surface(4, 64, (i, a) => {
-    const r = [0.87, 1, 1, 0.75][i] + 0.035 * cos(13 * a)
-    return [
-      0.368 * cos(a) * r,
-      0.002 + 0.017 * i + 0.023 * sin(11 * a),
-      z + 0.229 * sin(a) * r,
-      i === 1 ? 0x57a52b : 0x9eea45,
+      r * cos(a),
+      0.16 + i * 0.014 - 0.062 * corner ** 2,
+      r * sin(a),
+      0xffbc1c,
     ]
   })
   g.profile(
     [
-      [0.034, 0.328, 0.192, 0, z, 0xffcd69],
-      [0.069, 0.354, 0.214, 0, z, 0xffae42],
-      [0.135, 0.344, 0.211, 0, z],
-      [0.211, 0.295, 0.18, 0, z],
-      [0.259, 0.201, 0.115, 0, z],
-      [0.274, 0.085, 0.047, 0, z, 0xffbd53],
+      [0.177, 0.298],
+      [0.189, 0.343],
+      [0.219, 0.344],
+      [0.232, 0.313],
     ],
-    32,
-    bun,
-    0.84,
+    24,
+    0xee392b,
   )
-  for (const [x, y, d] of [
-    [-0.21, 0.145, 0.17],
-    [-0.089, 0.18, 0.194],
-    [0.009, 0.115, 0.214],
-    [0.076, 0.223, 0.17],
-    [0.14, 0.151, 0.194],
-    [0.245, 0.117, 0.159],
-    [-0.135, 0.231, 0.148],
-  ]) {
-    g.organic(
-      x,
-      y,
-      z - d,
-      0.013,
-      0.024,
-      0.01,
-      milk,
-      7,
-      5,
-      0,
-      0.009 * sin(19 * x),
+  g.surface(4, 44, (i, a) => {
+    const r = [0.306, 0.364, 0.36, 0.305][i] + 0.014 * cos(11 * a)
+    return [
+      r * cos(a),
+      0.219 + 0.014 * i + 0.017 * sin(11 * a),
+      r * sin(a),
+      i === 1 ? 0x62b32a : 0xa0e642,
+    ]
+  })
+  const dome = [
+    [0.249, 0.293, 0.293, 0, 0, 0xffde8a],
+    [0.274, 0.322, 0.322, 0, 0, 0xffb444],
+    [0.324, 0.318],
+    [0.388, 0.282],
+    [0.446, 0.198],
+    [0.472, 0.092],
+    [0.477, 0.028],
+  ]
+  g.profile(dome, 28, bun)
+  // Sample the actual dome so each seed sits on the curved bun.
+  for (let i = 0; i < 16; i++) {
+    const a = 2.4 * i,
+      r = 0.256 * Math.sqrt((i + 0.4) / 16)
+    const row = dome.findIndex(([, radius]) => radius < r)
+    const [low, outer] = dome[row - 1],
+      [high, inner] = dome[row]
+    const slope = (high - low) / (outer - inner)
+    const height = low + slope * (outer - r)
+    const angle = i * 1.81
+    g.surface(4, 6, (j, b) => {
+      const t = (j - 1.5) * 0.96
+      const u = 0.011 * cos(b) * cos(t),
+        v = 0.023 * sin(t)
+      const dx = u * cos(angle) - v * sin(angle),
+        dz = u * sin(angle) + v * cos(angle)
+      return [
+        cos(a) * r + dx,
+        height - 0.009 * sin(b) * cos(t) - slope * (dx * cos(a) + dz * sin(a)),
+        sin(a) * r + dz,
+        milk,
+      ]
+    })
+  }
+  for (let i = start; i < g.positions.length; i += 3) {
+    const height = g.positions[i + 1]
+    g.positions[i + 1] = g.positions[i + 2] - 0.031
+    g.positions[i + 2] = -0.253 - height
+  }
+}
+
+// Extrude a single orthogonal silhouette. Inset the caps by a small
+// amount to bevel only the outline (including the holes for the eyes).
+function relief(g, outline, holes, x, y, z, unit, depth, bevel, color) {
+  const loops = [outline, ...holes].map((points, i) => {
+    const loop = points.map(([u, v]) => new Vector2(x + unit * u, y + unit * v))
+    const hole = i > 0
+    if (ShapeUtils.isClockWise(loop) !== hole) loop.reverse()
+    return loop
+  })
+  const inset = loops.map((loop) =>
+    loop.map((v, i) => {
+      const prev = loop[(i + loop.length - 1) % loop.length],
+        next = loop[(i + 1) % loop.length]
+      return new Vector2(
+        v.x - bevel * Math.sign(next.y - prev.y),
+        v.y + bevel * Math.sign(next.x - prev.x),
+      )
+    }),
+  )
+  // Sweep across the two eye holes vertically so the triangulator keeps
+  // their aligned horizontal edges separate.
+  const caps = inset.map((loop) => loop.map((v) => new Vector2(-v.y, v.x)))
+  const triangles = ShapeUtils.triangulateShape(caps[0], caps.slice(1))
+  const rings = [inset, loops, loops, inset].map((paths, i) => {
+    const height = z + [-depth, bevel - depth, depth - bevel, depth][i]
+    return paths.flatMap((loop) =>
+      loop.map((v) => g.point(v.x, v.y, height, color)),
+    )
+  })
+  for (const [a, b, c] of triangles) {
+    g.indices.push(
+      rings[0][c],
+      rings[0][b],
+      rings[0][a],
+      rings[3][a],
+      rings[3][b],
+      rings[3][c],
     )
   }
+  let offset = 0
+  for (const loop of loops) {
+    for (let i = 0; i < loop.length; i++) {
+      const a = offset + i,
+        b = offset + ((i + 1) % loop.length)
+      for (let k = 1; k < rings.length; k++) {
+        const lo = rings[k - 1],
+          hi = rings[k]
+        g.indices.push(lo[a], lo[b], hi[b], lo[a], hi[b], hi[a])
+      }
+    }
+    offset += loop.length
+  }
+}
+
+// A button and its dark rim share one low-profile circular section.
+function button(g, x, y, z, r, color) {
+  const rows = [
+    [0, 1, ink],
+    [0.2, 1, ink],
+    [0.23, 0.79, ink],
+    [0.27, 0.78, color],
+    [0.47, 0.73, color],
+    [0.53, 0.6, color],
+  ]
+  g.surface(rows.length, 16, (i, a) => {
+    const [d, w, c] = rows[i]
+    return [x + r * w * cos(a), y + r * w * sin(a), z - r * d, c]
+  })
 }
 
 function arcade(g) {
@@ -544,39 +640,84 @@ function arcade(g) {
   panel(g, 0, -0.022, -0.511, 0.278, 0.296, 0.054, 0xaf94ff)
   panel(g, 0, 0.069, -0.563, 0.239, 0.171, 0.026, ink)
   panel(g, 0, 0.074, -0.59, 0.212, 0.14, 0.009, 0x145474)
-  // Pixel alien on a tiny handheld console.
-  const rows = [
-    '0100010',
-    '0010100',
-    '0111110',
-    '1101011',
-    '1111111',
-    '0100010',
-    '1000001',
+  const alien = [
+    [-3, 3.5],
+    [-2, 3.5],
+    [-2, 2.5],
+    [-1, 2.5],
+    [-1, 1.5],
+    [1, 1.5],
+    [1, 2.5],
+    [2, 2.5],
+    [2, 3.5],
+    [3, 3.5],
+    [3, 2],
+    [2, 2],
+    [2, 1.5],
+    [3, 1.5],
+    [3, 0.5],
+    [4, 0.5],
+    [4, -1.5],
+    [3, -1.5],
+    [3, -0.5],
+    [2.5, -0.5],
+    [2.5, -2.5],
+    [3.5, -2.5],
+    [3.5, -3.5],
+    [1.5, -3.5],
+    [1.5, -1.5],
+    [-1.5, -1.5],
+    [-1.5, -3.5],
+    [-3.5, -3.5],
+    [-3.5, -2.5],
+    [-2.5, -2.5],
+    [-2.5, -0.5],
+    [-3, -0.5],
+    [-3, -1.5],
+    [-4, -1.5],
+    [-4, 0.5],
+    [-3, 0.5],
+    [-3, 1.5],
+    [-2, 1.5],
+    [-2, 2],
+    [-3, 2],
   ]
-  rows.forEach((row, j) => {
-    for (const match of row.matchAll(/1+/g)) {
-      const w = match[0].length
-      panel(
-        g,
-        (match.index + w / 2 - 3.5) * 0.034,
-        0.076 + (3 - j) * 0.032,
-        -0.601,
-        w * 0.017,
-        0.016,
-        0.005,
-        0x80ffce,
-        0.1,
-      )
-    }
-  })
-  panel(g, 0.139, -0.189, -0.573, 0.035, 0.09, 0.019, ink, 0.15)
-  panel(g, 0.139, -0.189, -0.574, 0.089, 0.035, 0.019, ink, 0.15)
+  const eyes = sides.map((s) => [
+    [s, -0.5],
+    [2 * s, -0.5],
+    [2 * s, 0.5],
+    [s, 0.5],
+  ])
+  relief(g, alien, eyes, 0, 0.075, -0.6, 0.031, 0.006, 0.0017, 0x80ffce)
+  relief(
+    g,
+    [
+      [-1, 3],
+      [1, 3],
+      [1, 1],
+      [3, 1],
+      [3, -1],
+      [1, -1],
+      [1, -3],
+      [-1, -3],
+      [-1, -1],
+      [-3, -1],
+      [-3, 1],
+      [-1, 1],
+    ],
+    [],
+    0.139,
+    -0.189,
+    -0.574,
+    0.03,
+    0.019,
+    0.004,
+    ink,
+  )
   for (const s of sides) {
     const x = -0.135 + 0.053 * s,
       y = -0.183 - 0.031 * s
-    oval(g, x, y, -0.569, 0.052, 0.052, 0.025, ink)
-    oval(g, x, y, -0.587, 0.041, 0.041, 0.024, s === 1 ? 0xff4895 : gold)
+    button(g, x, y, -0.559, 0.052, s === 1 ? 0xff4895 : gold)
   }
   panel(g, 0, -0.266, -0.567, 0.045, 0.012, 0.012, 0x6141bc)
 }
@@ -607,8 +748,7 @@ function jetpack(g) {
       20,
       metal,
     )
-    oval(g, x, -0.019, z - 0.126, 0.078, 0.078, 0.023, ink)
-    oval(g, x, -0.019, z - 0.143, 0.058, 0.058, 0.016, 0x32faff)
+    button(g, x, -0.019, z - 0.127, 0.078, 0x32faff)
     g.profile(
       [
         [-0.493, 0.009, 0.008, x, z, 0xff6130],
@@ -626,40 +766,25 @@ function jetpack(g) {
 export function pixelGlasses() {
   const g = new Sculpt(),
     dark = 0x100f1e
-  panel(g, 0, 0.19, 0.465, 0.429, 0.036, 0.017, dark, 0.12)
+  const right = [
+    [10.5, 2.5],
+    [10.5, 1],
+    [9.5, 1],
+    [9.5, 0],
+    [8.5, 0],
+    [8.5, -1],
+    [7.5, -1],
+    [7.5, -2],
+    [3, -2],
+    [3, -1],
+    [2, -1],
+    [2, 0],
+    [1, 0],
+    [1, 1],
+  ]
+  const left = right.map(([x, y]) => [-x, y]).reverse()
+  relief(g, [...right, ...left], [], 0, 0.124, 0.462, 0.041, 0.021, 0.004, dark)
   for (const s of sides) {
-    for (let i = 0; i < 3; i++) {
-      panel(
-        g,
-        s * 0.221,
-        0.131 - 0.05 * i,
-        0.458,
-        0.171 - 0.031 * i,
-        0.027,
-        0.021,
-        dark,
-        0.1,
-      )
-    }
-    for (const [i, j] of [
-      [0, 0],
-      [1, 1],
-      [2, 2],
-      [2, 0],
-      [3, 1],
-    ]) {
-      panel(
-        g,
-        s * 0.221 + (i - 1.5) * 0.041,
-        0.159 - j * 0.041,
-        0.485,
-        0.021,
-        0.021,
-        0.005,
-        i >= 2 && j < 2 ? 0x98efff : milk,
-        0.1,
-      )
-    }
     g.sweep(
       [
         [s * 0.405, 0.196, 0.46, 0.026],

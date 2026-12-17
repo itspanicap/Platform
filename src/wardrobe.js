@@ -1,11 +1,4 @@
-export const faceSlots = [
-  'eyeStyle',
-  'brows',
-  'mark',
-  'moustache',
-  'beard',
-  'eyes',
-]
+export const faceSlots = ['eyeStyle', 'brows', 'mark', 'moustache', 'beard']
 
 export const items = [
   { id: 'longlocs', slot: 'hair', name: 'Длинные дреды «Золото»', price: 95 },
@@ -39,6 +32,7 @@ export const items = [
   { id: 'stubble', slot: 'beard', name: 'Щетина', price: 0 },
   { id: 'trim', slot: 'beard', name: 'Короткая борода', price: 15 },
   { id: 'lumber', slot: 'beard', name: 'Пышная борода', price: 30 },
+  { id: 'santaBeard', slot: 'beard', name: 'Борода Санты', price: 40 },
   { id: 'onyx', slot: 'shirt', name: 'Чёрный свитер', price: 40 },
   { id: 'coal', slot: 'shirt', name: 'Чёрный вязаный свитер', price: 55 },
   { id: 'ash', slot: 'pants', name: 'Прямые штаны «Дым»', price: 55 },
@@ -222,7 +216,7 @@ export function createWardrobe(saved, persist, now = Date.now) {
           .sort((a, b) => faceSlots.indexOf(a.slot) - faceSlots.indexOf(b.slot))
       return items.filter(({ slot }) =>
         category === 'glasses'
-          ? ['neck', 'hat', 'ears', 'audio', 'bag'].includes(slot)
+          ? ['eyes', 'neck', 'hat', 'ears', 'audio', 'bag'].includes(slot)
           : slot === category,
       )
     },
@@ -256,9 +250,11 @@ export function createWardrobe(saved, persist, now = Date.now) {
         update()
         return
       }
+      // Toggle what is visible, not the piece hidden underneath a fitting.
+      const wearing = current()[slot] === id
       fitting = null
       const fallback = slot === 'eyeStyle' ? 'classic' : null
-      outfit[slot] = outfit[slot] === id ? fallback : id
+      outfit[slot] = wearing ? fallback : id
       update(true)
     },
     cancel() {

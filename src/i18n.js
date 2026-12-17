@@ -6,7 +6,7 @@ const en = {
   Глаза: 'Eyes',
   'Брови и детали': 'Brows and details',
   'Усы и борода': 'Moustache and beard',
-  Очки: 'Glasses',
+  'Борода Санты': 'Santa beard',
   'Длинные дреды «Золото»': 'Golden long locs',
   'Высокий хвост «Каскад»': 'Cascade high ponytail',
   'Высокий фейд': 'High top fade',

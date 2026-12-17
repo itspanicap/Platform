@@ -441,7 +441,8 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
     for (const mesh of pieces[slot] ?? []) mesh.visible = !!active
   }
   let sway = 0,
-    trail = 0
+    trail = 0,
+    packClearance = 0
   function move(t, dt, speed, turn, dance, quiet = false) {
     const style = pieces.hair?.[0]
     if (style?.visible && style.geometry.morphAttributes.position) {
@@ -462,7 +463,8 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
         dt,
       )
       style.morphTargetInfluences[0] = quiet ? 0 : sway
-      style.morphTargetInfluences[1] = quiet ? 0 : trail
+      style.morphTargetInfluences[1] =
+        packClearance + (quiet ? 0 : trail * (1 - packClearance * 0.6))
     }
     if (!pieces.ears?.[0].visible) return
     for (const ear of pieces.ears) {
@@ -497,7 +499,7 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
     } = look
     parts.HeadShell.material.color.set('#' + skin)
     parts.HeadShell.material.userData.customize(look)
-    for (const id of ['curl', 'trim', 'lumber']) {
+    for (const id of ['curl', 'trim', 'lumber', 'santaBeard']) {
       show(id, moustache === id || beard === id, () => [
         attach(
           head,
@@ -575,7 +577,17 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
         head,
         new T.Mesh(
           cut('pixel', pixelGlasses),
-          paint({ rim: 0.08, gloss: 0.06 }),
+          paint({
+            rim: 0.08,
+            gloss: 0.06,
+            fragment: `
+            // Both glints are printed on the continuous lens face.
+            if (pos.z > .482) {
+              vec2 cell = floor(vec2(pos.x-.214*sign(pos.x)+.082,.186-pos.y)/.041);
+              if (cell.y>=0. && cell.y<=2. && cell.x==cell.y) outgoingLight=vec3(1.,.94,.82);
+              if (cell.y>=0. && cell.y<=1. && cell.x==cell.y+2.) outgoingLight=vec3(.38,.85,1.);
+            }`,
+          }),
         ),
       ),
     ])
@@ -650,6 +662,9 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
         ear.rotation.z = -s * ear.userData.angle
         ear.material.userData.fur.value.set('#' + hairColor)
       })
+    // The locs drape over a pack as one curtain, even in a still preview.
+    packClearance =
+      hair === 'longlocs' && isPack(bag) ? (bag === 'burger' ? 0.92 : 0.42) : 0
     const styleGeometry = hair && hairGeometry(hair, hatId)
     show('hair', hair, () => [
       attach(

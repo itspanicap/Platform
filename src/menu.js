@@ -400,7 +400,6 @@ const faceHeadings = {
   eyeStyle: 'Глаза',
   brows: 'Брови и детали',
   moustache: 'Усы и борода',
-  eyes: 'Очки',
 }
 function renderCards(list) {
   shelf.replaceChildren()

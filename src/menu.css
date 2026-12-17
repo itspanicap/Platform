@@ -981,7 +981,7 @@ nav,
 #lobby #shelf.face button {
   grid-column: span 5;
 }
-#lobby #shelf.face button[data-slot='eyeStyle'] {
+#lobby #shelf.face button:is([data-slot='eyeStyle'], [data-slot='moustache'], [data-slot='beard']) {
   grid-column: span 4;
   height: min(9.6cqw, 18cqh);
 }

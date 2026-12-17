@@ -60,16 +60,18 @@ export async function renderCards(ids) {
   const cards = []
   for (const id of ids) {
     const { slot } = items.find((item) => item.id === id)
-    const face = faceSlots.includes(slot) && slot !== 'eyes'
+    const face = faceSlots.includes(slot)
     // A neutral swatch for pieces that inherit the player's dye.
     hero.dress({
       ...readOutfit({ shirt: null, pants: null, hair: null, [slot]: id }),
-      beardColor: '48332f',
+      beardColor: id === 'santaBeard' ? 'f5f2e9' : '48332f',
       hairColor: face ? '48332f' : 'e0d7d3',
     })
     hero.preview(0, 0, 0, true)
     // Backpacks face away from the player. Show the decorated side on the card.
-    hero.body.rotation.y = face ? 0 : -0.34 + (isPack(id) ? Math.PI : 0)
+    hero.body.rotation.y = face
+      ? 0
+      : (id === 'burger' ? -0.88 : -0.34) + (isPack(id) ? Math.PI : 0)
     for (const part of Object.values(hero.parts)) part.visible = false
     hero.parts.HeadShell.visible = face
     for (const name of ['Chest', 'Head'])
