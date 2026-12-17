@@ -76,14 +76,23 @@ function frame(height) {
   camera.bottom = camera.top - height
   camera.updateProjectionMatrix()
 }
+let lastW = 0,
+  lastH = 0,
+  lastDpr = 0
 new ResizeObserver(() => {
   const w = canvas.clientWidth,
     h = canvas.clientHeight
-  if (!h) return
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+  if (!w || !h) return
+  const dpr = Math.min(devicePixelRatio, 2)
+  if (w === lastW && h === lastH && dpr === lastDpr) return
+  lastW = w
+  lastH = h
+  lastDpr = dpr
+  renderer.setPixelRatio(dpr)
   renderer.setSize(w, h, false)
   aspect = w / h
   frame(frameHeight)
+  renderer.render(scene, camera)
 }).observe(canvas)
 let yaw = -0.21,
   start,

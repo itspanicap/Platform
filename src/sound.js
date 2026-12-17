@@ -21,22 +21,8 @@ export function sound(canvas) {
     }
     return samples.get(key)
   }
-  // Warm the cache a single effect at a time between frames. A sound may
-  // still be requested before its idle turn, e.g. on a fast first pickup.
   function prepare() {
-    const queue = ['step', 'grass', 'splash', 'jump']
-    for (let i = 1; i < 4; i++) queue.push('step', 'grass', 'splash')
-    const seen = {}
-    const idle =
-      window.requestIdleCallback?.bind(window) ?? ((fn) => setTimeout(fn, 60))
-    function next() {
-      const name = queue.shift(),
-        variant = seen[name] ?? 0
-      seen[name] = variant + 1
-      sample(name, variant)
-      if (queue.length) idle(next)
-    }
-    idle(next)
+    // Game footsteps, jump and treat SFX are disabled.
   }
   function unlock() {
     if (!Context || muted || !enabled) return
@@ -130,19 +116,8 @@ export function sound(canvas) {
       enabled = value
       sync()
     },
-    foot(surface, speed, side) {
-      const water = surface === 'splash'
-      play(
-        surface,
-        (water ? 0.165 : 0.105) * (0.46 + 0.54 * speed),
-        vary(),
-        side * 0.35,
-        4,
-      )
-    },
-    jump() {
-      play('jump', 0.15, 0.985 + 0.03 * Math.random(), 0, 1)
-    },
+    foot() {},
+    jump() {},
     stopAll() {
       if (!context) return
       for (const voice of voices) {

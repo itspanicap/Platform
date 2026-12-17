@@ -3,11 +3,12 @@ import { platform } from './platform.js'
 const SFX_URLS = {
   click: './sfx/click.mp3',
   enter: './sfx/enter.mp3',
-  exit: './sfx/exit.mp3',
   exitOpen: './sfx/exit-open.mp3',
 }
 const LOBBY_MUSIC_URL = './sfx/lobby.mp3'
 const LOBBY_MUSIC_GAIN = 0.14
+const STREAM_PREVIEW_BYTES = 524288
+const WHOOSH_OFFSET_SEC = 0.11
 
 // Keep buttonSample exported for any legacy tests/callers.
 export function buttonSample(rate) {
@@ -43,6 +44,18 @@ export function buttonSample(rate) {
   return data
 }
 
+function concatBytes(chunks, totalLength) {
+  const out = new Uint8Array(totalLength)
+  let pos = 0
+  for (const chunk of chunks) {
+    out.set(chunk, pos)
+    pos += chunk.byteLength
+  }
+  return out
+}
+
+// 100% Web Audio API playback (never uses <audio> elements), so mobile browsers
+// never show lock-screen / notification-tray Media Session controls.
 export function menuSounds() {
   const Context = window.AudioContext || window.webkitAudioContext
   let context = null
@@ -50,11 +63,15 @@ export function menuSounds() {
   const loading = new Map()
   let lastClick = -1
 
-  // Warm, muffled quiet lobby ambient track
-  let musicEl = null
-  let musicGain = null
+  // Streaming-decoded muffled lobby music graph (Web Audio only)
+  let musicFilter = null
+  let musicMaster = null
+  let activeMusic = null // { source, gain, startedAt, startOffset, isFull, duration }
+  let previewBuffer = null
+  let fullBuffer = null
+  let musicFetchStarted = false
   let wantLobbyMusic = true
-  let pauseTimer = null
+  let musicOffset = 0
 
   const uiAllowed = () =>
     localStorage.getItem('deck-ui-muted') !== 'true' &&
@@ -69,6 +86,13 @@ export function menuSounds() {
       } catch {
         return null
       }
+      musicFilter = context.createBiquadFilter()
+      musicFilter.type = 'lowpass'
+      musicFilter.frequency.value = 1950
+      musicFilter.Q.value = 0.55
+      musicMaster = context.createGain()
+      musicMaster.gain.value = LOBBY_MUSIC_GAIN
+      musicFilter.connect(musicMaster).connect(context.destination)
       for (const key of Object.keys(SFX_URLS)) loadSfx(key)
     }
     if (context.state === 'suspended') context.resume().catch(() => {})
@@ -88,94 +112,198 @@ export function menuSounds() {
     loading.set(key, promise)
   }
 
-  function ensureMusicGraph() {
-    const ctx = ensureContext()
-    if (!ctx) return false
-    if (!musicEl) {
-      musicEl = new Audio(LOBBY_MUSIC_URL)
-      musicEl.loop = true
-      musicEl.preload = 'auto'
-      musicEl.crossOrigin = 'anonymous'
-      const source = ctx.createMediaElementSource(musicEl)
-      const filter = ctx.createBiquadFilter()
-      filter.type = 'lowpass'
-      filter.frequency.value = 1950
-      filter.Q.value = 0.55
-      musicGain = ctx.createGain()
-      musicGain.gain.value = 0
-      source.connect(filter).connect(musicGain).connect(ctx.destination)
-    }
-    return true
+  function currentMusicPos() {
+    if (!activeMusic || !context) return musicOffset
+    const elapsed = Math.max(0, context.currentTime - activeMusic.startedAt)
+    const raw = activeMusic.startOffset + elapsed
+    return activeMusic.duration > 0 ? raw % activeMusic.duration : 0
   }
 
-  function syncLobbyMusic(fadeSec = 0.45) {
-    clearTimeout(pauseTimer)
+  function stopActiveMusic(fadeSec = 0.25, saveOffset = true) {
+    if (!activeMusic || !context) return
+    if (saveOffset) musicOffset = currentMusicPos()
+    const node = activeMusic
+    activeMusic = null
+    const now = context.currentTime
+    const dur = Math.max(0.04, fadeSec)
+    node.gain.gain.cancelScheduledValues(now)
+    node.gain.gain.setValueAtTime(node.gain.gain.value, now)
+    node.gain.gain.linearRampToValueAtTime(0, now + dur)
+    setTimeout(() => {
+      try {
+        node.source.stop()
+      } catch {
+        // Already stopped
+      }
+      node.source.disconnect()
+      node.gain.disconnect()
+    }, Math.ceil(dur * 1000) + 50)
+  }
+
+  function startMusicBuffer(buffer, isFull, offset, fadeSec) {
+    const ctx = ensureContext()
+    if (!ctx || !musicFilter || !buffer) return
+    const safeOffset =
+      buffer.duration > 0.1 ? Math.max(0, offset % buffer.duration) : 0
+    const source = ctx.createBufferSource()
+    source.buffer = buffer
+    source.loop = true
+    const gain = ctx.createGain()
+    const now = ctx.currentTime
+    gain.gain.setValueAtTime(0, now)
+    gain.gain.linearRampToValueAtTime(1, now + Math.max(0.06, fadeSec))
+    source.connect(gain).connect(musicFilter)
+    source.start(now, safeOffset)
+
+    // Crossfade cleanly out of any previous music source (e.g. preview -> full)
+    if (activeMusic) {
+      const prev = activeMusic
+      const xfade = Math.max(0.06, fadeSec)
+      prev.gain.gain.cancelScheduledValues(now)
+      prev.gain.gain.setValueAtTime(prev.gain.gain.value, now)
+      prev.gain.gain.linearRampToValueAtTime(0, now + xfade)
+      setTimeout(() => {
+        try {
+          prev.source.stop()
+        } catch {
+          // Already stopped
+        }
+        prev.source.disconnect()
+        prev.gain.disconnect()
+      }, Math.ceil(xfade * 1000) + 50)
+    }
+
+    activeMusic = {
+      source,
+      gain,
+      startedAt: now,
+      startOffset: safeOffset,
+      isFull,
+      duration: buffer.duration,
+    }
+  }
+
+  async function ensureMusicStream() {
+    if (fullBuffer || musicFetchStarted || !context) return
+    musicFetchStarted = true
+    try {
+      const res = await fetch(LOBBY_MUSIC_URL)
+      if (!res.ok || !context) {
+        musicFetchStarted = false
+        return
+      }
+      if (res.body?.getReader) {
+        const reader = res.body.getReader()
+        const chunks = []
+        let loadedBytes = 0
+        let previewDecoded = false
+        while (true) {
+          const { done, value } = await reader.read()
+          if (done) break
+          chunks.push(value)
+          loadedBytes += value.byteLength
+          // Progressive startup: decode & begin playing once the first ~512 KB arrives
+          if (!previewDecoded && loadedBytes >= STREAM_PREVIEW_BYTES && context) {
+            previewDecoded = true
+            const prefix = concatBytes(chunks, loadedBytes)
+            context
+              .decodeAudioData(prefix.buffer.slice(0))
+              .then((decoded) => {
+                previewBuffer = decoded
+                if (
+                  wantLobbyMusic &&
+                  uiAllowed() &&
+                  !fullBuffer &&
+                  !activeMusic
+                ) {
+                  startMusicBuffer(previewBuffer, false, musicOffset, 0.7)
+                }
+              })
+              .catch(() => {})
+          }
+        }
+        const allBytes = concatBytes(chunks, loadedBytes)
+        if (!context) return
+        const decodedFull = await context.decodeAudioData(allBytes.buffer)
+        fullBuffer = decodedFull
+        previewBuffer = null
+        if (wantLobbyMusic && uiAllowed()) {
+          if (activeMusic && !activeMusic.isFull) {
+            // Seamless crossfade handoff from streamed preview to full looped track
+            startMusicBuffer(fullBuffer, true, currentMusicPos(), 0.12)
+          } else if (!activeMusic) {
+            startMusicBuffer(fullBuffer, true, musicOffset, 0.65)
+          }
+        }
+      } else {
+        const raw = await res.arrayBuffer()
+        if (!context) return
+        fullBuffer = await context.decodeAudioData(raw)
+        if (wantLobbyMusic && uiAllowed() && !activeMusic) {
+          startMusicBuffer(fullBuffer, true, musicOffset, 0.65)
+        }
+      }
+    } catch {
+      musicFetchStarted = false
+    }
+  }
+
+  function syncLobbyMusic(fadeSec = 0.45, { restart = false } = {}) {
+    if (restart) musicOffset = 0
     const shouldPlay = wantLobbyMusic && uiAllowed()
     if (shouldPlay) {
-      if (!ensureMusicGraph() || !musicEl || !musicGain || !context) return
-      if (musicEl.paused) {
-        musicEl.play().catch(() => {})
+      const ctx = ensureContext()
+      if (!ctx) return
+      const buf = fullBuffer || previewBuffer
+      if (!buf) {
+        ensureMusicStream()
+        return
       }
-      const now = context.currentTime
-      musicGain.gain.cancelScheduledValues(now)
-      musicGain.gain.setValueAtTime(musicGain.gain.value, now)
-      musicGain.gain.linearRampToValueAtTime(
-        LOBBY_MUSIC_GAIN,
-        now + Math.max(0.08, fadeSec),
-      )
-    } else if (musicEl && musicGain && context) {
-      const now = context.currentTime
-      musicGain.gain.cancelScheduledValues(now)
-      musicGain.gain.setValueAtTime(musicGain.gain.value, now)
-      musicGain.gain.linearRampToValueAtTime(0, now + Math.max(0.06, fadeSec))
-      pauseTimer = setTimeout(() => {
-        if ((!wantLobbyMusic || !uiAllowed()) && musicEl && !musicEl.paused) {
-          musicEl.pause()
-        }
-      }, Math.ceil(fadeSec * 1000) + 60)
+      if (!activeMusic) {
+        startMusicBuffer(buf, !!fullBuffer, musicOffset, fadeSec)
+      } else if (restart) {
+        startMusicBuffer(buf, !!fullBuffer, 0, fadeSec)
+      }
+      if (!fullBuffer) ensureMusicStream()
+    } else if (activeMusic) {
+      stopActiveMusic(fadeSec, !restart)
     }
   }
 
-  function playSfx(key, { volume = 0.55, jitter = 0 } = {}) {
+  function playSfx(key, { volume = 0.55, jitter = 0, offset = 0 } = {}) {
     if (!uiAllowed()) return
     const ctx = ensureContext()
     if (!ctx) return
+    const startNode = (buf) => {
+      if (!buf || !uiAllowed() || !context) return
+      const src = context.createBufferSource()
+      const gain = context.createGain()
+      src.buffer = buf
+      if (jitter) src.playbackRate.value = 1 + (Math.random() * 2 - 1) * jitter
+      gain.gain.value = volume
+      src.connect(gain).connect(context.destination)
+      const safeOffset = Math.min(offset, Math.max(0, buf.duration - 0.05))
+      src.start(0, safeOffset)
+    }
     const buf = buffers.get(key)
     if (!buf) {
       loadSfx(key)
-      loading.get(key)?.then(() => {
-        const loaded = buffers.get(key)
-        if (!loaded || !uiAllowed() || !context) return
-        const src = context.createBufferSource()
-        const gain = context.createGain()
-        src.buffer = loaded
-        if (jitter) src.playbackRate.value = 1 + (Math.random() * 2 - 1) * jitter
-        gain.gain.value = volume
-        src.connect(gain).connect(context.destination)
-        src.start()
-      })
+      loading.get(key)?.then(() => startNode(buffers.get(key)))
       return
     }
-    const src = ctx.createBufferSource()
-    const gain = ctx.createGain()
-    src.buffer = buf
-    if (jitter) src.playbackRate.value = 1 + (Math.random() * 2 - 1) * jitter
-    gain.gain.value = volume
-    src.connect(gain).connect(ctx.destination)
-    src.start()
+    startNode(buf)
   }
 
-  // Unlock audio & start quiet lobby ambient on first user interaction
+  // Unlock Web Audio & start streaming quiet lobby music on first user gesture
   function unlockFromGesture() {
     if (!uiAllowed()) return
     ensureContext()
-    if (wantLobbyMusic) syncLobbyMusic(0.8)
+    if (wantLobbyMusic) syncLobbyMusic(0.75)
   }
   document.addEventListener('pointerdown', unlockFromGesture, { passive: true })
   document.addEventListener('keydown', unlockFromGesture, { passive: true })
 
   document.addEventListener('visibilitychange', () => syncLobbyMusic(0.2))
-  addEventListener('blur', () => syncLobbyMusic(0.2))
   addEventListener('focus', () => syncLobbyMusic(0.45))
 
   document.addEventListener('click', (event) => {
@@ -196,18 +324,19 @@ export function menuSounds() {
   return {
     playEnter() {
       wantLobbyMusic = false
-      syncLobbyMusic(0.42)
-      playSfx('enter', { volume: 0.55 })
+      stopActiveMusic(0.38, false)
+      musicOffset = 0
+      playSfx('enter', { volume: 0.56, offset: WHOOSH_OFFSET_SEC })
     },
     playExit() {
-      playSfx('exit', { volume: 0.52 })
+      playSfx('enter', { volume: 0.54, offset: WHOOSH_OFFSET_SEC })
     },
     playExitOpen() {
       playSfx('exitOpen', { volume: 0.48 })
     },
-    setLobbyMusic(active) {
+    setLobbyMusic(active, { restart = false } = {}) {
       wantLobbyMusic = !!active
-      syncLobbyMusic(active ? 0.65 : 0.42)
+      syncLobbyMusic(active ? 0.65 : 0.38, { restart })
     },
     refresh() {
       syncLobbyMusic(0.25)

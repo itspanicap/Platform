@@ -147,13 +147,14 @@ async function navigate(next) {
   shop.cancel()
   closeProfile(false)
   if (next === 'play' || previous === 'play') {
+    if (next === 'play') uiAudio.playEnter()
+    else uiAudio.playExit()
     document.body.classList.add('loading')
     lobby.inert = game.inert = true
     await delay(330)
     if (ticket !== transition) return
     try {
       if (next === 'play') {
-        uiAudio.playEnter()
         moduleGame = await import('./lake.js')
         if (ticket !== transition) return
         game.hidden = false
@@ -162,17 +163,17 @@ async function navigate(next) {
         await Promise.all([delay(350), ready])
       } else {
         moduleGame?.setPlaying(false)
-        uiAudio.playExit()
         game.hidden = true
         lobby.hidden = false
         refreshSettings()
         refreshOnlineCounts()
-        uiAudio.setLobbyMusic(true)
+        uiAudio.setLobbyMusic(true, { restart: true })
       }
     } catch (error) {
       console.error(error)
       game.hidden = true
       lobby.hidden = false
+      uiAudio.setLobbyMusic(true)
       history.replaceState(null, '', location.pathname)
       next = route = ''
       alert(

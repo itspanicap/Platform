@@ -3,7 +3,7 @@ import { sound } from './sound.js'
 import { sunTracker } from './shadows.js'
 import * as T from 'three'
 import { batchDisks, clock, vec, disk, cos, sin, smooth } from './mesh.js'
-import { ground, pond, swimmer, lawn } from './ground.js'
+import { ground, pond, swimmer } from './ground.js'
 import { watchOutfit } from './wardrobe.js'
 import { createChibi } from './chibi.js'
 import { decorate, trees } from './scenery.js'
@@ -13,7 +13,6 @@ import { platform } from './platform.js'
 import { viewport } from './display.js'
 import { encodePose, TICK_HZ } from './protocol.js'
 import { connectLake, disconnectLake, reconnectLake, sendPose } from './net.js'
-import { shapeSpeechBubble } from './chat.js'
 
 import './game.css'
 
@@ -153,6 +152,8 @@ function createPeers() {
         label,
         bubble,
         bubbleAnim: null,
+        bubblePos: null,
+        bubbleTilt: 0,
         shadow: pShadow,
         rippleAt: 0,
         lastX: '',
@@ -177,9 +178,10 @@ function createPeers() {
       const peer = peers.get(id)
       if (!peer || peer.leaving) return
       peer.bubbleAnim?.cancel()
+      peer.bubblePos = null
+      peer.bubbleTilt = 0
       peer.bubble.hidden = false
       peer.bubble.querySelector('span').textContent = text
-      requestAnimationFrame(() => shapeSpeechBubble(peer.bubble))
       const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
       peer.bubbleAnim = peer.bubble.firstElementChild.animate(
         [
@@ -192,6 +194,7 @@ function createPeers() {
       )
       peer.bubbleAnim.onfinish = () => {
         peer.bubble.hidden = true
+        peer.bubblePos = null
       }
     },
     pose(id, state) {
@@ -340,8 +343,10 @@ function createPeers() {
           sm.speed = damp(sm.speed, tspeed, 16, dt)
           sm.swim = damp(sm.swim, tswim, 16, dt)
           sm.height = damp(sm.height, theight, 28, dt)
+          if (sm.height < 0.015 && theight < 0.015) sm.height = 0
           sm.velocity = damp(sm.velocity, tvel, 22, dt)
           sm.compression = damp(sm.compression, tcomp, 22, dt)
+          if (sm.compression < 0.005 && tcomp < 0.005) sm.compression = 0
         }
       }
 
@@ -350,29 +355,34 @@ function createPeers() {
       const body = chibi.body
       const pos = body.position
       const invDt = body.visible && dt ? 1 / dt : 0
+      const moveVx = (sm.x - pos.x) * invDt
+      const moveVz = (sm.z - pos.z) * invDt
+      const moveSpeed = Math.min(1, Math.hypot(moveVx, moveVz) / 4.56)
+      const animSpeed = Math.max(sm.speed, moveSpeed)
+      const animHeight = sm.height > 0.015 ? sm.height : 0
       const yawDelta = sm.yaw - body.rotation.y
       const wet = pond(sm.x, sm.z)
       pShadow.visible = wet >= 0.98
       pShadow.position.set(sm.x, 0.014, sm.z)
-      pShadow.material.uniforms.alpha.value = shadowAlpha(sm.height, peer.fade)
-      if (!peer.leaving && !sm.height && wet < 0.97 && time >= peer.rippleAt) {
+      pShadow.material.uniforms.alpha.value = shadowAlpha(animHeight, peer.fade)
+      if (!peer.leaving && !animHeight && wet < 0.97 && time >= peer.rippleAt) {
         fx.ripple(sm.x, sm.z)
         peer.rippleAt = time + 1.01
       }
       chibi.animate(
         time,
         dt,
-        sm.speed,
+        animSpeed,
         false,
         sm.swim,
         Math.atan2(Math.sin(yawDelta), Math.cos(yawDelta)) * invDt,
-        (sm.x - pos.x) * invDt,
-        (sm.z - pos.z) * invDt,
+        moveVx,
+        moveVz,
         {
-          height: sm.height,
+          height: animHeight,
           velocity: sm.velocity,
           compression: sm.compression,
-          ground: sm.height > 0.02 ? 0 : 1,
+          ground: animHeight > 0 ? 0 : 1,
         },
       )
       const popScale = peer.leaving
@@ -388,7 +398,7 @@ function createPeers() {
     for (const id of toDestroy) destroyPeer(id)
   }
 
-  function projectLabels() {
+  function projectLabels(dt = 0) {
     for (const peer of peers.values()) {
       const { hero: chibi, label, bubble } = peer
       proj.copy(chibi.body.position)
@@ -417,8 +427,21 @@ function createPeers() {
           proj.y += 2.65
           proj.z -= 0.54
           proj.project(camera)
-          bubble.style.setProperty('--sx', 50 + 50 * proj.x + 'cqw')
-          bubble.style.setProperty('--sy', 50 - 50 * proj.y + 'cqh')
+          const tx = 50 + 50 * proj.x
+          const ty = 50 - 50 * proj.y
+          if (!peer.bubblePos || dt <= 0) {
+            peer.bubblePos = { x: tx, y: ty }
+            peer.bubbleTilt = 0
+          } else {
+            const lagX = tx - peer.bubblePos.x
+            peer.bubblePos.x = damp(peer.bubblePos.x, tx, 15, dt)
+            peer.bubblePos.y = damp(peer.bubblePos.y, ty, 18, dt)
+            const targetTilt = clamp(lagX * 4.2, -11, 11)
+            peer.bubbleTilt = damp(peer.bubbleTilt, targetTilt, 11, dt)
+          }
+          bubble.style.setProperty('--sx', peer.bubblePos.x.toFixed(2) + 'cqw')
+          bubble.style.setProperty('--sy', peer.bubblePos.y.toFixed(2) + 'cqh')
+          bubble.style.setProperty('--tilt', peer.bubbleTilt.toFixed(2) + 'deg')
         }
       }
     }
@@ -472,8 +495,7 @@ let x = 0,
   t = 0,
   stepIndex = 0,
   strokeIndex = -1,
-  rippleTimer = 0,
-  wasAirborne = false
+  rippleTimer = 0
 const pivot = vec()
 
 function frame(dt) {
@@ -528,15 +550,9 @@ function frame(dt) {
     flight,
   )
   if (flight.height > 0) {
-    if (!wasAirborne) {
-      audio.jump()
-      wasAirborne = true
-    }
     stepIndex = Math.floor(pose.step / Math.PI)
   } else {
-    wasAirborne = false
     if (flight.landed) {
-      audio.foot(wet < 1 ? 'splash' : lawn(x, z) > 0 ? 'grass' : 'step', 0.8, 0)
       for (const side of [-1, 1]) {
         fx.footstep(
           x + 0.16 * side * cos(yaw),
@@ -547,7 +563,6 @@ function frame(dt) {
     } else if (swim > 0.48) {
       const stroke = Math.floor((pose.stroke - 0.65) / (2 * Math.PI))
       if (stroke !== strokeIndex && speed > 0.14) {
-        audio.foot('splash', speed, 0)
         for (const s of [-1, 1]) {
           fx.footstep(
             x + 0.625 * sin(yaw) + s * 0.582 * cos(yaw),
@@ -560,11 +575,6 @@ function frame(dt) {
     } else if (speed > 0.25 && Math.floor(pose.step / Math.PI) !== stepIndex) {
       stepIndex = Math.floor(pose.step / Math.PI)
       const side = stepIndex % 2 ? 0.164 : -0.164
-      audio.foot(
-        wet < 1 ? 'splash' : lawn(x, z) > 0 ? 'grass' : 'step',
-        speed,
-        side,
-      )
       fx.footstep(
         x + side * cos(yaw) - 0.18 * sin(yaw),
         z - side * sin(yaw) - 0.18 * cos(yaw),
@@ -582,10 +592,13 @@ function frame(dt) {
   fx.update(t, dt, [])
   camX = damp(camX, x + 0.114 * vx, 7.4, dt)
   camZ = damp(camZ, z + 0.114 * vz, 7.4, dt)
-  render()
+  render(dt)
 }
 
-function render() {
+let heroBubblePos = null
+let heroBubbleTilt = 0
+
+function render(dt = 0) {
   pivot.set(camX, 0.72, camZ)
   camera.position.set(camX, 0.72 + distance * 0.74, camZ + distance * 0.673)
   camera.lookAt(pivot)
@@ -599,14 +612,30 @@ function render() {
   }
   resized = false
   renderer.render(scene, camera)
-  peers.projectLabels()
+  peers.projectLabels(dt)
   if (!speech.hidden) {
     anchor.copy(hero.body.position)
     anchor.y += 2.65
     anchor.z -= 0.54
     anchor.project(camera)
-    speech.style.setProperty('--sx', 50 + 50 * anchor.x + 'cqw')
-    speech.style.setProperty('--sy', 50 - 50 * anchor.y + 'cqh')
+    const tx = 50 + 50 * anchor.x
+    const ty = 50 - 50 * anchor.y
+    if (!heroBubblePos || dt <= 0) {
+      heroBubblePos = { x: tx, y: ty }
+      heroBubbleTilt = 0
+    } else {
+      const lagX = tx - heroBubblePos.x
+      heroBubblePos.x = damp(heroBubblePos.x, tx, 15, dt)
+      heroBubblePos.y = damp(heroBubblePos.y, ty, 18, dt)
+      const targetTilt = clamp(lagX * 4.2 + vx * 1.65, -11, 11)
+      heroBubbleTilt = damp(heroBubbleTilt, targetTilt, 10, dt)
+    }
+    speech.style.setProperty('--sx', heroBubblePos.x.toFixed(2) + 'cqw')
+    speech.style.setProperty('--sy', heroBubblePos.y.toFixed(2) + 'cqh')
+    speech.style.setProperty('--tilt', heroBubbleTilt.toFixed(2) + 'deg')
+  } else {
+    heroBubblePos = null
+    heroBubbleTilt = 0
   }
 }
 
@@ -649,7 +678,8 @@ function resetWorld() {
   t = 0
   yaw = -0.47
   strokeIndex = -1
-  wasAirborne = false
+  heroBubblePos = null
+  heroBubbleTilt = 0
   jump.reset()
   fx.reset()
 }

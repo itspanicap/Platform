@@ -29,20 +29,36 @@ export function scrollPane(pane) {
     height = Math.max(pane.clientHeight, 1)
     max = Math.max(0, pane.scrollHeight - height)
   }
+  let hasPull = false,
+    isScrolled = false
   function draw() {
     const top = bound(x)
     pane.scrollTop = top
+    const nextScrolled = top > 12
+    if (nextScrolled !== isScrolled) {
+      isScrolled = nextScrolled
+      pane.classList.toggle('scrolled', isScrolled)
+    }
     // Keep the large wardrobe grid on the native scroll layer between edges.
     if (pane.id === 'closet' && top === x) {
-      pane.style.removeProperty('--pull')
-      pane.classList.toggle('scrolled', top > 12)
+      if (hasPull) {
+        hasPull = false
+        pane.style.removeProperty('--pull')
+      }
       return
     }
     // Compensate for whole-pixel scrollTop rounding without changing
     // the scroll extent. A negative offset pulls content above its end.
     const offset = pane.scrollTop - x
-    pane.style.setProperty('--pull', offset + 'px')
-    pane.classList.toggle('scrolled', top > 12)
+    if (Math.abs(offset) < 0.05) {
+      if (hasPull) {
+        hasPull = false
+        pane.style.removeProperty('--pull')
+      }
+    } else {
+      hasPull = true
+      pane.style.setProperty('--pull', offset + 'px')
+    }
   }
   function stop() {
     cancelAnimationFrame(frame)
@@ -52,9 +68,13 @@ export function scrollPane(pane) {
     stop()
     pointer = null
     velocity = 0
-    pane.style.removeProperty('--pull')
+    if (hasPull) {
+      hasPull = false
+      pane.style.removeProperty('--pull')
+    }
     x = pane.scrollTop
-    pane.classList.toggle('scrolled', x > 12)
+    isScrolled = x > 12
+    pane.classList.toggle('scrolled', isScrolled)
   }
   function tick(now) {
     const dt = Math.max(1, Math.min(64, now - previous))

@@ -802,32 +802,32 @@
   min-width: 3em;
   max-width: min(56cqw, 23em);
   font-size: 0.5em;
-  line-height: 1.1;
+  line-height: 1.18;
   color: white;
   text-align: center;
+  transform-origin: 50% 100%;
   transform: translate(
-    calc(var(--sx) - 50%),
-    max(6px, calc(var(--sy) - 100% - 0.6em))
-  );
+      calc(var(--sx) - 50%),
+      max(6px, calc(var(--sy) - 100% - 0.6em))
+    )
+    rotate(var(--tilt, 0deg));
+  will-change: transform;
 }
 #speech div,
 .peer-speech div {
   position: relative;
-  padding: 0.22em 0.76em 0.26em;
+  padding: 0.36em 1.05em 0.4em;
+  border-radius: 1.5em;
+  corner-shape: round;
+  background: #17171ce6;
   overflow-wrap: anywhere;
   text-wrap: balance;
-  filter: drop-shadow(0 0.13em 0.13em #34266430);
+  box-shadow: 0 0.22em 0.7em #09081266;
   transform-origin: 50% calc(100% + 0.4em);
 }
 #speech svg,
 .peer-speech svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-  z-index: -1;
-  fill: #323238;
+  display: none;
 }
 #speech span,
 .peer-speech span {

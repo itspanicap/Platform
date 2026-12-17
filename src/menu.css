@@ -530,7 +530,7 @@ nav,
   flex: none;
 }
 #lobby #shelf button {
-  content-visibility: auto;
+  contain: layout style paint;
   position: relative;
   height: min(12.1cqw, 23cqh);
   border-radius: 2.35cqw;
@@ -798,10 +798,11 @@ nav,
   }
 }
 #catalog,
-#closet {
+#closet,
+#messages {
   touch-action: none;
 }
-:is(#catalog, #closet) > * {
+:is(#catalog, #closet, #messages) > * {
   translate: 0 var(--pull, 0);
 }
 #lobby #nick {
@@ -881,10 +882,7 @@ nav,
   color: white;
   caret-color: #ffffff;
   font-size: 1.2em;
-  outline: 2px solid transparent;
-}
-#profile input:focus {
-  outline-color: #ffffff;
+  outline: none;
 }
 #leave,
 #disconnected {
@@ -1388,7 +1386,6 @@ nav,
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
-  touch-action: pan-y;
   scrollbar-width: thin;
   padding: 0.25em 0.5em;
   overflow-wrap: anywhere;
@@ -1412,11 +1409,6 @@ nav,
   background: #ffffff14;
   padding: 0.25em;
   border-radius: 2em;
-  outline: 2px solid transparent;
-  transition: outline-color 0.16s;
-}
-#composer:focus-within {
-  outline-color: #ffffff;
 }
 #composer input {
   background: none;
@@ -1569,9 +1561,6 @@ nav,
       padding 0.2s var(--ease),
       margin 0.2s var(--ease),
       font-size 0.2s var(--ease);
-  }
-  #messages {
-    scroll-behavior: smooth;
   }
 }
 
