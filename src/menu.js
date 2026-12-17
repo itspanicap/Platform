@@ -317,7 +317,7 @@ function syncShelf() {
     card.classList.toggle('trying', trying)
     if (shop.owns(id)) {
       if (card.childElementCount) card.replaceChildren()
-      card.setAttribute('aria-label', card.title)
+      card.setAttribute('aria-label', card.dataset.name)
     }
   }
 }
@@ -351,7 +351,7 @@ function renderCards(list) {
     card.tabIndex = -1
     card.dataset.slot = slot
     card.dataset.id = id
-    card.title = t(name)
+    card.dataset.name = t(name)
     if (!shop.owns(id)) {
       const cost = document.createElement('span')
       cost.className = 'coins'

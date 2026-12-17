@@ -100,3 +100,15 @@ test('the falling pose flows into bent knees and does not snap upright at contac
     assert.ok(sawLanding)
   }
 })
+
+test('holding jump chains consecutive jumps immediately on landing and stops on release', () => {
+  const flight = jumpMotion()
+  let landings = 0
+  for (let i = 0; i < 130; i++) {
+    const s = flight.step(1 / 60, true)
+    if (s.landed) landings++
+  }
+  assert.equal(landings, 3)
+  for (let i = 0; i < 60; i++) flight.step(1 / 60, false)
+  assert.equal(flight.step(1 / 60, false).height, 0)
+})

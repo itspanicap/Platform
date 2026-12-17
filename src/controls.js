@@ -37,7 +37,8 @@ export function controls(canvas) {
   const jump = document.querySelector('#jump')
   const game = document.querySelector('#game')
   let split = false,
-    requested = false
+    requested = false,
+    spaceHeld = false
   function blocked() {
     return (
       canvas.closest('[inert],[hidden]') ||
@@ -91,11 +92,13 @@ export function controls(canvas) {
     releaseJump()
     keys.clear()
     requested = false
+    spaceHeld = false
   }
   addEventListener('keydown', (e) => {
     if (blocked() || e.ctrlKey || e.metaKey || e.altKey) return
     if (split && e.code === 'Space') {
       e.preventDefault()
+      spaceHeld = true
       if (!e.repeat) requested = true
       return
     }
@@ -103,7 +106,10 @@ export function controls(canvas) {
     e.preventDefault()
     keys.add(e.code)
   })
-  addEventListener('keyup', (e) => keys.delete(e.code))
+  addEventListener('keyup', (e) => {
+    if (e.code === 'Space') spaceHeld = false
+    keys.delete(e.code)
+  })
   canvas.addEventListener('suspendinput', reset)
   addEventListener('blur', reset)
   addEventListener('resize', reset)
@@ -139,7 +145,8 @@ export function controls(canvas) {
     })
   const key = (a, b) => +(keys.has('Key' + a) || keys.has('Arrow' + b))
   function sample() {
-    const jumpNow = requested
+    const jumpNow =
+      requested || (split && !blocked() && (spaceHeld || jumpPointer !== null))
     requested = false
     const x = key('D', 'Right') - key('A', 'Left'),
       z = key('S', 'Down') - key('W', 'Up')

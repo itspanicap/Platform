@@ -33,13 +33,13 @@ const shapes = {
     [-0.09, 0.186],
   ],
   biscuit: [
-    [-0.438, 0.175],
-    [-0.425, 0.19],
-    [-0.37, 0.19],
-    [-0.356, 0.207],
-    [-0.305, 0.213],
-    [-0.206, 0.21],
-    [-0.09, 0.196],
+    [-0.432, 0.168],
+    [-0.42, 0.179],
+    [-0.368, 0.18],
+    [-0.354, 0.189],
+    [-0.305, 0.192],
+    [-0.206, 0.19],
+    [-0.09, 0.185],
   ],
   skater: [
     [-0.441, 0.183],
@@ -65,24 +65,24 @@ const shapes = {
     [-0.09, 0.184],
   ],
   hoops: [
-    [-0.265, 0.215],
-    [-0.255, 0.232],
-    [-0.237, 0.232],
-    [-0.23, 0.228],
-    [-0.213, 0.227],
-    [-0.205, 0.226],
-    [-0.14, 0.213],
-    [-0.09, 0.205],
+    [-0.265, 0.185],
+    [-0.255, 0.196],
+    [-0.237, 0.196],
+    [-0.23, 0.195],
+    [-0.213, 0.194],
+    [-0.205, 0.194],
+    [-0.14, 0.192],
+    [-0.09, 0.191],
   ],
   slate: [
-    [-0.457, 0.203],
-    [-0.446, 0.213],
-    [-0.433, 0.215],
-    [-0.425, 0.212],
-    [-0.322, 0.21],
-    [-0.23, 0.206],
-    [-0.15, 0.211],
-    [-0.09, 0.204],
+    [-0.446, 0.176],
+    [-0.438, 0.186],
+    [-0.425, 0.187],
+    [-0.417, 0.186],
+    [-0.322, 0.187],
+    [-0.23, 0.187],
+    [-0.15, 0.19],
+    [-0.09, 0.188],
   ],
 }
 export function tailoredLeg(id, side) {
@@ -132,7 +132,7 @@ export function tailoredLeg(id, side) {
     if (short && outside > 0.94) color = accent
     return [
       side * ease * 0.86 +
-        (w + rib) * signed(cos(a), wide || id === 'slate' ? 0.7 : 0.87),
+        (w + rib) * signed(cos(a), wide ? 0.7 : id === 'slate' ? 0.8 : 0.87),
       y + fold,
       (w + 0.011 + pleat + rib) * signed(sin(a), 0.87),
       color,
@@ -156,8 +156,8 @@ export function tailoredLeg(id, side) {
     g.sweep(path, 8, sport || wide ? accent : dark, [0, 0, 1])
   }
   if (wide || id === 'slate') {
-    const x = side * (wide ? 0.04 : 0.078),
-      z = wide ? 0.198 : 0.201
+    const x = side * (wide ? 0.04 : 0.036),
+      z = wide ? 0.198 : 0.192
     g.profile(
       [
         [-0.209, 0.078, 0.008, x, -z],
@@ -172,7 +172,7 @@ export function tailoredLeg(id, side) {
   }
   if (id === 'flare' || short) {
     const y = short ? -0.134 : -0.36,
-      z = short ? 0.233 : 0.217
+      z = short ? 0.204 : 0.217
     if (side === 1)
       for (const [scale, depth] of [
         [1, 0],
@@ -182,9 +182,9 @@ export function tailoredLeg(id, side) {
           const r = (k % 2 ? 0.033 : 0.063) * scale * (short ? 1 : 0.71),
             dy = r * cos(a)
           return [
-            0.062 + r * sin(a),
+            (short ? 0.045 : 0.062) + r * sin(a),
             y + dy,
-            z - (short ? 0.16 : 0.235) * dy + j * 0.009 + depth,
+            z - (short ? 0.04 : 0.235) * dy + j * 0.009 + depth,
             scale === 1 ? accent : base,
           ]
         })
@@ -211,24 +211,6 @@ export function tailoredLeg(id, side) {
         0xa4c8dc,
         [0, 1, 0],
       )
-    }
-  }
-  if (id === 'biscuit') {
-    for (const x of [-0.054, 0.054]) {
-      for (let i = 0; i < 6; i++) {
-        const y = -0.335 + i * 0.043,
-          z = 0.22 - (i / 5) ** 2 * 0.024
-        g.sweep(
-          [
-            [x - 0.024, y + 0.023, z, 0.006],
-            [x, y, z + 0.004, 0.011],
-            [x + 0.024, y + 0.023, z, 0.006],
-          ],
-          6,
-          accent,
-          [0, 0, 1],
-        )
-      }
     }
   }
   return g.geometry()
