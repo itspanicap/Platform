@@ -163,9 +163,11 @@ export function effects(scene) {
         )
     }
     for (const b of batches) {
-      b.geometry.attributes.fade.needsUpdate = true
-      b.instanceMatrix.needsUpdate = true
-      if (b.instanceColor) b.instanceColor.needsUpdate = true
+      if (b.count > 0) {
+        b.geometry.attributes.fade.needsUpdate = true
+        b.instanceMatrix.needsUpdate = true
+        if (b.instanceColor) b.instanceColor.needsUpdate = true
+      }
     }
   }
   function reset() {

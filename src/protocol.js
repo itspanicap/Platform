@@ -1,5 +1,5 @@
 export const WORLD_ID = 'lake-1'
-export const TICK_HZ = 15
+export const TICK_HZ = 20
 export const ROOM_CAPACITY = 20
 export const MSG_POSE = 2
 export const MSG_PEERS_POSE = 3

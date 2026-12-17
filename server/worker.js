@@ -9,7 +9,7 @@ const BUILD_ID = process.env.BUILD_ID || 'dev'
 let currentBuild = process.env.CURRENT_BUILD || BUILD_ID
 
 const ROOM_CAPACITY = 20
-const TICK_MS = Math.round(1000 / 15)
+const TICK_MS = Math.round(1000 / 20)
 const MSG_POSE = 2
 const MSG_PEERS_POSE = 3
 const POSE_BYTES = 13

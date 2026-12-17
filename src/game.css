@@ -846,27 +846,29 @@
   will-change: transform;
   color: #ffffff;
   font:
-    900 clamp(12px, min(1.8cqw, 3.2cqh), 18px)/1.1 'Nunito Variable',
+    900 clamp(14px, min(2.05cqw, 3.6cqh), 21px)/1.1 'Nunito Variable',
     sans-serif;
   white-space: nowrap;
+  paint-order: stroke fill;
+  -webkit-text-stroke: 0.28em #090809;
   --edge: #090809;
   text-shadow:
-    0.1em 0em var(--edge),
-    0.087em 0.05em var(--edge),
-    0.05em 0.087em var(--edge),
-    0em 0.1em var(--edge),
-    -0.05em 0.087em var(--edge),
-    -0.087em 0.05em var(--edge),
-    -0.1em 0em var(--edge),
-    -0.087em -0.05em var(--edge),
-    -0.05em -0.087em var(--edge),
-    0em -0.1em var(--edge),
-    0.05em -0.087em var(--edge),
-    0.087em -0.05em var(--edge);
+    0.13em 0em var(--edge),
+    0.113em 0.065em var(--edge),
+    0.065em 0.113em var(--edge),
+    0em 0.13em var(--edge),
+    -0.065em 0.113em var(--edge),
+    -0.113em 0.065em var(--edge),
+    -0.13em 0em var(--edge),
+    -0.113em -0.065em var(--edge),
+    -0.065em -0.113em var(--edge),
+    0em -0.13em var(--edge),
+    0.065em -0.113em var(--edge),
+    0.113em -0.065em var(--edge);
 }
 @media (hover: hover) and (pointer: fine) {
   .peer {
-    font-size: clamp(11px, min(1.18cqw, 2.25cqh), 14px);
+    font-size: clamp(14px, min(1.5cqw, 2.8cqh), 18px);
   }
   #game #speech,
   #game .peer-speech {

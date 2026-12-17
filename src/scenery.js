@@ -140,12 +140,11 @@ export function decorate(scene) {
       }
     }
     const material = canopy()
-    material.transparent = true
+    material.transparent = false
     const mesh = shrub.mesh(material)
     mesh.name = 'Orchard tree ' + index
     mesh.geometry.translate(-x, 0, -z)
     mesh.position.set(x, 0, z)
-    mesh.renderOrder = 11
     // A depth pass keeps overlapping foliage from building opacity during the fade.
     const nearest = shrubDepth(mesh)
     scene.add(mesh, nearest)
@@ -242,8 +241,18 @@ export function decorate(scene) {
         (1 - smooth(1.12 * s, 1.98 * s, Math.abs(dx))) *
         smooth(-0.9, 0.5, dz) *
         (1 - smooth(2.57 * s, 4.1 * s, dz))
-      m.material.opacity += (1 - 0.84 * overlap - m.material.opacity) * (1 - Math.exp(-14 * dt))
-      nearest.visible = m.material.opacity < 0.998
+      const target = 1 - 0.84 * overlap
+      const next =
+        m.material.opacity + (target - m.material.opacity) * (1 - Math.exp(-14 * dt))
+      m.material.opacity = next > 0.996 && target === 1 ? 1 : next
+      const fading = m.material.opacity < 0.996
+      if (m.material.transparent !== fading) {
+        m.material.transparent = fading
+        m.material.depthWrite = !fading
+        m.renderOrder = fading ? 11 : 0
+        m.material.needsUpdate = true
+      }
+      nearest.visible = fading
     }
   }
 }

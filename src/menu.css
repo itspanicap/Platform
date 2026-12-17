@@ -672,13 +672,24 @@ nav,
   background: #0b0b0f;
   transition: opacity 0.33s;
 }
-#load::before {
-  content: '';
+#load .load-bg {
   position: absolute;
   inset: -8%;
-  background: var(--cover) center / cover no-repeat;
-  filter: blur(20px) brightness(0.34) saturate(1.05);
-  transform: scale(1.06);
+  width: 116%;
+  height: 116%;
+  object-fit: cover;
+  filter: blur(18px) brightness(0.45) saturate(1.15);
+  pointer-events: none;
+}
+#load::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    circle at 50% 50%,
+    #0b0b1233 0%,
+    #08080cb8 100%
+  );
   pointer-events: none;
 }
 .loading #load {

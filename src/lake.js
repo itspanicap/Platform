@@ -63,6 +63,11 @@ watchOutfit(hero.dress)
 scene.add(hero.body)
 
 const shadow = disk(scene, 0, 0.011, 0, 0.69, 0.482, 0.55)
+shadow.material = shadow.material.clone()
+const BASE_SHADOW_ALPHA = 0.55
+const shadowAlpha = (height, fade = 1) =>
+  BASE_SHADOW_ALPHA * Math.max(0.12, 1 - 0.72 * height) * fade
+
 const fx = effects(scene)
 const input = controls(canvas)
 const jump = jumpMotion()
@@ -71,45 +76,65 @@ const updateDisks = batchDisks(scene, shadow)
 updateDisks()
 const { damp, clamp } = T.MathUtils
 
-// Remote peer manager with 120ms buffered interpolation, live outfits, name tags and speech bubbles.
+function easeOutBack(x) {
+  const t = clamp(x, 0, 1) - 1
+  return 1 + 2.15 * t * t * t + 1.15 * t * t
+}
+
+// Remote peer manager with adaptive jitter buffer, Catmull-Rom + damped smoothing,
+// altitude-faded shadows, and smooth join/leave animations.
 function createPeers() {
   const peers = new Map()
   const pool = []
   const proj = vec()
-  let nextSend = 0
+  let lastSend = 0
   let lastPacket = null
 
-  function removePeer(id) {
+  function destroyPeer(id) {
     const peer = peers.get(id)
     if (!peer) return
     scene.remove(peer.hero.body, peer.shadow)
+    peer.shadow.material.dispose()
     peer.label.remove()
     peer.bubbleAnim?.cancel()
     peer.bubble.remove()
+    peer.hero.body.scale.setScalar(1)
     pool.push(peer.hero)
     peers.delete(id)
+  }
+
+  function startLeave(id) {
+    const peer = peers.get(id)
+    if (!peer) return
+    if (!peer.spawned) {
+      destroyPeer(id)
+      return
+    }
+    peer.leaving = true
   }
 
   const handlers = {
     ready() {
       lastPacket = null
     },
-    leave: removePeer,
+    leave: startLeave,
     clear() {
-      for (const id of [...peers.keys()]) removePeer(id)
+      for (const id of [...peers.keys()]) destroyPeer(id)
       lastPacket = null
     },
     enter(id, name, outfit) {
-      if (peers.has(id)) removePeer(id)
+      if (peers.has(id)) destroyPeer(id)
       const chibi = pool.pop() || createChibi()
       chibi.dress(outfit)
       chibi.body.visible = false
+      chibi.body.scale.setScalar(0.01)
       scene.add(chibi.body)
 
       const label = document.createElement('span')
       label.className = 'peer'
       label.textContent = name
       label.hidden = true
+      label.style.opacity = '0'
       world.append(label)
 
       const bubble = document.createElement('div')
@@ -119,7 +144,9 @@ function createPeers() {
       bubble.innerHTML = '<div><svg><path/></svg><span></span></div>'
       world.append(bubble)
 
-      const pShadow = disk(scene, 0, 0.014, 0, 0.69, 0.55, 0.55)
+      const pShadow = disk(scene, 0, 0.014, 0, 0.69, 0.55, BASE_SHADOW_ALPHA)
+      pShadow.material = pShadow.material.clone()
+      pShadow.material.uniforms.alpha.value = 0
       pShadow.visible = false
       peers.set(id, {
         hero: chibi,
@@ -130,20 +157,25 @@ function createPeers() {
         rippleAt: 0,
         lastX: '',
         lastY: '',
+        fade: 0,
+        leaving: false,
+        spawned: false,
+        delayMs: 120,
+        smoothed: null,
         samples: [],
       })
     },
     outfit(id, outfit) {
       const peer = peers.get(id)
-      if (peer) peer.hero.dress(outfit)
+      if (peer && !peer.leaving) peer.hero.dress(outfit)
     },
     rename(id, name) {
       const peer = peers.get(id)
-      if (peer) peer.label.textContent = name
+      if (peer && !peer.leaving) peer.label.textContent = name
     },
     speech(id, text) {
       const peer = peers.get(id)
-      if (!peer) return
+      if (!peer || peer.leaving) return
       peer.bubbleAnim?.cancel()
       peer.bubble.hidden = false
       peer.bubble.querySelector('span').textContent = text
@@ -164,76 +196,196 @@ function createPeers() {
     },
     pose(id, state) {
       const peer = peers.get(id)
-      if (!peer) return
+      if (!peer || peer.leaving) return
       const now = performance.now()
       const prev = peer.samples.at(-1)
-      if (prev && now - prev.time > 200) {
-        peer.samples.push({ ...prev, time: now - 1000 / TICK_HZ })
+      if (prev) {
+        const gap = now - prev.time
+        if (gap > 220) {
+          peer.samples.push({ ...prev, time: now - 1000 / TICK_HZ })
+        } else if (gap > 10) {
+          const desired = clamp(gap * 1.9 + 28, 95, 175)
+          peer.delayMs += (desired - peer.delayMs) * 0.14
+        }
       }
       peer.samples.push({ ...state, time: now })
-      if (peer.samples.length > 10) peer.samples.shift()
+      if (peer.samples.length > 14) peer.samples.shift()
     },
+  }
+
+  function catmull(p0, p1, p2, p3, t) {
+    const t2 = t * t
+    const t3 = t2 * t
+    const v =
+      0.5 *
+      (2 * p1 +
+        (-p0 + p2) * t +
+        (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
+        (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
+    const lo = Math.min(p1, p2) - 0.12
+    const hi = Math.max(p1, p2) + 0.12
+    return clamp(v, lo, hi)
   }
 
   function update(time, dt, ...localArgs) {
     const now = performance.now()
-    if (now >= nextSend) {
-      nextSend = Math.max(nextSend + 1000 / TICK_HZ, now + 500 / TICK_HZ)
+    if (now - lastSend >= 1000 / TICK_HZ) {
+      lastSend = now
       const packet = encodePose(...localArgs)
       if (!lastPacket || packet.some((b, i) => b !== lastPacket[i])) {
         if (sendPose(packet)) lastPacket = packet
       }
     }
-    for (const peer of peers.values()) {
+    const toDestroy = []
+    for (const [id, peer] of peers.entries()) {
       const { hero: chibi, shadow: pShadow, samples } = peer
-      if (!samples.length) continue
-      const targetTime = now - 120
-      while (samples.length > 1 && samples[1].time <= targetTime) samples.shift()
-      const s0 = samples[0]
-      const s1 = samples[1] || s0
-      const alpha = Math.max(
-        0,
-        Math.min(1, (targetTime - s0.time) / Math.max(1, s1.time - s0.time)),
-      )
-      const lerp = (k) => s0[k] + (s1[k] - s0[k]) * alpha
-      const dYaw = s1.yaw - s0.yaw
-      const yaw = s0.yaw + Math.atan2(Math.sin(dYaw), Math.cos(dYaw)) * alpha
+      if (!samples.length && !peer.leaving) continue
+
+      // Smooth fade-in on join, smooth fade-out on leave
+      if (peer.leaving) {
+        peer.fade = Math.max(0, peer.fade - dt / 0.24)
+        if (peer.fade <= 0.001) {
+          toDestroy.push(id)
+          continue
+        }
+      } else {
+        peer.fade = Math.min(1, peer.fade + dt / 0.28)
+      }
+
+      if (samples.length) {
+        const targetTime = now - peer.delayMs
+        while (samples.length > 2 && samples[2].time <= targetTime)
+          samples.shift()
+        let idx = 0
+        while (idx + 1 < samples.length && samples[idx + 1].time <= targetTime)
+          idx++
+        const s0 = samples[idx]
+        const s1 = samples[idx + 1] || s0
+        const sPrev = samples[Math.max(0, idx - 1)]
+        const sNext = samples[Math.min(samples.length - 1, idx + 2)]
+
+        let tx, ty, tz, tyaw, tspeed, tswim, theight, tvel, tcomp
+        if (s1 !== s0) {
+          const alpha = clamp(
+            (targetTime - s0.time) / Math.max(1, s1.time - s0.time),
+            0,
+            1,
+          )
+          const lerp = (k) => s0[k] + (s1[k] - s0[k]) * alpha
+          tx = catmull(sPrev.x, s0.x, s1.x, sNext.x, alpha)
+          tz = catmull(sPrev.z, s0.z, s1.z, sNext.z, alpha)
+          ty = lerp('y')
+          const dYaw = s1.yaw - s0.yaw
+          tyaw = s0.yaw + Math.atan2(Math.sin(dYaw), Math.cos(dYaw)) * alpha
+          tspeed = lerp('speed')
+          tswim = lerp('swim')
+          theight = lerp('height')
+          tvel = lerp('velocity')
+          tcomp = lerp('compression')
+        } else {
+          // Gentle short extrapolation when a packet is slightly late to prevent micro-freezes
+          const lateSec = clamp((targetTime - s0.time) / 1000, 0, 0.12)
+          const decay = Math.exp(-lateSec * 7)
+          let vxEst = 0,
+            vzEst = 0
+          if (idx > 0) {
+            const dtPrev = (s0.time - sPrev.time) / 1000
+            if (dtPrev > 0.01 && dtPrev < 0.25) {
+              vxEst = clamp((s0.x - sPrev.x) / dtPrev, -6, 6)
+              vzEst = clamp((s0.z - sPrev.z) / dtPrev, -6, 6)
+            }
+          }
+          tx = clamp(s0.x + vxEst * lateSec * decay, -11, 11)
+          tz = clamp(s0.z + vzEst * lateSec * decay, -10, 10)
+          ty = s0.y
+          tyaw = s0.yaw
+          tspeed = targetTime - s0.time > 260 ? 0 : s0.speed * decay
+          tswim = s0.swim
+          theight = s0.height
+          tvel = s0.velocity
+          tcomp = s0.compression
+        }
+
+        if (!peer.smoothed) {
+          peer.smoothed = {
+            x: tx,
+            y: ty,
+            z: tz,
+            yaw: tyaw,
+            speed: tspeed,
+            swim: tswim,
+            height: theight,
+            velocity: tvel,
+            compression: tcomp,
+          }
+          if (!peer.spawned) {
+            peer.spawned = true
+            fx.footstep(tx, tz, pond(tx, tz) < 1)
+          }
+        } else {
+          const sm = peer.smoothed
+          const jumpDist = Math.hypot(tx - sm.x, tz - sm.z)
+          if (jumpDist > 3.5) {
+            sm.x = tx
+            sm.y = ty
+            sm.z = tz
+            sm.yaw = tyaw
+          } else {
+            sm.x = damp(sm.x, tx, 24, dt)
+            sm.y = damp(sm.y, ty, 28, dt)
+            sm.z = damp(sm.z, tz, 24, dt)
+            const yd = tyaw - sm.yaw
+            sm.yaw += Math.atan2(Math.sin(yd), Math.cos(yd)) * (1 - Math.exp(-dt * 22))
+          }
+          sm.speed = damp(sm.speed, tspeed, 16, dt)
+          sm.swim = damp(sm.swim, tswim, 16, dt)
+          sm.height = damp(sm.height, theight, 28, dt)
+          sm.velocity = damp(sm.velocity, tvel, 22, dt)
+          sm.compression = damp(sm.compression, tcomp, 22, dt)
+        }
+      }
+
+      const sm = peer.smoothed
+      if (!sm) continue
       const body = chibi.body
       const pos = body.position
       const invDt = body.visible && dt ? 1 / dt : 0
-      const px = lerp('x')
-      const pz = lerp('z')
-      const yawDelta = yaw - body.rotation.y
-      const height = lerp('height')
-      const sz = 1 - 0.27 * height
-      const wet = pond(px, pz)
+      const yawDelta = sm.yaw - body.rotation.y
+      const wet = pond(sm.x, sm.z)
       pShadow.visible = wet >= 0.98
-      pShadow.position.set(px, 0.014, pz)
-      pShadow.scale.set(0.69 * sz, 1, 0.55 * sz)
-      if (!height && wet < 0.97 && time >= peer.rippleAt) {
-        fx.ripple(px, pz)
+      pShadow.position.set(sm.x, 0.014, sm.z)
+      pShadow.material.uniforms.alpha.value = shadowAlpha(sm.height, peer.fade)
+      if (!peer.leaving && !sm.height && wet < 0.97 && time >= peer.rippleAt) {
+        fx.ripple(sm.x, sm.z)
         peer.rippleAt = time + 1.01
       }
       chibi.animate(
         time,
         dt,
-        targetTime - s1.time > 300 ? 0 : lerp('speed'),
+        sm.speed,
         false,
-        lerp('swim'),
+        sm.swim,
         Math.atan2(Math.sin(yawDelta), Math.cos(yawDelta)) * invDt,
-        (px - pos.x) * invDt,
-        (pz - pos.z) * invDt,
+        (sm.x - pos.x) * invDt,
+        (sm.z - pos.z) * invDt,
         {
-          height,
-          velocity: lerp('velocity'),
-          compression: lerp('compression'),
-          ground: height ? 0 : 1,
+          height: sm.height,
+          velocity: sm.velocity,
+          compression: sm.compression,
+          ground: sm.height > 0.02 ? 0 : 1,
         },
       )
-      pos.set(px, lerp('y'), pz)
-      body.rotation.y = yaw
+      const popScale = peer.leaving
+        ? 0.25 + 0.75 * peer.fade * peer.fade
+        : Math.max(0.01, easeOutBack(peer.fade))
+      const popLift = (1 - peer.fade) * -0.14
+      body.scale.setScalar(popScale)
+      pos.set(sm.x, sm.y + popLift, sm.z)
+      body.rotation.y = sm.yaw
       body.visible = true
+      peer.label.style.opacity = peer.fade.toFixed(2)
     }
+    for (const id of toDestroy) destroyPeer(id)
   }
 
   function projectLabels() {
@@ -286,7 +438,7 @@ const peers = createPeers()
 let resized = true
 let lastShadow = -Infinity
 let distance = 13.3
-let pixelBudget = 1800000
+let pixelBudget = 1400000
 
 function resize() {
   resized = true
@@ -301,7 +453,7 @@ function resize() {
     )
   camera.updateProjectionMatrix()
   renderer.setPixelRatio(
-    Math.min(devicePixelRatio, 2, Math.sqrt(pixelBudget / (w * h))),
+    Math.min(devicePixelRatio, 1.5, Math.sqrt(pixelBudget / (w * h))),
   )
   renderer.setSize(w, h, false)
 }
@@ -359,8 +511,7 @@ function frame(dt) {
   hero.body.position.set(x, y, z)
   hero.body.rotation.y = yaw
   shadow.position.set(x, 0.014, z)
-  const size = 1 - 0.27 * flight.height
-  shadow.scale.set(0.69 * size, 1, 0.55 * size)
+  shadow.material.uniforms.alpha.value = shadowAlpha(flight.height)
   shadow.visible = wet >= 0.98
   const pose = hero.animate(
     t,
