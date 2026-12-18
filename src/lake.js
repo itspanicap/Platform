@@ -36,6 +36,15 @@ renderer.shadowMap.type = T.PCFShadowMap
 
 const scene = new T.Scene()
 scene.background = new T.Color(0xadd771)
+new T.CubeTextureLoader()
+  .setPath('./skybox/')
+  .load(
+    ['Right.webp', 'Left.webp', 'Top.webp', 'Bottom.webp', 'Front.webp', 'Back.webp'],
+    (tex) => {
+      tex.colorSpace = T.SRGBColorSpace
+      scene.background = tex
+    },
+  )
 
 const baseFov = 38
 const camera = new T.PerspectiveCamera(baseFov, 1, 0.18, 140)

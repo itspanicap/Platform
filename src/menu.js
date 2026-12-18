@@ -12,7 +12,7 @@ import {
 } from './wardrobe.js'
 import { scrollPane } from './scroll.js'
 import '@fontsource-variable/nunito'
-import { setupDisplay, watchEditor } from './display'
+import { setupDisplay, viewport, watchEditor } from './display'
 import {
   SERVER_URL,
   catBadge,
@@ -1841,14 +1841,20 @@ function mountMobileDock({
     resetViewportScroll()
   })
   function shouldUseDock() {
-    return navigator.maxTouchPoints > 0 && window.innerWidth < 640
+    return (
+      navigator.maxTouchPoints > 0 &&
+      (window.innerWidth < 960 ||
+        window.innerHeight < 520 ||
+        matchMedia('(pointer: coarse)').matches)
+    )
   }
   function closeDock() {
     if (!opened) return
     opened = false
     clearTimeout(closeTimer)
     const r = sourceBox.getBoundingClientRect()
-    if (r.width && r.height) {
+    const { rotated } = viewport()
+    if (!rotated && r.width && r.height) {
       dock.style.left = r.left + 'px'
       dock.style.top = r.top + 'px'
       dock.style.width = r.width + 'px'
@@ -1871,19 +1877,31 @@ function mountMobileDock({
       }
     }, 220)
   }
-  function openDock(e) {
+  function openDock() {
     if (!shouldUseDock()) return
-    if (e?.type === 'pointerdown') e.preventDefault()
+    if (opened) {
+      dockInput.focus({ preventScroll: true })
+      return
+    }
     clearTimeout(closeTimer)
     opened = true
     const r = sourceBox.getBoundingClientRect()
+    const { rotated } = viewport()
     dock.classList.remove('open')
     dock.style.transition = 'none'
-    dock.style.left = r.left + 'px'
-    dock.style.top = r.top + 'px'
-    dock.style.width = r.width + 'px'
-    dock.style.height = r.height + 'px'
-    dock.style.borderRadius = getComputedStyle(sourceBox).borderRadius || '999px'
+    if (!rotated && r.width && r.height) {
+      dock.style.left = r.left + 'px'
+      dock.style.top = r.top + 'px'
+      dock.style.width = r.width + 'px'
+      dock.style.height = r.height + 'px'
+      dock.style.borderRadius = getComputedStyle(sourceBox).borderRadius || '999px'
+    } else {
+      dock.style.left = 'calc(var(--x) + 6px)'
+      dock.style.top = 'calc(var(--y) + var(--vh))'
+      dock.style.width = 'calc(var(--vw) - 12px)'
+      dock.style.height = '56px'
+      dock.style.borderRadius = '999px'
+    }
     dockInput.value = sourceInput.value
     dockInput.placeholder = sourceInput.placeholder
     onSync?.()
@@ -1909,13 +1927,13 @@ function mountMobileDock({
       dock.classList.add('open')
     })
     requestAnimationFrame(resetViewportScroll)
+    setTimeout(resetViewportScroll, 60)
   }
-  sourceInput.addEventListener('pointerdown', openDock)
-  sourceInput.addEventListener('focus', (e) => {
-    if (shouldUseDock()) {
-      sourceInput.blur()
-      openDock(e)
-    }
+  sourceInput.addEventListener('click', () => {
+    if (shouldUseDock()) openDock()
+  })
+  sourceInput.addEventListener('focus', () => {
+    if (shouldUseDock()) openDock()
   })
   dock.addEventListener('pointerdown', (e) => {
     if (e.target.closest('button') && document.activeElement === dockInput)
