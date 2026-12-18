@@ -1744,7 +1744,7 @@ nav,
 .friends-tabs.reqs > i {
   transform: translateX(calc(100% + 0.45em));
 }
-.friends-tabs button {
+#lobby .friends-tabs button {
   position: relative;
   z-index: 1;
   width: 7.4em;
@@ -1757,7 +1757,7 @@ nav,
   white-space: nowrap;
   gap: 0.45em;
 }
-.friends-tabs button[aria-selected='true'] {
+#lobby .friends-tabs button[aria-selected='true'] {
   color: #161619;
 }
 .friends-search {
