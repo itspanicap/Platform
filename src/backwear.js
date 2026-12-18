@@ -30,7 +30,7 @@ export function backwear(id) {
     guitar: [0.75, 0.31],
     cane: [-0.53, 0.318],
     pretzel: [-0.09, 0.343],
-    pillow: [0.12, 0.474],
+    pillow: [0.12, 0.368],
   }[id]
   const build = { board, guitar, cane, pretzel, pillow }
   build[id](g)
@@ -415,61 +415,43 @@ function cane(g) {
 }
 
 function pillow(g) {
-  // Stuffed lobes bulge on either side of a shallow central crease.
-  // Both fabric panels meet at a raised cord with inset running stitches.
-  const sections = [
-    [0.025, 0.207],
-    [0.36, 0.196],
-    [0.64, 0.162],
-    [0.84, 0.114],
-    [0.948, 0.056],
-    [0.974, 0.017],
-    [1, 0.012],
-    [1.008, 0],
-    [1, -0.012],
-    [0.974, -0.017],
-    [0.948, -0.065],
-    [0.884, -0.114],
-    [0.802, -0.157],
-    [0.67, -0.204],
-    [0.51, -0.242],
-    [0.31, -0.267],
-    [0.15, -0.275],
-    [0.018, -0.278],
+  // Slim, seamless plush heart cushion with strictly monotonic rings and soft organic folds.
+  const half = [
+    0.015, 0.14, 0.28, 0.42, 0.56, 0.69, 0.8, 0.89, 0.955, 0.992, 1.0,
   ]
+  const sections = [
+    ...half.map((r) => [r, 0.092 * Math.sqrt(Math.max(0, 1 - r * r))]),
+    ...half
+      .slice(0, -1)
+      .reverse()
+      .map((r) => [r, -0.138 * Math.sqrt(Math.max(0, 1 - r * r))]),
+  ]
+  const centerY = -0.035
   function point(i, a) {
-    const [r, z] = sections[i]
-    const x = -0.459 * r * (0.72 * sin(a) ** 3 + 0.28 * sin(a))
-    const heart =
-      (13 * cos(a) - 5 * cos(2 * a) - 2 * cos(3 * a) - cos(4 * a) + 2) / 16
-    const y = 0.431 * r * (heart * r + 0.93 * cos(a) * (1 - r))
-    const puff =
-      0.071 *
-      Math.exp(
-        -(((Math.abs(x) - 0.184) / 0.155) ** 2 + ((y - 0.118) / 0.163) ** 2),
-      )
-    const gather = 0.005 * cos(32 * a) * Math.exp(-(((r - 0.932) / 0.06) ** 2))
-    return [x, y, z - (i > 9 ? puff * (1 - r * r) : 0) + gather]
+    const [r, zBase] = sections[i]
+    const xEdge = -0.465 * (0.56 * sin(a) ** 3 + 0.44 * sin(a))
+    const yEdge =
+      0.43 *
+      ((13 * cos(a) - 5 * cos(2 * a) - 2 * cos(3 * a) - cos(4 * a) + 2) / 16)
+    const blend = r * r
+    const x = r * (blend * xEdge + (1 - blend) * (-0.34 * sin(a)))
+    const y =
+      centerY +
+      r * (blend * (yEdge - centerY) + (1 - blend) * (0.28 * cos(a)))
+    // Soft plush dome unevenness & gentle organic pillow folds.
+    const edgeBand = Math.exp(-(((r - 0.8) / 0.19) ** 2))
+    const midBand = r * (1 - r * r)
+    const folds =
+      (0.008 * sin(9 * a + 0.4) + 0.0045 * cos(15 * a - 0.9)) * edgeBand +
+      (0.011 * sin(3 * a + 0.7) + 0.007 * cos(5 * a - 1.1)) * midBand
+    const softEdge = Math.sqrt(Math.max(0.02, 1 - r * r))
+    const z = zBase + (zBase >= 0 ? 0.5 : -1) * folds * (0.35 + 0.65 * softEdge)
+    return [x, y, z, folds]
   }
-  g.surface(sections.length, 48, (i, a) => {
-    const [x, y, z] = point(i, a)
-    const base =
-      i === 7
-        ? 0xffbbc8
-        : i === 6 || i === 8
-          ? 0xff819a
-          : i === 5 || i === 9
-            ? 0xb51342
-            : 0xf82656
-    return [x, y, z, tint(base, 1 + y * 0.76)]
+  g.surface(sections.length, 64, (i, a) => {
+    const [x, y, z, fold] = point(i, a)
+    return [x, y, z, tint(0xf82656, 0.97 + y * 0.4 + fold * 4.0)]
   })
-  for (let i = 0; i < 36; i++) {
-    const stitch = (t) => {
-      const [x, y, z] = point(11, ((i + t) * TAU) / 36)
-      return [x, y, z - 0.003, 0.0065]
-    }
-    g.sweep([stitch(0.12), stitch(0.71)], 5, 0xffe4d8, [0, 0, 1])
-  }
 }
 
 function wings(g) {

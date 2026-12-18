@@ -23,6 +23,7 @@ import {
   sendName,
   validateName,
 } from './net.js'
+import { createAccountClient } from './account.js'
 const $ = (s) => document.querySelector(s)
 {
   const url = new URL(location.href)
@@ -135,6 +136,7 @@ function render(favorites) {
       else liked.add(i)
       localStorage.setItem('deck-stars', JSON.stringify([...liked]))
       e.currentTarget.ariaPressed = liked.has(i)
+      account?.scheduleSave()
       if (favorites) render(true)
     }
     grid.append(card)
@@ -179,7 +181,7 @@ async function navigate(next) {
     else uiAudio.playExit()
     document.body.classList.add('loading')
     lobby.inert = game.inert = true
-    await delay(330)
+    await delay(380)
     if (ticket !== transition) return
     try {
       if (next === 'play') {
@@ -250,6 +252,8 @@ addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || e.defaultPrevented) return
   if (!$('#profile').hidden && !$('#preferences').hidden && !languagePage.inert)
     expandLanguages(false)
+  else if (!$('#profile').hidden && !$('#preferences').hidden && !accountPage.inert)
+    expandAccount(false)
   else if (!$('#profile').hidden && $('#disconnected').hidden) closeProfile()
   else if (shop.fitting) shop.cancel()
   else if (route === 'wardrobe') back()
@@ -523,24 +527,47 @@ categories[0].click()
 const locales = $('#languages')
 const localeButton = $('#locale')
 const languagePage = $('#languagePage')
+const accountButton = $('#accountOpen')
+const accountPage = $('#accountPage')
 function expandLanguages(open) {
+  if (open) accountPage.inert = true
   languagePage.inert = !open
-  $('#settingsPage').inert = open
+  $('#settingsPage').inert = open || !accountPage.inert
   if (open) {
     $('#languageBack').focus({ preventScroll: true })
-    locales
-      .querySelector('[aria-pressed=true]')
-      ?.scrollIntoView({ block: 'nearest' })
+    if (locales.scrollHeight > locales.clientHeight) {
+      locales
+        .querySelector('[aria-pressed=true]')
+        ?.scrollIntoView({ block: 'nearest' })
+    }
   }
   localeButton.ariaExpanded = open
+  accountButton.ariaExpanded = !accountPage.inert
+}
+function expandAccount(open) {
+  if (open) languagePage.inert = true
+  accountPage.inert = !open
+  $('#settingsPage').inert = open || !languagePage.inert
+  if (open) {
+    $('#accountBack').focus({ preventScroll: true })
+    renderAccountUi()
+  }
+  accountButton.ariaExpanded = open
+  localeButton.ariaExpanded = !languagePage.inert
 }
 localeButton.onclick = () => expandLanguages(true)
 $('#languageBack').onclick = () => {
   expandLanguages(false)
   localeButton.focus({ preventScroll: true })
 }
+accountButton.onclick = () => expandAccount(true)
+$('#accountBack').onclick = () => {
+  expandAccount(false)
+  accountButton.focus({ preventScroll: true })
+}
 function refreshSettings() {
   expandLanguages(false)
+  expandAccount(false)
   for (const b of locales.children) {
     b.ariaPressed = b.dataset.lang === language
     if (b.dataset.lang === language)
@@ -551,6 +578,7 @@ function refreshSettings() {
   }
   $('#sound').ariaChecked = localStorage.getItem('deck-muted') !== 'true'
   $('#soundsUI').ariaChecked = localStorage.getItem('deck-ui-muted') !== 'true'
+  renderAccountUi()
 }
 for (const [id, key] of [
   ['#sound', 'deck-muted'],
@@ -585,6 +613,7 @@ for (const [code, label, flag] of [
     buildPalette()
     $('.categories [aria-pressed=true]').onclick()
     wallet.textContent = number(shop.balance)
+    account?.scheduleSave()
     localeButton.focus({ preventScroll: true })
   }
 }
@@ -863,7 +892,255 @@ $('#profile form').onsubmit = async (e) => {
   else localStorage.removeItem('deck-verified')
   syncNickBadge()
   sendName(value, token || '')
+  account?.scheduleSave(150)
   closeProfile()
+}
+
+let account = null
+let transferCountdown = null
+let activeTransferCode = ''
+let activeTransferExpires = 0
+
+function setTransferFeedback(msg, isError = false) {
+  const el = $('#transferStatus')
+  el.textContent = msg || ''
+  el.classList.toggle('err', Boolean(isError))
+}
+
+function updateTransferTimer() {
+  clearInterval(transferCountdown)
+  transferCountdown = null
+  const row = $('#transferCodeRow')
+  if (!activeTransferCode || Date.now() >= activeTransferExpires) {
+    activeTransferCode = ''
+    row.hidden = true
+    return
+  }
+  row.hidden = false
+  $('#transferCodeValue').textContent = activeTransferCode
+  const tick = () => {
+    const left = Math.max(0, Math.ceil((activeTransferExpires - Date.now()) / 1000))
+    if (!left) {
+      activeTransferCode = ''
+      row.hidden = true
+      clearInterval(transferCountdown)
+      transferCountdown = null
+      return
+    }
+    const mm = String(Math.floor(left / 60)).padStart(2, '0')
+    const ss = String(left % 60).padStart(2, '0')
+    $('#transferTimer').textContent = `${mm}:${ss}`
+  }
+  tick()
+  transferCountdown = setInterval(tick, 1000)
+}
+
+function renderAccountUi() {
+  if (!account) return
+  const st = account.getState()
+  const providers = st.account?.providers || []
+  const google = providers.find((p) => p.provider === 'google')
+  const cg = providers.find((p) => p.provider === 'crazygames')
+  const shortId = st.account?.id ? '#' + st.account.id.slice(0, 6).toUpperCase() : ''
+
+  // Settings row pill summary
+  const dot = document.createElement('i')
+  dot.className =
+    'acc-dot' +
+    (st.status === 'offline' ? ' offline' : st.account?.isGuest !== false ? ' guest' : '')
+  const summaryLabel = google
+    ? 'Google'
+    : cg
+      ? 'CrazyGames'
+      : t('Гость')
+  accountButton.firstElementChild.replaceChildren(dot, summaryLabel)
+
+  // Account page header card
+  if (google && cg) {
+    $('#accountTitle').textContent = 'Google · CrazyGames'
+    $('#accountSub').textContent = google.email || cg.displayName || shortId
+  } else if (google) {
+    $('#accountTitle').textContent = google.displayName || 'Google'
+    $('#accountSub').textContent = google.email || shortId
+  } else if (cg) {
+    $('#accountTitle').textContent = cg.displayName || 'CrazyGames'
+    $('#accountSub').textContent = `CrazyGames · ${shortId}`
+  } else {
+    $('#accountTitle').textContent = t('Гость')
+    $('#accountSub').textContent = shortId ? `ID ${shortId}` : ''
+  }
+
+  const syncEl = $('#accountSync')
+  const isOffline = st.status === 'offline' || st.syncState === 'error'
+  syncEl.classList.toggle('offline', isOffline)
+  syncEl.textContent = isOffline
+    ? t('Офлайн')
+    : st.syncState === 'saving'
+      ? t('Сохранение…')
+      : t('В облаке')
+
+  $('#accountEnvBadge').hidden = st.env !== 'test'
+  $('#accountEnvBadge').textContent = t('DEV · Сохранения отдельно от основы')
+
+  // Provider buttons (strictly obeys CrazyGames rules: NO Google / NO Sign-Out on CrazyGames!)
+  const googleHost = $('#googleSignInHost')
+  const googleFallback = $('#googleFallback')
+  const cgSignIn = $('#cgSignIn')
+  const signOutBtn = $('#accountSignOut')
+
+  if (st.crazyGames) {
+    googleHost.hidden = true
+    googleFallback.hidden = true
+    signOutBtn.hidden = true
+    cgSignIn.hidden = Boolean(cg) || !st.cgAccountAvailable
+  } else {
+    cgSignIn.hidden = true
+    const needsGoogle = !google && st.status === 'ready'
+    googleHost.hidden = !(needsGoogle && st.googleClientId)
+    googleFallback.hidden = !(needsGoogle && !st.googleClientId)
+    googleFallback.textContent = t('Вход через Google ещё не настроен')
+    signOutBtn.hidden = st.status !== 'ready' || st.account?.isGuest !== false
+    if (!googleHost.hidden && !accountPage.inert) {
+      account.mountGoogleButton(
+        googleHost,
+        () => setTransferFeedback(t('Не удалось войти'), true),
+        () => setTransferFeedback(t('Прогресс синхронизирован!'), false),
+      )
+    }
+  }
+}
+
+account = createAccountClient({
+  collectLocalSave() {
+    return {
+      nickname: localStorage.getItem('deck-name') || 'Player_01',
+      favorites: [...liked],
+    }
+  },
+  applySave(save) {
+    if (typeof save.nickname === 'string' && save.nickname) {
+      localStorage.setItem('deck-name', save.nickname)
+      name.textContent = save.nickname
+      if (save.verified && save.verifiedToken) {
+        localStorage.setItem('deck-verified', save.verifiedToken)
+      } else {
+        localStorage.removeItem('deck-verified')
+      }
+      syncNickBadge()
+      sendName(save.nickname, save.verifiedToken || '')
+    }
+    if (Array.isArray(save.favorites)) {
+      liked.clear()
+      for (const id of save.favorites) liked.add(id)
+      localStorage.setItem('deck-stars', JSON.stringify([...liked]))
+      render($('#fav').ariaPressed === 'true')
+    }
+    shop.replace({
+      balance: save.balance,
+      nextAd: save.nextAd,
+      owned: save.owned,
+      outfit: save.outfit,
+    })
+    wallet.textContent = number(shop.balance)
+    syncShelf()
+  },
+})
+
+account.watch(() => renderAccountUi())
+account.init()
+
+$('#cgSignIn').onclick = async () => {
+  setTransferFeedback('')
+  try {
+    await account.signInCrazyGames()
+    setTransferFeedback(t('Прогресс синхронизирован!'), false)
+  } catch {
+    setTransferFeedback(t('Не удалось войти'), true)
+  }
+}
+
+$('#accountSignOut').onclick = async () => {
+  setTransferFeedback('')
+  activeTransferCode = ''
+  updateTransferTimer()
+  try {
+    await account.signOut()
+  } catch {
+    setTransferFeedback(t('Не удалось войти'), true)
+  }
+}
+
+$('#transferCreate').onclick = async () => {
+  setTransferFeedback('')
+  const btn = $('#transferCreate')
+  btn.disabled = true
+  try {
+    const res = await account.createTransferCode()
+    activeTransferCode = res.code
+    activeTransferExpires = new Date(res.expiresAt).getTime()
+    updateTransferTimer()
+  } catch (err) {
+    setTransferFeedback(
+      err.code === 'slow' ? t('Слишком много попыток') : t('Офлайн'),
+      true,
+    )
+  } finally {
+    btn.disabled = false
+  }
+}
+
+$('#transferCopy').onclick = async () => {
+  if (!activeTransferCode) return
+  try {
+    await navigator.clipboard.writeText(activeTransferCode)
+    const btn = $('#transferCopy')
+    btn.textContent = t('Скопировано')
+    setTimeout(() => {
+      btn.textContent = t('Скопировать')
+    }, 1500)
+  } catch {
+    // Clipboard blocked; code is selectable.
+  }
+}
+
+$('#transferInput').oninput = (e) => {
+  const clean = e.target.value
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 8)
+  e.target.value = clean.length > 4 ? `${clean.slice(0, 4)}-${clean.slice(4)}` : clean
+  setTransferFeedback('')
+}
+
+$('#transferForm').onsubmit = async (e) => {
+  e.preventDefault()
+  const code = $('#transferInput').value.trim()
+  if (code.replace(/[^A-Z0-9]/gi, '').length !== 8) {
+    setTransferFeedback(t('Неверный или истёкший код'), true)
+    return
+  }
+  const btn = $('#transferRedeem')
+  btn.disabled = true
+  setTransferFeedback('')
+  try {
+    const res = await account.redeemTransferCode(code)
+    $('#transferInput').value = ''
+    setTransferFeedback(
+      res.linked ? t('Аккаунт привязан!') : t('Прогресс синхронизирован!'),
+      false,
+    )
+  } catch (err) {
+    if (err.code !== 'cancelled') {
+      setTransferFeedback(
+        err.code === 'slow'
+          ? t('Слишком много попыток')
+          : t('Неверный или истёкший код'),
+        true,
+      )
+    }
+  } finally {
+    btn.disabled = false
+  }
 }
 for (let i = 0; i < 23; i++) {
   const particle = document.createElement('i')

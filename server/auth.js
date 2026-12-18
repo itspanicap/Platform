@@ -1,0 +1,843 @@
+import crypto from 'node:crypto'
+import { ensureDb, getPool, isDbConfigured, withTx } from './db.js'
+import { signVerified, validateNickname, verifyToken } from './moderation.js'
+
+const TRANSFER_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+const TRANSFER_TTL_MS = 10 * 60 * 1000
+
+const ALLOWED_OUTFIT_SLOTS = [
+  'skin',
+  'hairColor',
+  'eyeColor',
+  'beardColor',
+  'eyeStyle',
+  'brows',
+  'mark',
+  'moustache',
+  'beard',
+  'hair',
+  'shirt',
+  'pants',
+  'hat',
+  'eyes',
+  'neck',
+  'ears',
+  'audio',
+  'bag',
+  'treat',
+  'wrap',
+  'pet',
+  'wireTone',
+  'squareTone',
+  'wingTone',
+]
+
+function sha256(str) {
+  return crypto.createHash('sha256').update(str).digest('hex')
+}
+
+function b64UrlDecode(str) {
+  const padded = str.replace(/-/g, '+').replace(/_/g, '/')
+  const padLen = (4 - (padded.length % 4)) % 4
+  return Buffer.from(padded + '='.repeat(padLen), 'base64')
+}
+
+export function parseJwt(token) {
+  if (typeof token !== 'string') throw new Error('invalid_token')
+  const parts = token.split('.')
+  if (parts.length !== 3) throw new Error('invalid_token')
+  const header = JSON.parse(b64UrlDecode(parts[0]).toString('utf8'))
+  const payload = JSON.parse(b64UrlDecode(parts[1]).toString('utf8'))
+  const signature = b64UrlDecode(parts[2])
+  const signingInput = Buffer.from(`${parts[0]}.${parts[1]}`, 'utf8')
+  return { header, payload, signature, signingInput }
+}
+
+export function verifyJwtWithKey(token, key) {
+  const { header, payload, signature, signingInput } = parseJwt(token)
+  if (header.alg !== 'RS256') throw new Error('unsupported_alg')
+  const ok = crypto.verify('RSA-SHA256', signingInput, key, signature)
+  if (!ok) throw new Error('invalid_signature')
+  const nowSec = Math.floor(Date.now() / 1000)
+  if (!payload.exp || Number(payload.exp) < nowSec - 30) {
+    throw new Error('token_expired')
+  }
+  return payload
+}
+
+// --- Google JWKS cache ---
+let googleKeysCache = { keys: [], fetchedAt: 0 }
+async function fetchGoogleKeys(force = false) {
+  const now = Date.now()
+  if (!force && googleKeysCache.keys.length && now - googleKeysCache.fetchedAt < 3600_000) {
+    return googleKeysCache.keys
+  }
+  const res = await fetch('https://www.googleapis.com/oauth2/v3/certs', {
+    signal: AbortSignal.timeout(5000),
+  })
+  if (!res.ok) throw new Error('google_certs_unavailable')
+  const data = await res.json()
+  googleKeysCache = { keys: Array.isArray(data.keys) ? data.keys : [], fetchedAt: now }
+  return googleKeysCache.keys
+}
+
+export async function verifyGoogleIdToken(idToken) {
+  const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim()
+  if (!clientId) throw new Error('google_not_configured')
+  const { header } = parseJwt(idToken)
+  if (!header.kid) throw new Error('invalid_token')
+
+  let keys = await fetchGoogleKeys(false)
+  let jwk = keys.find((k) => k.kid === header.kid)
+  if (!jwk) {
+    keys = await fetchGoogleKeys(true)
+    jwk = keys.find((k) => k.kid === header.kid)
+  }
+  if (!jwk) throw new Error('unknown_key')
+
+  const keyObj = crypto.createPublicKey({ key: jwk, format: 'jwk' })
+  const payload = verifyJwtWithKey(idToken, keyObj)
+
+  if (
+    payload.iss !== 'https://accounts.google.com' &&
+    payload.iss !== 'accounts.google.com'
+  ) {
+    throw new Error('invalid_issuer')
+  }
+  if (payload.aud !== clientId) throw new Error('invalid_audience')
+  if (!payload.sub || typeof payload.sub !== 'string') throw new Error('invalid_subject')
+
+  return {
+    provider: 'google',
+    providerUserId: payload.sub,
+    email: typeof payload.email === 'string' ? payload.email.slice(0, 120) : null,
+    displayName: typeof payload.name === 'string' ? payload.name.slice(0, 80) : null,
+    avatarUrl: typeof payload.picture === 'string' ? payload.picture.slice(0, 300) : null,
+  }
+}
+
+// --- CrazyGames SDK v3 public key cache ---
+let cgKeyCache = { publicKey: '', fetchedAt: 0 }
+async function fetchCrazyGamesKey(force = false) {
+  const now = Date.now()
+  if (!force && cgKeyCache.publicKey && now - cgKeyCache.fetchedAt < 3600_000) {
+    return cgKeyCache.publicKey
+  }
+  const res = await fetch('https://sdk.crazygames.com/publicKey.json', {
+    signal: AbortSignal.timeout(5000),
+  })
+  if (!res.ok) throw new Error('cg_key_unavailable')
+  const data = await res.json()
+  if (!data?.publicKey) throw new Error('cg_key_invalid')
+  cgKeyCache = { publicKey: data.publicKey, fetchedAt: now }
+  return cgKeyCache.publicKey
+}
+
+export async function verifyCrazyGamesToken(cgToken) {
+  let pubKey = await fetchCrazyGamesKey(false)
+  let payload
+  try {
+    payload = verifyJwtWithKey(cgToken, pubKey)
+  } catch (err) {
+    if (err.message === 'invalid_signature') {
+      pubKey = await fetchCrazyGamesKey(true)
+      payload = verifyJwtWithKey(cgToken, pubKey)
+    } else {
+      throw err
+    }
+  }
+  const expectedGameId = (process.env.CRAZYGAMES_GAME_ID || '').trim()
+  if (expectedGameId && String(payload.gameId) !== expectedGameId) {
+    throw new Error('invalid_game_id')
+  }
+  if (!payload.userId || typeof payload.userId !== 'string') {
+    throw new Error('invalid_user')
+  }
+  return {
+    provider: 'crazygames',
+    providerUserId: payload.userId,
+    email: null,
+    displayName: typeof payload.username === 'string' ? payload.username.slice(0, 80) : null,
+    avatarUrl:
+      typeof payload.profilePictureUrl === 'string'
+        ? payload.profilePictureUrl.slice(0, 300)
+        : null,
+  }
+}
+
+export function sanitizeOutfitData(raw) {
+  const out = {}
+  if (!raw || typeof raw !== 'object') return out
+  if (typeof raw.onNeck === 'boolean') out.onNeck = raw.onNeck
+  for (const key of ALLOWED_OUTFIT_SLOTS) {
+    const val = raw[key]
+    if (val === null) {
+      out[key] = null
+    } else if (typeof val === 'string' && /^[a-zA-Z0-9]{1,24}$/.test(val)) {
+      out[key] = val
+    }
+  }
+  return out
+}
+
+export function sanitizeSave(raw, existing = null) {
+  const base = existing || {
+    nickname: 'Player_01',
+    verified: false,
+    balance: 10,
+    nextAd: 0,
+    outfit: {},
+    owned: [],
+    favorites: [],
+    language: null,
+  }
+  if (!raw || typeof raw !== 'object') return { ...base }
+
+  let nickname = base.nickname
+  let verified = Boolean(base.verified)
+  if (typeof raw.nickname === 'string') {
+    const trimmed = raw.nickname.replace(/\s+/g, ' ').trim()
+    if (trimmed === 'Nodey' && (verified || verifyToken('Nodey', raw.verifiedToken || ''))) {
+      nickname = 'Nodey'
+      verified = true
+    } else if (trimmed && trimmed !== 'Nodey') {
+      const checked = validateNickname(trimmed)
+      if (checked.value) {
+        nickname = checked.value
+        verified = Boolean(checked.verified)
+      }
+    }
+  }
+
+  let balance = base.balance
+  if (Number.isSafeInteger(raw.balance) && raw.balance >= 0 && raw.balance <= 10_000_000) {
+    balance = raw.balance
+  }
+
+  let nextAd = base.nextAd
+  if (Number.isSafeInteger(raw.nextAd) && raw.nextAd >= 0) {
+    nextAd = Math.max(base.nextAd || 0, raw.nextAd)
+  }
+
+  const outfit =
+    raw.outfit && typeof raw.outfit === 'object'
+      ? sanitizeOutfitData(raw.outfit)
+      : sanitizeOutfitData(base.outfit)
+
+  let owned = Array.isArray(base.owned) ? [...base.owned] : []
+  if (Array.isArray(raw.owned)) {
+    const set = new Set()
+    for (const id of raw.owned) {
+      if (typeof id === 'string' && /^[a-zA-Z0-9]{1,24}$/.test(id)) {
+        set.add(id)
+        if (set.size >= 250) break
+      }
+    }
+    owned = [...set]
+  }
+
+  let favorites = Array.isArray(base.favorites) ? [...base.favorites] : []
+  if (Array.isArray(raw.favorites)) {
+    const set = new Set()
+    for (const id of raw.favorites) {
+      if (Number.isSafeInteger(id) && id >= 0 && id < 1000) {
+        set.add(id)
+        if (set.size >= 100) break
+      }
+    }
+    favorites = [...set]
+  }
+
+  let language = base.language
+  if (raw.language === 'en' || raw.language === 'ru') language = raw.language
+
+  return { nickname, verified, balance, nextAd, outfit, owned, favorites, language }
+}
+
+export function formatTransferCode(raw) {
+  const clean = normalizeTransferCode(raw)
+  return clean.length === 8 ? `${clean.slice(0, 4)}-${clean.slice(4)}` : clean
+}
+
+export function normalizeTransferCode(raw) {
+  if (typeof raw !== 'string') return ''
+  return raw
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '')
+    .slice(0, 8)
+}
+
+function generateTransferCode() {
+  const bytes = crypto.randomBytes(8)
+  let out = ''
+  for (let i = 0; i < 8; i++) {
+    out += TRANSFER_ALPHABET[bytes[i] % TRANSFER_ALPHABET.length]
+  }
+  return out
+}
+
+function rowToSave(row) {
+  const verified = Boolean(row.verified)
+  return {
+    nickname: row.nickname || 'Player_01',
+    verified,
+    verifiedToken: verified && row.nickname === 'Nodey' ? signVerified('Nodey') : '',
+    balance: Number(row.balance) || 0,
+    nextAd: Number(row.next_ad) || 0,
+    outfit: row.outfit || {},
+    owned: Array.isArray(row.owned) ? row.owned : [],
+    favorites: Array.isArray(row.favorites) ? row.favorites : [],
+    language: row.language || null,
+    version: Number(row.version) || 1,
+    updatedAt: row.updated_at,
+  }
+}
+
+async function createSession(client, accountId, env) {
+  const token = crypto.randomBytes(32).toString('hex')
+  await client.query(
+    'INSERT INTO account_sessions (token_hash, account_id, env) VALUES ($1, $2, $3)',
+    [sha256(token), accountId, env],
+  )
+  return token
+}
+
+async function getAccountPayload(client, accountId, env, initialSave = null) {
+  const idRes = await client.query(
+    'SELECT provider, email, display_name, avatar_url FROM account_identities WHERE account_id = $1 ORDER BY created_at ASC',
+    [accountId],
+  )
+  let saveRes = await client.query(
+    'SELECT * FROM account_saves WHERE account_id = $1 AND env = $2',
+    [accountId, env],
+  )
+  if (!saveRes.rows.length) {
+    const clean = sanitizeSave(initialSave)
+    saveRes = await client.query(
+      `INSERT INTO account_saves
+         (account_id, env, nickname, verified, balance, next_ad, outfit, owned, favorites, language)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10)
+       RETURNING *`,
+      [
+        accountId,
+        env,
+        clean.nickname,
+        clean.verified,
+        clean.balance,
+        clean.nextAd,
+        JSON.stringify(clean.outfit),
+        JSON.stringify(clean.owned),
+        JSON.stringify(clean.favorites),
+        clean.language,
+      ],
+    )
+  }
+  const providers = idRes.rows.map((r) => ({
+    provider: r.provider,
+    email: r.email || null,
+    displayName: r.display_name || null,
+    avatarUrl: r.avatar_url || null,
+  }))
+  return {
+    account: {
+      id: accountId,
+      isGuest: providers.length === 0,
+      providers,
+      env,
+    },
+    save: rowToSave(saveRes.rows[0]),
+  }
+}
+
+function getBearer(req) {
+  const h = req.headers.authorization || ''
+  const m = /^Bearer\s+([a-f0-9]{32,128})$/i.exec(h.trim())
+  return m ? m[1] : ''
+}
+
+async function resolveSession(client, token) {
+  if (!token) return null
+  const hash = sha256(token)
+  const res = await client.query(
+    'UPDATE account_sessions SET last_seen_at = now() WHERE token_hash = $1 RETURNING account_id',
+    [hash],
+  )
+  return res.rows[0]?.account_id || null
+}
+
+// Simple per-IP sliding-window rate limiter
+const rateBuckets = new Map()
+function checkRate(bucket, key, limit, windowMs) {
+  const fullKey = `${bucket}:${key}`
+  const now = Date.now()
+  const list = (rateBuckets.get(fullKey) || []).filter((ts) => now - ts < windowMs)
+  if (list.length >= limit) {
+    rateBuckets.set(fullKey, list)
+    return false
+  }
+  list.push(now)
+  rateBuckets.set(fullKey, list)
+  return true
+}
+
+function clientIp(req) {
+  return (
+    String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '')
+      .split(',')[0]
+      .trim() || 'unknown'
+  )
+}
+
+function sendJson(res, status, data) {
+  res.writeHead(status, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+  })
+  res.end(JSON.stringify(data))
+}
+
+export function createAuthHandler({ env, readBody }) {
+  return async function handleAuthRequest(req, res, pathname) {
+    if (
+      !pathname.startsWith('/auth/') &&
+      pathname !== '/save'
+    ) {
+      return false
+    }
+
+    if (req.method === 'GET' && pathname === '/auth/config') {
+      const dbReady = isDbConfigured() ? await ensureDb() : false
+      sendJson(res, 200, {
+        env,
+        dbReady,
+        googleClientId: (process.env.GOOGLE_CLIENT_ID || '').trim(),
+        crazyGamesConfigured: Boolean((process.env.CRAZYGAMES_GAME_ID || '').trim()),
+      })
+      return true
+    }
+
+    if (!isDbConfigured() || !(await ensureDb())) {
+      sendJson(res, 503, { error: 'db_unavailable' })
+      return true
+    }
+
+    const ip = clientIp(req)
+
+    try {
+      // POST /auth/guest — create guest account + session
+      if (req.method === 'POST' && pathname === '/auth/guest') {
+        if (!checkRate('guest', ip, 30, 600_000)) {
+          sendJson(res, 429, { error: 'slow' })
+          return true
+        }
+        const rawText = await readBody(req, 16384).catch(() => '')
+        const body = rawText ? JSON.parse(rawText) : {}
+        const result = await withTx(async (client) => {
+          const acc = await client.query('INSERT INTO accounts DEFAULT VALUES RETURNING id')
+          const accountId = acc.rows[0].id
+          const token = await createSession(client, accountId, env)
+          const payload = await getAccountPayload(client, accountId, env, body.save || null)
+          return { token, ...payload }
+        })
+        sendJson(res, 200, result)
+        return true
+      }
+
+      // GET /auth/me — restore session + isolated env save
+      if (req.method === 'GET' && pathname === '/auth/me') {
+        const bearer = getBearer(req)
+        if (!bearer) {
+          sendJson(res, 401, { error: 'unauthorized' })
+          return true
+        }
+        const pool = getPool()
+        const client = await pool.connect()
+        try {
+          const accountId = await resolveSession(client, bearer)
+          if (!accountId) {
+            sendJson(res, 401, { error: 'unauthorized' })
+            return true
+          }
+          const payload = await getAccountPayload(client, accountId, env)
+          sendJson(res, 200, payload)
+        } finally {
+          client.release()
+        }
+        return true
+      }
+
+      // PUT /save — persist player's save for current env (prod or test)
+      if ((req.method === 'PUT' || req.method === 'POST') && pathname === '/save') {
+        const bearer = getBearer(req)
+        if (!bearer) {
+          sendJson(res, 401, { error: 'unauthorized' })
+          return true
+        }
+        const rawText = await readBody(req, 32768)
+        const body = rawText ? JSON.parse(rawText) : {}
+        const result = await withTx(async (client) => {
+          const accountId = await resolveSession(client, bearer)
+          if (!accountId) return null
+          const curRes = await client.query(
+            'SELECT * FROM account_saves WHERE account_id = $1 AND env = $2 FOR UPDATE',
+            [accountId, env],
+          )
+          const existing = curRes.rows[0] ? rowToSave(curRes.rows[0]) : null
+          const clean = sanitizeSave(body, existing)
+          let savedRow
+          if (curRes.rows[0]) {
+            const up = await client.query(
+              `UPDATE account_saves
+                 SET nickname = $3,
+                     verified = $4,
+                     balance = $5,
+                     next_ad = $6,
+                     outfit = $7::jsonb,
+                     owned = $8::jsonb,
+                     favorites = $9::jsonb,
+                     language = $10,
+                     version = version + 1,
+                     updated_at = now()
+               WHERE account_id = $1 AND env = $2
+               RETURNING *`,
+              [
+                accountId,
+                env,
+                clean.nickname,
+                clean.verified,
+                clean.balance,
+                clean.nextAd,
+                JSON.stringify(clean.outfit),
+                JSON.stringify(clean.owned),
+                JSON.stringify(clean.favorites),
+                clean.language,
+              ],
+            )
+            savedRow = up.rows[0]
+          } else {
+            const ins = await client.query(
+              `INSERT INTO account_saves
+                 (account_id, env, nickname, verified, balance, next_ad, outfit, owned, favorites, language)
+               VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10)
+               RETURNING *`,
+              [
+                accountId,
+                env,
+                clean.nickname,
+                clean.verified,
+                clean.balance,
+                clean.nextAd,
+                JSON.stringify(clean.outfit),
+                JSON.stringify(clean.owned),
+                JSON.stringify(clean.favorites),
+                clean.language,
+              ],
+            )
+            savedRow = ins.rows[0]
+          }
+          return { ok: true, save: rowToSave(savedRow) }
+        })
+        if (!result) {
+          sendJson(res, 401, { error: 'unauthorized' })
+          return true
+        }
+        sendJson(res, 200, result)
+        return true
+      }
+
+      // POST /auth/google — verify Google ID token and sign in / upgrade guest
+      if (req.method === 'POST' && pathname === '/auth/google') {
+        if (!checkRate('auth', ip, 25, 600_000)) {
+          sendJson(res, 429, { error: 'slow' })
+          return true
+        }
+        const rawText = await readBody(req, 16384)
+        const body = rawText ? JSON.parse(rawText) : {}
+        const identity = await verifyGoogleIdToken(body.credential)
+        const bearer = getBearer(req)
+        const result = await withTx(async (client) => {
+          const existingId = await client.query(
+            'SELECT account_id FROM account_identities WHERE provider = $1 AND provider_user_id = $2',
+            [identity.provider, identity.providerUserId],
+          )
+          let accountId = existingId.rows[0]?.account_id || null
+          let upgraded = false
+          if (accountId) {
+            await client.query(
+              'UPDATE account_identities SET email = $3, display_name = $4, avatar_url = $5 WHERE provider = $1 AND provider_user_id = $2',
+              [
+                identity.provider,
+                identity.providerUserId,
+                identity.email,
+                identity.displayName,
+                identity.avatarUrl,
+              ],
+            )
+          } else {
+            // Upgrade current session account if it doesn't already have a Google link
+            const currentAccId = await resolveSession(client, bearer)
+            if (currentAccId) {
+              const hasGoogle = await client.query(
+                'SELECT 1 FROM account_identities WHERE account_id = $1 AND provider = $2',
+                [currentAccId, 'google'],
+              )
+              if (!hasGoogle.rows.length) {
+                accountId = currentAccId
+                upgraded = true
+              }
+            }
+            if (!accountId) {
+              const acc = await client.query('INSERT INTO accounts DEFAULT VALUES RETURNING id')
+              accountId = acc.rows[0].id
+            }
+            await client.query(
+              `INSERT INTO account_identities
+                 (provider, provider_user_id, account_id, email, display_name, avatar_url)
+               VALUES ($1, $2, $3, $4, $5, $6)`,
+              [
+                identity.provider,
+                identity.providerUserId,
+                accountId,
+                identity.email,
+                identity.displayName,
+                identity.avatarUrl,
+              ],
+            )
+          }
+          const token = await createSession(client, accountId, env)
+          const payload = await getAccountPayload(
+            client,
+            accountId,
+            env,
+            upgraded ? null : body.save || null,
+          )
+          return { token, upgraded, ...payload }
+        })
+        sendJson(res, 200, result)
+        return true
+      }
+
+      // POST /auth/crazygames — verify CrazyGames SDK v3 JWT and sign in / link guest
+      if (req.method === 'POST' && pathname === '/auth/crazygames') {
+        if (!checkRate('auth', ip, 30, 600_000)) {
+          sendJson(res, 429, { error: 'slow' })
+          return true
+        }
+        const rawText = await readBody(req, 16384)
+        const body = rawText ? JSON.parse(rawText) : {}
+        const identity = await verifyCrazyGamesToken(body.token)
+        const bearer = getBearer(req)
+        const result = await withTx(async (client) => {
+          const existingId = await client.query(
+            'SELECT account_id FROM account_identities WHERE provider = $1 AND provider_user_id = $2',
+            [identity.provider, identity.providerUserId],
+          )
+          let accountId = existingId.rows[0]?.account_id || null
+          let linked = false
+          if (accountId) {
+            await client.query(
+              'UPDATE account_identities SET display_name = $3, avatar_url = $4 WHERE provider = $1 AND provider_user_id = $2',
+              [
+                identity.provider,
+                identity.providerUserId,
+                identity.displayName,
+                identity.avatarUrl,
+              ],
+            )
+          } else {
+            const currentAccId =
+              body.linkCurrent !== false ? await resolveSession(client, bearer) : null
+            if (currentAccId) {
+              const hasCg = await client.query(
+                'SELECT 1 FROM account_identities WHERE account_id = $1 AND provider = $2',
+                [currentAccId, 'crazygames'],
+              )
+              if (!hasCg.rows.length) {
+                accountId = currentAccId
+                linked = true
+              }
+            }
+            if (!accountId) {
+              const acc = await client.query('INSERT INTO accounts DEFAULT VALUES RETURNING id')
+              accountId = acc.rows[0].id
+            }
+            await client.query(
+              `INSERT INTO account_identities
+                 (provider, provider_user_id, account_id, email, display_name, avatar_url)
+               VALUES ($1, $2, $3, $4, $5, $6)`,
+              [
+                identity.provider,
+                identity.providerUserId,
+                accountId,
+                null,
+                identity.displayName,
+                identity.avatarUrl,
+              ],
+            )
+          }
+          const token = await createSession(client, accountId, env)
+          const initialSave =
+            !linked && body.save
+              ? { ...body.save, nickname: body.save.nickname || identity.displayName || 'Player_01' }
+              : !linked && identity.displayName
+                ? { nickname: identity.displayName }
+                : null
+          const payload = await getAccountPayload(client, accountId, env, initialSave)
+          return { token, linked, ...payload }
+        })
+        sendJson(res, 200, result)
+        return true
+      }
+
+      // POST /auth/logout — revoke current session
+      if (req.method === 'POST' && pathname === '/auth/logout') {
+        const bearer = getBearer(req)
+        if (bearer) {
+          await getPool().query('DELETE FROM account_sessions WHERE token_hash = $1', [
+            sha256(bearer),
+          ])
+        }
+        sendJson(res, 200, { ok: true })
+        return true
+      }
+
+      // POST /auth/transfer/create — generate 10-minute one-time sync code (XXXX-XXXX)
+      if (req.method === 'POST' && pathname === '/auth/transfer/create') {
+        if (!checkRate('transfer_create', ip, 10, 600_000)) {
+          sendJson(res, 429, { error: 'slow' })
+          return true
+        }
+        const bearer = getBearer(req)
+        if (!bearer) {
+          sendJson(res, 401, { error: 'unauthorized' })
+          return true
+        }
+        const result = await withTx(async (client) => {
+          const accountId = await resolveSession(client, bearer)
+          if (!accountId) return null
+          await client.query(
+            'DELETE FROM transfer_codes WHERE account_id = $1 AND used_at IS NULL',
+            [accountId],
+          )
+          await client.query('DELETE FROM transfer_codes WHERE expires_at < now()')
+          const code = generateTransferCode()
+          const expiresAt = new Date(Date.now() + TRANSFER_TTL_MS)
+          await client.query(
+            `INSERT INTO transfer_codes (code, account_id, source_env, expires_at)
+             VALUES ($1, $2, $3, $4)`,
+            [code, accountId, env, expiresAt.toISOString()],
+          )
+          return {
+            code: formatTransferCode(code),
+            expiresAt: expiresAt.toISOString(),
+            ttlSeconds: Math.round(TRANSFER_TTL_MS / 1000),
+          }
+        })
+        if (!result) {
+          sendJson(res, 401, { error: 'unauthorized' })
+          return true
+        }
+        sendJson(res, 200, result)
+        return true
+      }
+
+      // POST /auth/transfer/redeem — redeem one-time sync code (switch & link providers if possible)
+      if (req.method === 'POST' && pathname === '/auth/transfer/redeem') {
+        if (!checkRate('transfer_redeem', ip, 12, 600_000)) {
+          sendJson(res, 429, { error: 'slow' })
+          return true
+        }
+        const rawText = await readBody(req, 2048)
+        const body = rawText ? JSON.parse(rawText) : {}
+        const code = normalizeTransferCode(body.code)
+        if (code.length !== 8) {
+          sendJson(res, 400, { error: 'invalid_code' })
+          return true
+        }
+        const bearer = getBearer(req)
+        const result = await withTx(async (client) => {
+          const resCode = await client.query(
+            `SELECT code, account_id, source_env, expires_at, used_at
+               FROM transfer_codes
+              WHERE code = $1
+              FOR UPDATE`,
+            [code],
+          )
+          const row = resCode.rows[0]
+          if (
+            !row ||
+            row.used_at ||
+            new Date(row.expires_at).getTime() <= Date.now() ||
+            row.source_env !== env
+          ) {
+            return { error: 'invalid_code' }
+          }
+          const targetAccountId = row.account_id
+          const currentAccountId = await resolveSession(client, bearer)
+          let linkedProviders = 0
+
+          if (currentAccountId && currentAccountId !== targetAccountId) {
+            // If current session has a provider (e.g. Google or CrazyGames) not yet bound
+            // on the target account, move that identity over so both platforms share one account.
+            const curIds = await client.query(
+              'SELECT provider, provider_user_id FROM account_identities WHERE account_id = $1',
+              [currentAccountId],
+            )
+            for (const idRow of curIds.rows) {
+              const conflict = await client.query(
+                'SELECT 1 FROM account_identities WHERE account_id = $1 AND provider = $2',
+                [targetAccountId, idRow.provider],
+              )
+              if (!conflict.rows.length) {
+                await client.query(
+                  'UPDATE account_identities SET account_id = $1 WHERE provider = $2 AND provider_user_id = $3',
+                  [targetAccountId, idRow.provider, idRow.provider_user_id],
+                )
+                linkedProviders++
+              }
+            }
+          }
+
+          await client.query(
+            'UPDATE transfer_codes SET used_at = now() WHERE code = $1',
+            [code],
+          )
+          const token = await createSession(client, targetAccountId, env)
+          const payload = await getAccountPayload(client, targetAccountId, env)
+          return { token, linked: linkedProviders > 0, ...payload }
+        })
+        if (result.error) {
+          sendJson(res, 400, result)
+          return true
+        }
+        sendJson(res, 200, result)
+        return true
+      }
+
+      sendJson(res, 404, { error: 'not_found' })
+      return true
+    } catch (err) {
+      const known = new Set([
+        'google_not_configured',
+        'invalid_token',
+        'unsupported_alg',
+        'invalid_signature',
+        'token_expired',
+        'unknown_key',
+        'invalid_issuer',
+        'invalid_audience',
+        'invalid_subject',
+        'invalid_game_id',
+        'invalid_user',
+      ])
+      if (known.has(err.message)) {
+        const status = err.message === 'google_not_configured' ? 503 : 401
+        sendJson(res, status, { error: err.message })
+        return true
+      }
+      console.error('[Auth] Error:', err.message)
+      sendJson(res, 500, { error: 'server_error' })
+      return true
+    }
+  }
+}

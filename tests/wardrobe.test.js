@@ -950,5 +950,6 @@ test('skateboard ends turn away from the wheels and pillow has padded depth', ()
   assert.ok(tips.every((z) => z > centre + 0.05))
   dress(readOutfit({ bag: 'pillow' }))
   bag.geometry.computeBoundingBox()
-  assert.ok(bag.geometry.boundingBox.getSize(point).z > 0.44)
+  const pillowDepth = bag.geometry.boundingBox.getSize(point).z
+  assert.ok(pillowDepth > 0.22 && pillowDepth < 0.36)
 })

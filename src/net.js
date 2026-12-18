@@ -2,7 +2,7 @@ import { language, number, t } from './i18n.js'
 import { decodePeersPose, MSG_PEERS_POSE } from './protocol.js'
 import { shop } from './wardrobe.js'
 
-const DEFAULT_SERVER = 'https://node-oneshot.com/bopiko-test'
+const DEFAULT_SERVER = 'https://server.meowbo.fun/bopiko-test'
 export const BUILD_ID = import.meta.env.VITE_BUILD_ID || 'dev'
 
 function resolveServerUrl() {

@@ -60,7 +60,7 @@ export function particles(sparks) {
         [-1, 1],
       ]) {
         points.push(
-          ...(sparks ? [s * 0.419, 0.32, 0] : [s * 0.31, 0.09, -0.672]),
+          ...(sparks ? [s * 0.419, 0.32, 0] : [s * 0.31, 0.09, -0.52]),
         )
         uv.push(x, y)
         seeds.push(i, (i * 0.618034) % 1, s)

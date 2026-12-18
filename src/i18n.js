@@ -184,6 +184,7 @@ const en = {
   'Получить Meow Coins за рекламу': 'Watch an ad for Meow Coins',
   'Meow Coins за рекламу': 'Watch and earn Meow Coins',
   Получишь: 'You’ll get',
+  Получить: 'Claim',
   Получено: 'Received',
   'Реклама · Meowbo': 'Ad · Meowbo',
   'Примерь новый образ': 'Try a new look',
@@ -219,10 +220,31 @@ const en = {
   'Отнеси подарки в белый круг. За каждый получишь звезду!':
     'Bring gifts to the white circle. Earn a star for each one!',
   'Цели на эту игру': 'Goals for this round',
+  Аккаунт: 'Account',
+  Гость: 'Guest',
+  'В облаке': 'Cloud synced',
+  'Сохранение…': 'Saving…',
+  Офлайн: 'Offline',
+  'Войти через CrazyGames': 'Sign in with CrazyGames',
+  'Войти через Google': 'Sign in with Google',
+  'Вход через Google ещё не настроен': 'Google Sign-In is not configured yet',
+  'Выйти из аккаунта': 'Sign out',
+  'Перенос по коду': 'Transfer by code',
+  'Создать код': 'Get code',
+  Скопировать: 'Copy',
+  Скопировано: 'Copied',
+  Применить: 'Apply',
+  'Введите код': 'Enter code',
+  'Неверный или истёкший код': 'Invalid or expired code',
+  'Прогресс синхронизирован!': 'Progress synced!',
+  'Аккаунт привязан!': 'Account linked!',
+  'Не удалось войти': 'Sign-in failed',
+  'Слишком много попыток': 'Too many attempts',
+  'DEV · Сохранения отдельно от основы': 'DEV · Saves isolated from main',
 }
 
 export let language =
-  globalThis.localStorage?.getItem('deck-lang') === 'en' ? 'en' : 'ru'
+  globalThis.localStorage?.getItem('deck-lang') === 'ru' ? 'ru' : 'en'
 export const t = (text) => (language === 'en' ? (en[text] ?? text) : text)
 export const number = (value) =>
   value.toLocaleString(language === 'ru' ? 'ru-RU' : 'en-US')

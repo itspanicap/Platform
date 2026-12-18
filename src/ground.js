@@ -97,7 +97,7 @@ export function ground() {
     outgoingLight*=.98+.04*hash(floor(120.*p));
   `,
   })
-  const mesh = new T.Mesh(new T.PlaneGeometry(160, 160).rotateX(-TAU / 4), mat)
+  const mesh = new T.Mesh(new T.PlaneGeometry(240, 240).rotateX(-TAU / 4), mat)
   mesh.receiveShadow = true
   return mesh
 }

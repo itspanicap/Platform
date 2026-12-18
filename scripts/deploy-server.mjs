@@ -177,7 +177,7 @@ async function main() {
           )
           await execRemote(
             conn,
-            'cd /opt/bopiko-server && ([ -d node_modules/ws ] || npm install --omit=dev)',
+            'cd /opt/bopiko-server && ([ -d node_modules/ws ] && [ -d node_modules/pg ] || npm install --omit=dev)',
           )
 
           // 3. Upload gateway.js ONLY if changed (avoid unnecessary restarts!)
@@ -199,20 +199,17 @@ async function main() {
             console.log('[Meowbo Deploy] Uploaded updated gateway.js')
           }
 
-          // 4. Upload new immutable release folder(s) for worker.js + moderation.js
+          // 4. Upload new immutable release folder(s) for worker.js + moderation.js + db.js + auth.js
           for (const env of envs) {
             const relDir = `/opt/bopiko-server/releases/${env}/${buildId}`
             await execRemote(conn, `mkdir -p ${relDir}`)
-            await uploadFile(
-              sftp,
-              path.join(SERVER_SRC, 'worker.js'),
-              `${relDir}/worker.js`,
-            )
-            await uploadFile(
-              sftp,
-              path.join(SERVER_SRC, 'moderation.js'),
-              `${relDir}/moderation.js`,
-            )
+            for (const file of ['worker.js', 'moderation.js', 'db.js', 'auth.js']) {
+              await uploadFile(
+                sftp,
+                path.join(SERVER_SRC, file),
+                `${relDir}/${file}`,
+              )
+            }
             console.log(`[Meowbo Deploy] Uploaded release ${env}/${buildId}`)
           }
 

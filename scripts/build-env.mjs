@@ -5,8 +5,8 @@ const outDir = process.argv[3] || (env === 'prod' ? 'dist' : 'dist-test')
 const serverUrl =
   process.env.VITE_SERVER_URL ||
   (env === 'prod'
-    ? 'https://node-oneshot.com/bopiko'
-    : 'https://node-oneshot.com/bopiko-test')
+    ? 'https://server.meowbo.fun/bopiko'
+    : 'https://server.meowbo.fun/bopiko-test')
 
 let buildId = process.env.VITE_BUILD_ID
 if (!buildId) {

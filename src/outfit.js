@@ -45,9 +45,6 @@ function fabric(print = false) {
     rim: 0.26,
     gloss: 0.047,
     fragment: `
-      float thread = 305.*(pos.x + pos.z) - 421.*pos.y;
-      float detail = 1.-smoothstep(1., 3., fwidth(thread));
-      outgoingLight *= 1.+.075*detail*sin(thread);
       outgoingLight += diffuseColor.rgb*vec3(.06,.095,.16);
     `,
   })
@@ -480,9 +477,9 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
     if (pet?.visible) {
       const phase = quiet ? 0 : 0.97 * t
       pet.position.set(
-        1.04 * cos(phase),
-        0.87 + 0.14 * sin(phase * 3) + 0.046 * sin(phase * 7),
-        0.88 * sin(phase),
+        1.28 * cos(phase),
+        1.06 + 0.14 * sin(phase * 3) + 0.046 * sin(phase * 7),
+        1.16 * sin(phase),
       )
       pet.rotation.set(
         0.13 * sin(phase * 4),
@@ -530,7 +527,15 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
           head,
           new T.Mesh(
             cut(id, () => facialHair(id)),
-            paint({ rim: 0.08, gloss: 0.035 }),
+            paint({
+              rim: 0,
+              gloss: 0,
+              fragment: `
+                float bLight = smoothstep(.004, .065, dot(diffuse, vec3(.25, .6, .15)));
+                outgoingLight += mix(.28, 1., bLight) * .08*edge*(diffuseColor.rgb+.28)*vec3(1.,.86,.69)
+                  + mix(.22, 1., bLight) * .035*shine*vec3(1.,.95,.8);
+              `,
+            }),
           ),
         ),
       ])
@@ -806,9 +811,14 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
           paint({
             uniforms: { dipDye, cuffs },
             declarations: 'uniform bool dipDye,cuffs;',
-            rim: 0.22,
-            gloss: 0.074,
-            fragment: `outgoingLight += .09*diffuseColor.rgb + edge*vec3(.042,.028,.056);
+            rim: 0,
+            gloss: 0,
+            fragment: `float hairLight = smoothstep(.004, .065, dot(diffuse, vec3(.25, .6, .15)));
+              float hairRim = mix(.28, 1., hairLight);
+              float hairGloss = mix(.22, 1., hairLight);
+              outgoingLight += .09*diffuseColor.rgb
+                + hairRim * (.22*edge*(diffuseColor.rgb+.28)*vec3(1.,.86,.69) + edge*vec3(.042,.028,.056))
+                + hairGloss * .074*shine*vec3(1.,.95,.8);
               ${snow()}
               if (cuffs && pos.y < -.21 && abs(pos.x)>.36) {
                 float band = abs(pos.y + .336 + .062*sign(pos.x));

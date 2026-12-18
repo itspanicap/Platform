@@ -73,6 +73,9 @@ export function controls(canvas) {
   const keys = new Set(),
     valid = /^(Key[WASD]|Arrow(Up|Down|Left|Right))$/
   let pointer = null,
+    camPointer = null,
+    camLastY = 0,
+    tiltDelta = 0,
     track,
     view,
     radius,
@@ -86,13 +89,18 @@ export function controls(canvas) {
     radius = Math.min(short * 0.108, 82)
     stick.style.setProperty('--size', radius * 2 + 'px')
   }
+  function releaseCam() {
+    camPointer = null
+  }
   release()
   function reset() {
     release()
+    releaseCam()
     releaseJump()
     keys.clear()
     requested = false
     spaceHeld = false
+    tiltDelta = 0
   }
   addEventListener('keydown', (e) => {
     if (blocked() || e.ctrlKey || e.metaKey || e.altKey) return
@@ -115,15 +123,41 @@ export function controls(canvas) {
   addEventListener('resize', reset)
   document.addEventListener('visibilitychange', reset)
   canvas.addEventListener('contextmenu', (e) => e.preventDefault())
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      if (blocked()) return
+      e.preventDefault()
+      const scale = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? 300 : 1
+      const dy = Math.max(-180, Math.min(180, e.deltaY * scale))
+      tiltDelta += dy / 320
+    },
+    { passive: false },
+  )
   canvas.addEventListener('pointerdown', (e) => {
-    if (pointer !== null || e.button !== 0) return
+    if (blocked()) return
+    const [x, y] = gamePoint(e, view)
+    if (e.button === 2) {
+      if (camPointer !== null) return
+      camPointer = e.pointerId
+      camLastY = y
+      canvas.setPointerCapture(camPointer)
+      return
+    }
+    if (e.button !== 0) return
     if (
       e.pointerType === 'mouse' &&
       matchMedia('(hover: hover) and (pointer: fine)').matches
     )
       return
-    const [x, y] = gamePoint(e, view)
-    if (split && x > view.width / 2) return
+    if (split && x > view.width / 2) {
+      if (camPointer !== null) return
+      camPointer = e.pointerId
+      camLastY = y
+      canvas.setPointerCapture(camPointer)
+      return
+    }
+    if (pointer !== null) return
     pointer = e.pointerId
     canvas.setPointerCapture(pointer)
     track = joystick(x, y, radius, view.width, view.height, !split)
@@ -131,6 +165,13 @@ export function controls(canvas) {
     stick.classList.add('active')
   })
   function move(e) {
+    if (camPointer === e.pointerId) {
+      const [, y] = gamePoint(e, view)
+      const dy = y - camLastY
+      camLastY = y
+      tiltDelta -= dy / Math.max(110, view.height * 0.24)
+      return
+    }
     if (pointer !== e.pointerId) return
     axis = track(...gamePoint(e, view))
     stick.style.left = axis.left + 'px'
@@ -147,6 +188,7 @@ export function controls(canvas) {
   for (const type of ['lostpointercapture', 'pointerup', 'pointercancel'])
     canvas.addEventListener(type, (e) => {
       if (pointer === e.pointerId) release()
+      if (camPointer === e.pointerId) releaseCam()
     })
   const key = (a, b) => +(keys.has('Key' + a) || keys.has('Arrow' + b))
   function sample() {
@@ -160,6 +202,11 @@ export function controls(canvas) {
       return [x / len, z / len, jumpNow]
     }
     return [axis?.x ?? 0, axis?.z ?? 0, jumpNow]
+  }
+  sample.tiltDelta = () => {
+    const d = tiltDelta
+    tiltDelta = 0
+    return d
   }
   sample.configure = configure
   return sample

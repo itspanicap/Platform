@@ -457,18 +457,16 @@ function ushanka(g) {
     const onRoll = i >= lining.length && i < lining.length + roll.length
     const upper = 0.478 + 0.223 * fold
     const height = onRoll ? hem + (upper - hem) * y : y + rise * fold
-    const panel = flap > 0.35 && i >= 7 && i <= 9
-    const pile =
-      onRoll && !panel
-        ? (0.007 * cos(23 * a + i * 0.8) + 0.005 * sin(15 * a - 1.32 * i)) *
-          (0.56 + 0.44 * fold)
-        : 0
+    const pile = onRoll
+      ? (0.007 * cos(23 * a + i * 0.8) + 0.005 * sin(15 * a - 1.32 * i)) *
+        (0.56 + 0.44 * fold)
+      : 0
     const radius = r + pile + (onRoll ? 0.02 * flap : 0)
     return [
       radius * signed(cos(a), 0.88),
       height + pile,
       0.954 * radius * signed(u, 0.88),
-      tint(panel ? denim : c, 1 + pile * 7 - (i === 11 ? 0.19 : 0)),
+      tint(c, 1 + pile * 7 - (i === 11 ? 0.19 : 0)),
     ]
   })
   for (const s of [-1, 1]) {

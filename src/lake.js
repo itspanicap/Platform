@@ -38,7 +38,7 @@ const scene = new T.Scene()
 scene.background = new T.Color(0xadd771)
 
 const baseFov = 38
-const camera = new T.PerspectiveCamera(baseFov, 1, 0.18, 84)
+const camera = new T.PerspectiveCamera(baseFov, 1, 0.18, 140)
 const sun = new T.DirectionalLight(0xffedbd, 2.46)
 sun.position.set(-6, 10, 4)
 sun.castShadow = true
@@ -84,8 +84,8 @@ function easeOutBack(x) {
 const bubbleProj = vec()
 function updateBubble(container, state, targetPos, dt) {
   const tx = targetPos.x
-  const ty = targetPos.y + 2.65
-  const tz = targetPos.z - 0.54
+  const ty = targetPos.y + 2.5 + 0.15 * camTilt
+  const tz = targetPos.z - 0.54 * camTilt
   if (!state.world || dt <= 0) {
     state.world = { x: tx, y: ty, z: tz }
     state.tilt = 0
@@ -475,6 +475,8 @@ function resize() {
 resize()
 addEventListener('resize', resize)
 
+const CAM_MAX_PITCH = Math.atan2(0.74, 0.673)
+const CAM_MIN_PITCH = 0.4
 let x = 0,
   z = 0,
   yaw = -0.47,
@@ -482,6 +484,8 @@ let x = 0,
   vz = 0,
   camX = 0,
   camZ = 0,
+  camTilt = 1,
+  camTiltTarget = 1,
   t = 0,
   stepIndex = 0,
   strokeIndex = -1,
@@ -492,6 +496,9 @@ function frame(dt) {
   t += dt
   clock.value = t
   const [dx, dz, jumpNow] = input()
+  const td = input.tiltDelta()
+  if (td) camTiltTarget = clamp(camTiltTarget + td, 0, 1)
+  camTilt = dt > 0 ? damp(camTilt, camTiltTarget, 11, dt) : camTiltTarget
   const depth = swimmer(x, z)
   if (dx || dz || jumpNow) sdk.playing()
   const maxSpeed = (4.56 - depth * 1.93) * 1.3
@@ -588,8 +595,16 @@ function frame(dt) {
 const heroBubbleState = { world: null, tilt: 0 }
 
 function render(dt = 0) {
-  pivot.set(camX, 0.72, camZ)
-  camera.position.set(camX, 0.72 + distance * 0.74, camZ + distance * 0.673)
+  const u = clamp(camTilt, 0, 1)
+  const pitch = CAM_MIN_PITCH + (CAM_MAX_PITCH - CAM_MIN_PITCH) * u
+  const dist = distance * (0.58 + 0.42 * u ** 0.85)
+  const pivotY = 1.08 - 0.36 * u
+  pivot.set(camX, pivotY, camZ)
+  camera.position.set(
+    camX,
+    pivotY + dist * sin(pitch),
+    camZ + dist * cos(pitch),
+  )
   camera.lookAt(pivot)
   if (
     SHADOWS_ENABLED &&
@@ -648,6 +663,7 @@ function resetWorld() {
   speech.hidden = true
   document.querySelector('#messages')?.replaceChildren()
   x = z = vx = vz = camX = camZ = stepIndex = rippleTimer = 0
+  camTilt = camTiltTarget = 1
   t = 0
   yaw = -0.47
   strokeIndex = -1

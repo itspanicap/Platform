@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta
@@ -124,6 +124,19 @@
             <div id="settingsPage">
               <h2>Настройки</h2>
               <div class="preference">
+                <span>Аккаунт</span>
+                <button
+                  id="accountOpen"
+                  aria-controls="accountPage"
+                  aria-expanded="false"
+                >
+                  <span>Гость</span
+                  ><svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="m9 6 6 6-6 6" />
+                  </svg>
+                </button>
+              </div>
+              <div class="preference">
                 <span>Язык</span>
                 <button
                   id="locale"
@@ -163,6 +176,63 @@
               ></button>
               <h2>Язык</h2>
               <div id="languages" role="group" aria-label="Язык"></div>
+            </div>
+            <div id="accountPage" inert>
+              <button
+                id="accountBack"
+                data-icon="back"
+                aria-label="Назад"
+              ></button>
+              <h2>Аккаунт</h2>
+              <div class="account-body">
+                <div class="account-card">
+                  <div class="account-head">
+                    <strong id="accountTitle">Гость</strong>
+                    <span id="accountSync" class="sync-pill">В облаке</span>
+                  </div>
+                  <small id="accountSub"></small>
+                  <small id="accountEnvBadge" class="env-pill" hidden
+                    >DEV · Сохранения отдельно от основы</small
+                  >
+                </div>
+                <div id="accountAuth">
+                  <div id="googleSignInHost" hidden></div>
+                  <button id="googleFallback" type="button" hidden disabled>
+                    Войти через Google
+                  </button>
+                  <button id="cgSignIn" type="button" hidden>
+                    Войти через CrazyGames
+                  </button>
+                  <button id="accountSignOut" type="button" hidden>
+                    Выйти из аккаунта
+                  </button>
+                </div>
+                <div class="transfer-box">
+                  <div class="transfer-head">
+                    <span>Перенос по коду</span>
+                    <button id="transferCreate" type="button">
+                      Создать код
+                    </button>
+                  </div>
+                  <div id="transferCodeRow" hidden>
+                    <code id="transferCodeValue"></code>
+                    <small id="transferTimer"></small>
+                    <button id="transferCopy" type="button">Скопировать</button>
+                  </div>
+                  <form id="transferForm">
+                    <input
+                      id="transferInput"
+                      maxlength="9"
+                      autocomplete="off"
+                      spellcheck="false"
+                      placeholder="XXXX-XXXX"
+                      aria-label="Введите код"
+                    />
+                    <button id="transferRedeem" type="submit">Применить</button>
+                  </form>
+                  <p id="transferStatus" role="status"></p>
+                </div>
+              </div>
             </div>
           </section>
           <section id="leave" hidden>

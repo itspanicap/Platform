@@ -338,13 +338,16 @@ export function catEar() {
   }
   const fur = { value: new T.Color() }
   const material = paint({
-    rim: 0.22,
-    gloss: 0.056,
+    rim: 0,
+    gloss: 0,
     uniforms: { fur },
     declarations: 'uniform vec3 fur;',
     fragment: `
+ float earLight = diffuseColor.g>.8 ? smoothstep(.004, .065, dot(fur, vec3(.25, .6, .15))) : 1.;
+ outgoingLight += mix(.28, 1., earLight) * .22*edge*(diffuseColor.rgb+.28)*vec3(1.,.86,.69)
+   + mix(.22, 1., earLight) * .056*shine*vec3(1.,.95,.8);
  if(diffuseColor.g>.8) {
-   outgoingLight=outgoingLight*fur + .07*edge + .05*shine;
+   outgoingLight=outgoingLight*fur + mix(.28, 1., earLight)*.07*edge + mix(.22, 1., earLight)*.05*shine;
    ${snow('fur')}
  }`,
   })

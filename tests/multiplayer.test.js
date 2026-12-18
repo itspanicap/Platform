@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import crypto from 'node:crypto'
 import {
   encodePose,
   encodePeersPose,
@@ -8,6 +9,12 @@ import {
   POSE_BYTES,
 } from '../src/protocol.js'
 import { validateNickname, validateChat } from '../server/moderation.js'
+import {
+  formatTransferCode,
+  normalizeTransferCode,
+  sanitizeSave,
+  verifyJwtWithKey,
+} from '../server/auth.js'
 
 test('binary pose protocol round-trips player coordinates, yaw and jump state', () => {
   const pkt = encodePose(3.45, 0.82, -7.12, 1.2345, 0.75, 0.4, {
@@ -42,7 +49,71 @@ test('nickname and chat moderation allow normal text and block links, reserved n
   assert.equal(validateNickname('t.me/test').error, 'contact')
   assert.equal(validateNickname('hello@world').error, 'symbols')
   assert.equal(validateChat('Привет! Пошли к озеру!').value, 'Привет! Пошли к озеру!')
+  assert.equal(validateChat('Я себе купил шапку, а тебе и хлеб в небе!').value, 'Я себе купил шапку, а тебе и хлеб в небе!')
+  assert.equal(validateChat('Ребёнок читает учебник про мебель и команду').value, 'Ребёнок читает учебник про мебель и команду')
+  assert.equal(validateChat('Hello class, pass the glass document!').value, 'Hello class, pass the glass document!')
   assert.equal(validateChat('https://example.com').error, 'contact')
   assert.equal(validateChat('fuck off').error, 'language')
+  assert.equal(validateChat('f u c k').error, 'language')
+  assert.equal(validateChat('f.u.c.k').error, 'language')
+  assert.equal(validateChat('sh1t happens').error, 'language')
+  assert.equal(validateChat('you are a bitch').error, 'language')
+  assert.equal(validateChat('stfu noob').error, 'language')
   assert.equal(validateChat('б л я т ь').error, 'language')
+  assert.equal(validateChat('на хуй иди').error, 'language')
+  assert.equal(validateChat('п*и*з*д*е*ц').error, 'language')
+  assert.equal(validateChat('съебался отсюда').error, 'language')
+  assert.equal(validateChat('ты сука').error, 'language')
+  assert.equal(validateChat('pizdec blyat').error, 'language')
+})
+
+test('RS256 JWT verification, save sanitization, and transfer code formatting work cleanly', () => {
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('rsa', {
+    modulusLength: 2048,
+  })
+  const b64url = (obj) =>
+    Buffer.from(JSON.stringify(obj))
+      .toString('base64')
+      .replace(/=/g, '')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+  const sign = (payload) => {
+    const input = `${b64url({ alg: 'RS256', typ: 'JWT' })}.${b64url(payload)}`
+    const sig = crypto
+      .sign('RSA-SHA256', Buffer.from(input), privateKey)
+      .toString('base64')
+      .replace(/=/g, '')
+      .replace(/\+/g, '-')
+      .replace(/\//g, '_')
+    return `${input}.${sig}`
+  }
+
+  const future = Math.floor(Date.now() / 1000) + 3600
+  const validTok = sign({ userId: 'cg-user-123', gameId: '999', exp: future })
+  assert.equal(verifyJwtWithKey(validTok, publicKey).userId, 'cg-user-123')
+
+  const tampered = validTok.slice(0, -3) + 'AAA'
+  assert.throws(() => verifyJwtWithKey(tampered, publicKey), /invalid_signature/)
+
+  const expiredTok = sign({ userId: 'cg-user-123', exp: Math.floor(Date.now() / 1000) - 120 })
+  assert.throws(() => verifyJwtWithKey(expiredTok, publicKey), /token_expired/)
+
+  const clean = sanitizeSave({
+    nickname: 'Nodey',
+    balance: 250,
+    outfit: { hair: 'wolf', badSlot: 'nope', onNeck: true },
+    owned: ['wolf', 'bad item!'],
+    favorites: [0, -5, 'x'],
+    language: 'en',
+  })
+  assert.equal(clean.nickname, 'Player_01')
+  assert.equal(clean.verified, false)
+  assert.equal(clean.balance, 250)
+  assert.deepEqual(clean.outfit, { hair: 'wolf', onNeck: true })
+  assert.deepEqual(clean.owned, ['wolf'])
+  assert.deepEqual(clean.favorites, [0])
+  assert.equal(clean.language, 'en')
+
+  assert.equal(normalizeTransferCode('k7m9-p2x4'), 'K7M9P2X4')
+  assert.equal(formatTransferCode('k7m9p2x4'), 'K7M9-P2X4')
 })

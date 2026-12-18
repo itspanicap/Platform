@@ -113,8 +113,16 @@ async function playgama(state) {
 }
 // Share a single SDK initialization between menu placements and gameplay.
 let state, host, audio
+const hostWaiters = []
 export function adHost() {
   return host
+}
+export function isCrazyGames() {
+  return import.meta.env.MODE === 'crazygames'
+}
+export function whenHostReady(cb) {
+  if (host) cb(host)
+  else hostWaiters.push(cb)
 }
 export function platform(setAudio) {
   if (setAudio) audio = setAudio
@@ -123,6 +131,7 @@ export function platform(setAudio) {
   function attach(adapter) {
     host = adapter
     state.attach(adapter)
+    while (hostWaiters.length) hostWaiters.shift()(adapter)
   }
   addEventListener('blur', () => state.focus(false))
   addEventListener('focus', () => state.focus(!document.hidden))

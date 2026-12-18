@@ -259,6 +259,34 @@ export function createWardrobe(saved, persist, now = Date.now) {
       if (fitting && owned.has(fitting.id)) fitting = null
       update()
     },
+    replace(data) {
+      owned.clear()
+      for (const { id, price } of items) if (!price) owned.add(id)
+      const next = data && typeof data === 'object' ? data : {}
+      balance =
+        Number.isSafeInteger(next.balance) && next.balance >= 0
+          ? next.balance
+          : 10
+      nextAd = Number.isSafeInteger(next.nextAd) && next.nextAd >= 0 ? next.nextAd : 0
+      outfit = readOutfit(next.outfit ? { ...next.outfit } : next)
+      for (const { id, slot } of items) {
+        if (outfit[slot] === id) owned.add(id)
+      }
+      if (Array.isArray(next.owned)) {
+        for (const { id } of items) if (next.owned.includes(id)) owned.add(id)
+      }
+      fitting = null
+      fittingVariant = {}
+      update(true)
+    },
+    snapshot() {
+      return {
+        balance,
+        nextAd,
+        owned: [...owned],
+        outfit: { ...outfit },
+      }
+    },
     owns: (id) => owned.has(id),
     itemsFor(category) {
       if (category === 'backpack')
@@ -344,13 +372,19 @@ function load() {
     return null
   }
 }
+const persistListeners = new Set()
 export const shop = createWardrobe(load(), (data) => {
   try {
     localStorage.setItem(key, JSON.stringify(data))
   } catch {
     // Keep the outfit for this session even if storage is full.
   }
+  for (const fn of persistListeners) fn(data)
 })
+shop.onPersist = (fn) => {
+  persistListeners.add(fn)
+  return () => persistListeners.delete(fn)
+}
 globalThis.addEventListener?.('storage', (event) => {
   if (event.key === key) shop.restore(load())
 })

@@ -6,6 +6,8 @@ import {
   validateNickname,
   verifyToken,
 } from './moderation.js'
+import { createAuthHandler } from './auth.js'
+import { ensureDb } from './db.js'
 
 const PORT = parseInt(process.env.PORT || '4300', 10)
 const HOST = process.env.HOST || '127.0.0.1'
@@ -187,9 +189,14 @@ function checkIpRate(ip) {
   return true
 }
 
+const handleAuth = createAuthHandler({ env: BOPIKO_ENV, readBody })
+ensureDb().catch(() => {})
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', `http://${HOST}:${PORT}`)
   const pathname = url.pathname
+
+  if (await handleAuth(req, res, pathname)) return
 
   res.setHeader('Content-Type', 'application/json; charset=utf-8')
   res.setHeader('Cache-Control', 'no-store')

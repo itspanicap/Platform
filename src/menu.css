@@ -674,6 +674,14 @@ nav,
   background: #fff;
   color: #17171a;
 }
+#lobby,
+#game {
+  transition: transform 0.44s var(--ease);
+}
+.loading #lobby,
+.loading #game {
+  transform: scale(0.955);
+}
 #load {
   position: absolute;
   inset: 0;
@@ -682,9 +690,14 @@ nav,
   z-index: 4;
   pointer-events: none;
   opacity: 0;
+  transform: scale(1.1);
   overflow: hidden;
   background: #0b0b0f;
-  transition: opacity 0.33s;
+  visibility: hidden;
+  transition:
+    opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.44s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0.44s;
 }
 #load .load-bg {
   position: absolute;
@@ -693,6 +706,8 @@ nav,
   height: 116%;
   object-fit: cover;
   filter: blur(18px) brightness(0.45) saturate(1.15);
+  transform: scale(1.12);
+  transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
 }
 #load::after {
@@ -708,26 +723,32 @@ nav,
 }
 .loading #load {
   opacity: 1;
+  transform: scale(1);
   pointer-events: auto;
-}
-
-/* Keep the same animation alive until the whole layer is invisible. */
-#load {
-  visibility: hidden;
-  transition:
-    opacity 0.33s,
-    visibility 0s 0.33s;
-}
-.loading #load {
   visibility: visible;
-  transition-delay: 0s;
+  transition:
+    opacity 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.44s cubic-bezier(0.22, 1, 0.36, 1),
+    visibility 0s linear 0s;
+}
+.loading #load .load-bg {
+  transform: scale(1.02);
 }
 .orbit {
   position: relative;
   z-index: 1;
   width: 6cqw;
   height: 6cqw;
+  scale: 0.68;
+  opacity: 0;
+  transition:
+    scale 0.46s var(--spring),
+    opacity 0.28s ease;
   animation: orbit 1.48s linear infinite;
+}
+.loading .orbit {
+  scale: 1;
+  opacity: 1;
 }
 .orbit i {
   position: absolute;
@@ -1224,31 +1245,44 @@ nav,
 #preferences {
   position: relative;
   isolation: isolate;
+  margin: -0.35em;
+  padding: 0.35em;
   overflow: hidden;
 }
 #settingsPage,
-#languagePage {
+#languagePage,
+#accountPage {
+  will-change: transform, opacity;
   transition:
-    opacity 0.19s,
-    transform 0.22s var(--ease),
-    visibility 0.22s;
+    opacity 0.22s var(--ease) 0.06s,
+    transform 0.28s var(--ease) 0.04s,
+    visibility 0s linear 0s;
 }
 #settingsPage[inert],
-#languagePage[inert] {
+#languagePage[inert],
+#accountPage[inert] {
+  pointer-events: none;
   visibility: hidden;
   opacity: 0;
-  transform: translateX(-0.65em);
+  transform: translateX(-1.35em) scale(0.97);
+  transition:
+    opacity 0.13s ease-out 0s,
+    transform 0.2s var(--ease) 0s,
+    visibility 0s linear 0.2s;
 }
-#languagePage[inert] {
-  transform: translateX(0.65em);
+#languagePage[inert],
+#accountPage[inert] {
+  transform: translateX(1.35em) scale(0.97);
 }
-#languagePage {
+#languagePage,
+#accountPage {
   position: absolute;
-  inset: 0;
+  inset: 0.35em;
   display: flex;
   flex-direction: column;
 }
-#profile #languageBack {
+#profile #languageBack,
+#profile #accountBack {
   position: absolute;
   left: 0;
   top: 0;
@@ -1269,6 +1303,7 @@ nav,
   font-size: 0.91em;
 }
 #preferences #locale,
+#preferences #accountOpen,
 #preferences #languages button {
   background: #ffffff0d;
   border-radius: 0.9em;
@@ -1276,12 +1311,14 @@ nav,
   font-size: 0.95em;
   justify-content: space-between;
 }
-#preferences #locale {
+#preferences #locale,
+#preferences #accountOpen {
   flex: none;
   background: #343438;
   min-width: 10em;
 }
 #locale span,
+#accountOpen span,
 #preferences #languages button {
   display: flex;
   align-items: center;
@@ -1291,8 +1328,193 @@ nav,
   width: 1.65em;
   border-radius: 0.25em;
 }
-#locale svg {
+#locale svg,
+#accountOpen svg {
   width: 1em;
+}
+#accountOpen .acc-dot {
+  width: 0.56em;
+  height: 0.56em;
+  border-radius: 50%;
+  background: #5ee39a;
+  flex: none;
+}
+#accountOpen .acc-dot.guest {
+  background: #a5a5b5;
+}
+#accountOpen .acc-dot.offline {
+  background: #ff7c89;
+}
+.account-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.62em;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.account-body::-webkit-scrollbar {
+  display: none;
+}
+.account-card,
+.transfer-box {
+  background: #ffffff0a;
+  border-radius: 1.05em;
+  padding: 0.72em 0.84em;
+  display: flex;
+  flex-direction: column;
+  gap: 0.32em;
+}
+.account-head,
+.transfer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em;
+}
+.account-head strong {
+  font-size: 0.96em;
+  font-weight: 900;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-card small {
+  color: #b4b4c0;
+  font-size: 0.74em;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sync-pill {
+  font-size: 0.7em;
+  padding: 0.22em 0.6em;
+  border-radius: 999px;
+  background: #3be08824;
+  color: #79f2b1;
+  font-weight: 850;
+  white-space: nowrap;
+}
+.sync-pill.offline {
+  background: #ff6b7b24;
+  color: #ff98a4;
+}
+.env-pill {
+  align-self: flex-start;
+  margin-top: 0.15em;
+  padding: 0.2em 0.55em;
+  border-radius: 0.55em;
+  background: #9168f529;
+  color: #cbb5ff !important;
+  font-weight: 800 !important;
+}
+#accountAuth {
+  display: flex;
+  flex-direction: column;
+  gap: 0.48em;
+}
+#googleSignInHost {
+  display: flex;
+  justify-content: center;
+  min-height: 40px;
+}
+#profile #cgSignIn {
+  background: #9168f5;
+  color: white;
+  padding: 0.65em 0.9em;
+  font-size: 0.88em;
+}
+#profile #googleFallback {
+  background: #ffffff14;
+  color: #b8b8c4;
+  padding: 0.62em 0.9em;
+  font-size: 0.84em;
+  cursor: default;
+}
+#profile #accountSignOut {
+  background: #ffffff12;
+  color: #ff98a4;
+  padding: 0.55em 0.9em;
+  font-size: 0.84em;
+}
+.transfer-head span {
+  font-size: 0.84em;
+  font-weight: 850;
+  color: #e4e4ec;
+}
+#profile #transferCreate {
+  flex: none;
+  background: #9168f5;
+  color: white;
+  padding: 0.36em 0.78em;
+  font-size: 0.78em;
+}
+#transferCodeRow {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  background: #141418;
+  border-radius: 0.75em;
+  padding: 0.42em 0.55em;
+}
+#transferCodeValue {
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 1.02em;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #ffffff;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#transferTimer {
+  margin-left: auto;
+  color: #a4a4b2;
+  font-size: 0.76em;
+  font-variant-numeric: tabular-nums;
+}
+#profile #transferCopy {
+  flex: none;
+  background: #ffffff1a;
+  color: white;
+  padding: 0.32em 0.68em;
+  font-size: 0.74em;
+}
+#transferForm {
+  display: flex;
+  align-items: center;
+  gap: 0.42em;
+  margin-top: 0.15em;
+}
+#profile #transferInput {
+  margin: 0;
+  padding: 0.48em 0.72em;
+  font-size: 0.86em;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border-radius: 0.75em;
+  flex: 1;
+  min-width: 0;
+}
+#profile #transferRedeem {
+  flex: none;
+  background: #34343c;
+  color: white;
+  padding: 0.52em 0.82em;
+  font-size: 0.8em;
+}
+#transferStatus {
+  margin: 0;
+  font-size: 0.75em;
+  font-weight: 800;
+  color: #79f2b1;
+}
+#transferStatus.err {
+  color: #ff8592;
+}
+#transferStatus:empty {
+  display: none;
 }
 
 #languages {
