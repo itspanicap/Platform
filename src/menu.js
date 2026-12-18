@@ -259,12 +259,24 @@ function go(next) {
   )
   navigate(next)
 }
-addEventListener('vite:preloadError', (e) => {
-  e.preventDefault()
+function safeReload(hash) {
+  try {
+    const now = Date.now()
+    const prev = Number(sessionStorage.getItem('meowbo-reload') || 0)
+    if (now - prev < 10000) return false
+    sessionStorage.setItem('meowbo-reload', String(now))
+  } catch {
+    // Ignore storage errors in private mode.
+  }
   const url = new URL(location.href)
   url.searchParams.set('v', String(Date.now()))
-  if (route === 'play') url.hash = 'play'
+  if (hash) url.hash = hash
   location.replace(url.href)
+  return true
+}
+addEventListener('vite:preloadError', (e) => {
+  e.preventDefault()
+  safeReload(route === 'play' ? 'play' : '')
 })
 async function loadGameModule() {
   try {
@@ -272,13 +284,7 @@ async function loadGameModule() {
   } catch (err) {
     try {
       const res = await fetch(location.pathname, { cache: 'no-store' })
-      if (res.ok) {
-        const url = new URL(location.href)
-        url.searchParams.set('v', String(Date.now()))
-        url.hash = 'play'
-        location.replace(url.href)
-        return null
-      }
+      if (res.ok && safeReload('play')) return null
     } catch {
       // Offline — fall through to single retry.
     }
