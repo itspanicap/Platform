@@ -1762,7 +1762,19 @@ nav,
 #profile.transfer-kb #accountPage {
   will-change: auto !important;
   transform: none !important;
-  overflow: visible !important;
+  animation: none !important;
+  transition: none !important;
+  filter: none !important;
+  contain: none !important;
+}
+#profile.transfer-kb #transferForm.kb-open {
+  z-index: 60;
+}
+#profile.transfer-kb #transferVeil {
+  z-index: 50;
+}
+#profile.transfer-kb #transferForm.kb-open {
+  z-index: 60;
 }
 #transferVeil {
   position: fixed;
