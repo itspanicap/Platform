@@ -1939,18 +1939,12 @@ nav,
 }
 .friend-card {
   display: flex;
-  flex-direction: column;
-  gap: 0.75cqh;
-  background: #212124;
-  padding: 0.85cqw 1cqw;
-  border-radius: 1.5cqw;
-  corner-shape: round;
-}
-.friend-top {
-  display: flex;
   align-items: center;
   gap: 0.9cqw;
-  min-width: 0;
+  background: #212124;
+  padding: 0.72cqw 0.95cqw;
+  border-radius: 1.45cqw;
+  corner-shape: round;
 }
 .friend-avatar {
   width: min(4.6cqw, 9.2cqh);
@@ -2002,15 +1996,14 @@ nav,
 .friend-actions {
   display: flex;
   align-items: center;
-  gap: 0.75em;
-  width: 100%;
+  gap: 0.65cqw;
+  flex: none;
 }
 #lobby .friend-actions button {
-  flex: 1;
-  padding: 0.56em 1.1em;
+  padding: 0.52em 1.05em;
   border-radius: 999px;
   corner-shape: round;
-  font-size: min(1.38cqw, 2.85cqh);
+  font-size: min(1.28cqw, 2.65cqh);
   font-weight: 900;
   background: #34343c;
   color: #fff;

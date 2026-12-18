@@ -1382,9 +1382,7 @@ function renderFriendsView() {
     for (const u of friendsSearchResults) {
       const card = document.createElement('div')
       card.className = 'friend-card'
-      const top = document.createElement('div')
-      top.className = 'friend-top'
-      top.append(avatarNode(u.id, u.avatarAt))
+      card.append(avatarNode(u.id, u.avatarAt))
       const info = document.createElement('div')
       info.className = 'friend-info'
       const name = document.createElement('div')
@@ -1392,8 +1390,7 @@ function renderFriendsView() {
       name.textContent = u.nickname
       if (u.verified) name.append(catBadge())
       info.append(name)
-      top.append(info)
-      card.append(top)
+      card.append(info)
 
       const actions = document.createElement('div')
       actions.className = 'friend-actions'
@@ -1445,9 +1442,7 @@ function renderFriendsView() {
     for (const f of friendsState.friends) {
       const card = document.createElement('div')
       card.className = 'friend-card'
-      const top = document.createElement('div')
-      top.className = 'friend-top'
-      top.append(avatarNode(f.id, f.avatarAt))
+      card.append(avatarNode(f.id, f.avatarAt))
       const info = document.createElement('div')
       info.className = 'friend-info'
       const name = document.createElement('div')
@@ -1462,8 +1457,7 @@ function renderFriendsView() {
           : t('В сети')
         : t('Не в сети')
       info.append(name, status)
-      top.append(info)
-      card.append(top)
+      card.append(info)
 
       const actions = document.createElement('div')
       actions.className = 'friend-actions'
@@ -1510,9 +1504,7 @@ function renderFriendsView() {
     for (const r of friendsState.incoming) {
       const card = document.createElement('div')
       card.className = 'friend-card'
-      const top = document.createElement('div')
-      top.className = 'friend-top'
-      top.append(avatarNode(r.id, r.avatarAt))
+      card.append(avatarNode(r.id, r.avatarAt))
       const info = document.createElement('div')
       info.className = 'friend-info'
       const name = document.createElement('div')
@@ -1520,8 +1512,7 @@ function renderFriendsView() {
       name.textContent = r.nickname
       if (r.verified) name.append(catBadge())
       info.append(name)
-      top.append(info)
-      card.append(top)
+      card.append(info)
 
       const actions = document.createElement('div')
       actions.className = 'friend-actions'
@@ -1554,9 +1545,7 @@ function renderFriendsView() {
     for (const r of friendsState.outgoing) {
       const card = document.createElement('div')
       card.className = 'friend-card'
-      const top = document.createElement('div')
-      top.className = 'friend-top'
-      top.append(avatarNode(r.id, r.avatarAt))
+      card.append(avatarNode(r.id, r.avatarAt))
       const info = document.createElement('div')
       info.className = 'friend-info'
       const name = document.createElement('div')
@@ -1564,8 +1553,7 @@ function renderFriendsView() {
       name.textContent = r.nickname
       if (r.verified) name.append(catBadge())
       info.append(name)
-      top.append(info)
-      card.append(top)
+      card.append(info)
 
       const actions = document.createElement('div')
       actions.className = 'friend-actions'

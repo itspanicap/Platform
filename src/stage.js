@@ -137,6 +137,10 @@ const lobby = document.querySelector('#lobby')
 const panel = document.querySelector('#profile')
 lobby.onpointermove = (e) => {
   if (e.pointerType !== 'mouse') return
+  if (lobby.classList.contains('dressing')) {
+    look = 0
+    return
+  }
   const rect = canvas.getBoundingClientRect()
   const center = document.documentElement.classList.contains('sideways')
     ? rect.top + rect.height / 2
@@ -164,8 +168,8 @@ function loop(now) {
     const snap = reduced.matches || Math.abs(frameHeight - goal) < 0.002
     frame(snap ? goal : T.MathUtils.damp(frameHeight, goal, 13, dt))
   }
-  const faceFront =
-    lobby.classList.contains('dressing') && faceTab.ariaPressed === 'true'
+  const inWardrobe = lobby.classList.contains('dressing')
+  const faceFront = inWardrobe && faceTab.ariaPressed === 'true'
   const home = faceFront ? 0 : viewFromBack ? Math.PI - 0.42 : -0.21
   if (!drag)
     yaw = T.MathUtils.damp(
@@ -174,7 +178,7 @@ function loop(now) {
       1.8,
       dt,
     )
-  gaze = T.MathUtils.damp(gaze, look, 4, dt)
+  gaze = inWardrobe ? 0 : T.MathUtils.damp(gaze, look, 4, dt)
   const lastYaw = hero.body.rotation.y
   hero.body.rotation.y = T.MathUtils.damp(hero.body.rotation.y, yaw, 14, dt)
   const turn = T.MathUtils.clamp(
@@ -182,7 +186,7 @@ function loop(now) {
     -1,
     1,
   )
-  hero.preview(time, dt, faceFront ? 0 : gaze, reduced.matches, turn)
+  hero.preview(time, dt, inWardrobe ? 0 : gaze, reduced.matches, turn)
   renderer.render(scene, camera)
   if (!canvas.classList.contains('ready')) canvas.classList.add('ready')
 }
@@ -200,7 +204,8 @@ export function captureAvatarWebp(quality = 0.74) {
     const w = canvas.clientWidth || 256
     const h = canvas.clientHeight || 256
 
-    hero.body.rotation.y = -0.24
+    hero.preview(0, 0, 0, true, 0)
+    hero.body.rotation.y = -0.14
     shadow.visible = false
     renderer.setPixelRatio(1)
     renderer.setSize(256, 256, false)
@@ -209,6 +214,13 @@ export function captureAvatarWebp(quality = 0.74) {
     canvas.toBlob(
       (blob) => {
         hero.body.rotation.y = prevYaw
+        hero.preview(
+          time,
+          0,
+          lobby.classList.contains('dressing') ? 0 : gaze,
+          reduced.matches,
+          0,
+        )
         shadow.visible = prevShadow
         renderer.setPixelRatio(prevDpr)
         renderer.setSize(w, h, false)
