@@ -8,7 +8,6 @@ import {
 } from './moderation.js'
 import { createAuthHandler, resolveSessionToken } from './auth.js'
 import { ensureDb } from './db.js'
-import { createKeywarRoom } from './keywar-room.js'
 
 const PORT = parseInt(process.env.PORT || '4300', 10)
 const HOST = process.env.HOST || '127.0.0.1'
@@ -104,8 +103,6 @@ function encodePeersPose(entries) {
 
 // Rooms: roomId -> Map<playerId, player>
 const rooms = new Map()
-const roomGames = new Map()
-const keywarRooms = new Map()
 let nextPlayerId = 1
 let nextRoomSeq = 1
 const nameRateByIp = new Map()
@@ -116,68 +113,27 @@ function totalOnline() {
   return n
 }
 
-function getOrCreateKeywarRoom(roomId, players) {
-  let kw = keywarRooms.get(roomId)
-  if (kw) return kw
-  kw = createKeywarRoom(roomId, {
-    broadcastBinary(packet, excludeId = 0) {
-      for (const peer of players.values()) {
-        if (peer.id !== excludeId && peer.ws.readyState === 1) {
-          peer.ws.send(packet, { binary: true })
-        }
-      }
-    },
-    broadcastJson(payload, excludeId = 0) {
-      broadcastRoomJson(players, payload, excludeId)
-    },
-    sendBinaryTo(targetId, packet) {
-      const peer = players.get(targetId)
-      if (peer && peer.ws.readyState === 1) {
-        peer.ws.send(packet, { binary: true })
-      }
-    },
-    sendJsonTo(targetId, payload) {
-      const peer = players.get(targetId)
-      if (peer) sendJson(peer.ws, payload)
-    },
-  })
-  keywarRooms.set(roomId, kw)
-  return kw
-}
-
-function pickRoom(requestedRoom, game = 'lake') {
+function pickRoom(requestedRoom) {
   if (
     typeof requestedRoom === 'string' &&
     /^[a-zA-Z0-9_-]{1,24}$/.test(requestedRoom)
   ) {
     const existing = rooms.get(requestedRoom)
-    if (
-      existing &&
-      existing.size < ROOM_CAPACITY &&
-      (roomGames.get(requestedRoom) || 'lake') === game
-    ) {
+    if (existing && existing.size < ROOM_CAPACITY) {
       return { roomId: requestedRoom, players: existing }
     }
     if (!existing) {
       const players = new Map()
       rooms.set(requestedRoom, players)
-      roomGames.set(requestedRoom, game)
       return { roomId: requestedRoom, players }
     }
   }
   for (const [roomId, players] of rooms.entries()) {
-    if (
-      players.size < ROOM_CAPACITY &&
-      (roomGames.get(roomId) || 'lake') === game
-    ) {
-      return { roomId, players }
-    }
+    if (players.size < ROOM_CAPACITY) return { roomId, players }
   }
-  const prefix = game === 'keywar' ? `${BOPIKO_ENV}-kw` : BOPIKO_ENV
-  const roomId = `${prefix}-${nextRoomSeq++}`
+  const roomId = `${BOPIKO_ENV}-${nextRoomSeq++}`
   const players = new Map()
   rooms.set(roomId, players)
-  roomGames.set(roomId, game)
   return { roomId, players }
 }
 
@@ -343,7 +299,6 @@ wss.on('connection', (ws) => {
   let joining = false
   let roomId = null
   let roomPlayers = null
-  let kwRoom = null
 
   const helloTimeout = setTimeout(() => {
     if (!player && ws.readyState === 1) ws.close(4001, 'hello_timeout')
@@ -359,7 +314,6 @@ wss.on('connection', (ws) => {
           buf.buffer.slice(buf.byteOffset + 1, buf.byteOffset + 1 + POSE_BYTES),
         )
         player.dirty = true
-        if (kwRoom) kwRoom.onPose(player.id, decodePoseRaw(player.rawPose))
       }
       return
     }
@@ -410,13 +364,9 @@ wss.on('connection', (ws) => {
           ? msg.name.trim()
           : `Player_${String(id % 100).padStart(2, '0')}`
       const outfit = sanitizeOutfit(msg.outfit)
-      const game = msg.game === 'keywar' ? 'keywar' : 'lake'
-      const assigned = pickRoom(msg.room, game)
+      const assigned = pickRoom(msg.room)
       roomId = assigned.roomId
       roomPlayers = assigned.players
-      if (game === 'keywar') {
-        kwRoom = getOrCreateKeywarRoom(roomId, roomPlayers)
-      }
       player = {
         id,
         accountId,
@@ -456,7 +406,6 @@ wss.on('connection', (ws) => {
         { type: 'enter', id, name, verified, outfit },
         id,
       )
-      if (kwRoom) kwRoom.addPlayer(id, name)
       return
     }
 
@@ -511,14 +460,6 @@ wss.on('connection', (ws) => {
         verified: !!player.verified,
         text: checked.value,
       })
-      return
-    }
-
-    if (kwRoom) {
-      if (msg.type === 'kw_bomb') kwRoom.onBomb(player.id, msg.kind)
-      else if (msg.type === 'kw_respawn') kwRoom.onRespawn(player.id)
-      else if (msg.type === 'kw_revive') kwRoom.onRevive(player.id)
-      else if (msg.type === 'kw_theme') kwRoom.onTheme(player.id, msg.theme)
     }
   })
 
@@ -528,24 +469,17 @@ wss.on('connection', (ws) => {
       activeAccountSockets.delete(player.accountId)
     }
     if (!player || !roomPlayers) return
-    if (kwRoom) kwRoom.removePlayer(player.id)
     roomPlayers.delete(player.id)
     if (roomPlayers.size === 0) {
       rooms.delete(roomId)
-      roomGames.delete(roomId)
-      keywarRooms.delete(roomId)
     } else {
       broadcastRoomJson(roomPlayers, { type: 'leave', id: player.id })
     }
   })
 })
 
-// 20 Hz binary pose broadcast loop + keywar room simulation
+// 15 Hz binary pose broadcast loop
 const poseTick = setInterval(() => {
-  const now = Date.now()
-  for (const kw of keywarRooms.values()) {
-    kw.tick(TICK_MS / 1000, now)
-  }
   for (const players of rooms.values()) {
     if (players.size < 2) {
       for (const peer of players.values()) peer.dirty = false
