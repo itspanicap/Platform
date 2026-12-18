@@ -573,7 +573,7 @@ nav,
   background: #ffffff10;
   padding: 0.37em 0.37em 0.37em 0.65em;
   font-size: min(1.82cqw, 3.9cqh);
-  margin-right: 0.5em;
+  margin-right: 0.12em;
 }
 #wallet:before {
   width: 1.46em;
@@ -874,7 +874,12 @@ nav,
   background: #202024;
   box-shadow: 0 1.5em 5em #0007;
   overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
   animation: panelIn 0.31s var(--ease) both;
+}
+#profile dialog::-webkit-scrollbar {
+  display: none;
 }
 #profile.closing {
   animation: veilOut 0.22s both;
@@ -1155,12 +1160,31 @@ nav,
   gap: 0.55em;
 }
 #profile #watch {
+  position: relative;
   flex: 1.45;
   color: white;
   background: #9168f5;
 }
 #watch svg {
   width: 1em;
+}
+#watch .btn-orbit {
+  display: none;
+  width: 1.25em;
+  height: 1.25em;
+  scale: 1;
+  opacity: 1;
+}
+#watch.busy svg,
+#watch.busy > span:not(.btn-orbit) {
+  visibility: hidden;
+}
+#watch.busy .btn-orbit {
+  display: block;
+  position: absolute;
+}
+#watch.busy {
+  cursor: progress;
 }
 #reward button:hover {
   filter: brightness(1.1);
@@ -1219,6 +1243,58 @@ nav,
   background: #ffffff;
   color: #16161a;
 }
+#lobby #accountQuick {
+  width: auto;
+  height: var(--icon);
+  padding: 0 0.92em 0 0.72em;
+  border-radius: 999px;
+  corner-shape: round;
+  gap: 0.44em;
+  font-size: min(1.52cqw, 3.25cqh);
+  font-weight: 900;
+  background: #ffffff13;
+  color: #ffffff;
+  white-space: nowrap;
+  max-width: 11.5em;
+  transition:
+    background 0.25s var(--ease),
+    color 0.25s var(--ease),
+    transform 0.42s var(--spring);
+}
+#lobby #accountQuick.guest {
+  background: #9168f5;
+}
+#lobby #accountQuick svg.acc-ico {
+  width: 1.24em;
+  height: 1.24em;
+  flex: none;
+  stroke-width: 2.35;
+}
+#lobby #accountQuick span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#lobby #accountQuick .acc-dot {
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 50%;
+  background: #5ee39a;
+  flex: none;
+}
+#lobby #accountQuick .acc-dot.offline {
+  background: #ff7c89;
+}
+@media (hover: hover) {
+  #lobby #accountQuick.guest:hover {
+    background: #a27ef8;
+    transform: scale(1.05);
+  }
+  #lobby #accountQuick:not(.guest):hover {
+    background: #ffffff28;
+    transform: scale(1.05);
+  }
+}
 #lobby #settings {
   border-radius: 50%;
   corner-shape: round;
@@ -1248,14 +1324,23 @@ nav,
   margin: -0.35em;
   padding: 0.35em;
   overflow: hidden;
+  transition: height 0.3s var(--ease);
+}
+#preferences.no-anim,
+#preferences.no-anim > * {
+  transition: none !important;
 }
 #settingsPage,
 #languagePage,
 #accountPage {
+  position: absolute;
+  top: 0.35em;
+  left: 0.35em;
+  right: 0.35em;
   will-change: transform, opacity;
   transition:
-    opacity 0.22s var(--ease) 0.06s,
-    transform 0.28s var(--ease) 0.04s,
+    opacity 0.22s var(--ease) 0.05s,
+    transform 0.28s var(--ease) 0.03s,
     visibility 0s linear 0s;
 }
 #settingsPage[inert],
@@ -1276,8 +1361,6 @@ nav,
 }
 #languagePage,
 #accountPage {
-  position: absolute;
-  inset: 0.35em;
   display: flex;
   flex-direction: column;
 }
@@ -1348,13 +1431,30 @@ nav,
 .account-body {
   display: flex;
   flex-direction: column;
-  gap: 0.62em;
-  min-height: 0;
-  overflow-y: auto;
-  scrollbar-width: none;
+  gap: 0.6em;
 }
-.account-body::-webkit-scrollbar {
-  display: none;
+.reveal {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 0.28s var(--ease),
+    opacity 0.22s var(--ease),
+    margin-top 0.28s var(--ease);
+}
+.reveal.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.reveal-inner {
+  overflow: hidden;
+  min-height: 0;
+}
+#transferCodeWrap.open {
+  margin-top: 0.24em;
+}
+#transferStatusWrap.open {
+  margin-top: 0.2em;
 }
 .account-card,
 .transfer-box {
@@ -1363,7 +1463,7 @@ nav,
   padding: 0.72em 0.84em;
   display: flex;
   flex-direction: column;
-  gap: 0.32em;
+  gap: 0.3em;
 }
 .account-head,
 .transfer-head {
@@ -1383,6 +1483,7 @@ nav,
   color: #b4b4c0;
   font-size: 0.74em;
   font-weight: 700;
+  min-height: 1.2em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1395,6 +1496,9 @@ nav,
   color: #79f2b1;
   font-weight: 850;
   white-space: nowrap;
+  transition:
+    background 0.25s var(--ease),
+    color 0.25s var(--ease);
 }
 .sync-pill.offline {
   background: #ff6b7b24;
@@ -1408,35 +1512,69 @@ nav,
   background: #9168f529;
   color: #cbb5ff !important;
   font-weight: 800 !important;
+  min-height: 0 !important;
 }
 #accountAuth {
   display: flex;
   flex-direction: column;
-  gap: 0.48em;
+  gap: 0.45em;
 }
-#googleSignInHost {
-  display: flex;
-  justify-content: center;
-  min-height: 40px;
+#accountAuth:empty,
+#accountAuth:not(:has(button:not([hidden]))) {
+  display: none;
+}
+#profile .google-btn {
+  background: #ffffff;
+  color: #17171a;
+  padding: 0.68em 1em;
+  font-size: 0.88em;
+  font-weight: 900;
+  gap: 0.6em;
+  box-shadow: 0 0.24em 0.9em #00000033;
+  transition:
+    background 0.22s var(--ease),
+    transform 0.36s var(--spring),
+    opacity 0.22s var(--ease);
+}
+#profile .google-btn:hover:not(:disabled) {
+  background: #f1f1f6;
+  transform: scale(1.018);
+}
+#profile .google-btn:active:not(:disabled) {
+  transform: scale(0.95);
+}
+#profile .google-btn:disabled {
+  opacity: 0.68;
+  cursor: default;
+}
+#profile .google-btn .google-g {
+  width: 1.24em;
+  height: 1.24em;
+  stroke: none;
+  fill: none;
+  flex: none;
 }
 #profile #cgSignIn {
   background: #9168f5;
   color: white;
-  padding: 0.65em 0.9em;
+  padding: 0.68em 0.95em;
   font-size: 0.88em;
-}
-#profile #googleFallback {
-  background: #ffffff14;
-  color: #b8b8c4;
-  padding: 0.62em 0.9em;
-  font-size: 0.84em;
-  cursor: default;
 }
 #profile #accountSignOut {
   background: #ffffff12;
   color: #ff98a4;
-  padding: 0.55em 0.9em;
-  font-size: 0.84em;
+  padding: 0.68em 1em;
+  font-size: 0.88em;
+}
+#profile #accountSignOut:hover {
+  background: #ff7c891f;
+}
+#preferences #accountDone {
+  width: 100%;
+  margin-top: 0.82em;
+  padding: 0.72em;
+  background: #9168f5;
+  color: white;
 }
 .transfer-head span {
   font-size: 0.84em;
@@ -1512,9 +1650,6 @@ nav,
 }
 #transferStatus.err {
   color: #ff8592;
-}
-#transferStatus:empty {
-  display: none;
 }
 
 #languages {
@@ -1832,7 +1967,7 @@ nav,
   }
 }
 
-#profile #watch:disabled,
+#profile #watch.cooldown,
 #lobby #buy:disabled {
   background: #ffffff1c;
   color: #ddd7ee;
@@ -1840,10 +1975,10 @@ nav,
   font-variant-numeric: tabular-nums;
   filter: none;
 }
-#watch:disabled svg {
+#watch.cooldown svg {
   display: none;
 }
-#watch:disabled::before {
+#watch.cooldown::before {
   content: '';
   width: 0.9em;
   aspect-ratio: 1;

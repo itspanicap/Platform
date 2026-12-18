@@ -130,7 +130,7 @@ export function controls(canvas) {
       e.preventDefault()
       const scale = e.deltaMode === 1 ? 32 : e.deltaMode === 2 ? 300 : 1
       const dy = Math.max(-180, Math.min(180, e.deltaY * scale))
-      tiltDelta += dy / 320
+      tiltDelta -= dy / 320
     },
     { passive: false },
   )
@@ -169,7 +169,7 @@ export function controls(canvas) {
       const [, y] = gamePoint(e, view)
       const dy = y - camLastY
       camLastY = y
-      tiltDelta -= dy / Math.max(110, view.height * 0.24)
+      tiltDelta += dy / Math.max(110, view.height * 0.24)
       return
     }
     if (pointer !== e.pointerId) return

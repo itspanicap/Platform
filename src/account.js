@@ -50,8 +50,9 @@ async function reqJson(path, { method = 'GET', token = '', body } = {}) {
 }
 
 let gsiPromise = null
-function loadGoogleGsi() {
-  if (window.google?.accounts?.id) return Promise.resolve(window.google.accounts.id)
+function loadGoogleOAuth() {
+  if (window.google?.accounts?.oauth2)
+    return Promise.resolve(window.google.accounts.oauth2)
   if (!gsiPromise) {
     gsiPromise = new Promise((resolve, reject) => {
       const s = document.createElement('script')
@@ -59,10 +60,13 @@ function loadGoogleGsi() {
       s.async = true
       s.defer = true
       s.onload = () =>
-        window.google?.accounts?.id
-          ? resolve(window.google.accounts.id)
+        window.google?.accounts?.oauth2
+          ? resolve(window.google.accounts.oauth2)
           : reject(new Error('gsi_missing'))
-      s.onerror = () => reject(new Error('gsi_unavailable'))
+      s.onerror = () => {
+        gsiPromise = null
+        reject(new Error('gsi_unavailable'))
+      }
       document.head.append(s)
     })
   }
@@ -84,7 +88,8 @@ export function createAccountClient({ applySave, collectLocalSave }) {
   }
   let suppressSave = false
   let saveTimer = null
-  let gsiInitializedFor = ''
+  let googleTokenClient = null
+  let googlePending = null
 
   function emit() {
     for (const fn of listeners) fn({ ...state })
@@ -195,6 +200,9 @@ export function createAccountClient({ applySave, collectLocalSave }) {
       state.env = cfg.env || state.env
       state.dbReady = Boolean(cfg.dbReady)
       state.googleClientId = cfg.googleClientId || ''
+      if (!isCrazyGames() && state.googleClientId) {
+        prepareGoogleClient().catch(() => {})
+      }
       if (!state.dbReady) {
         state.status = 'offline'
         emit()
@@ -236,13 +244,13 @@ export function createAccountClient({ applySave, collectLocalSave }) {
     }
   }
 
-  async function handleGoogleCredential(credential) {
-    if (!credential) return
+  async function exchangeGoogleToken(accessToken) {
+    if (!accessToken) throw new Error('missing_token')
     const res = await reqJson('auth/google', {
       method: 'POST',
       token: state.token,
       body: {
-        credential,
+        accessToken,
         save: buildSaveBody(),
       },
     })
@@ -250,40 +258,74 @@ export function createAccountClient({ applySave, collectLocalSave }) {
     return res
   }
 
-  async function mountGoogleButton(container, onError, onSuccess) {
-    if (isCrazyGames() || !state.googleClientId || !container) return false
-    try {
-      const gsi = await loadGoogleGsi()
-      if (gsiInitializedFor !== state.googleClientId) {
-        gsi.initialize({
-          client_id: state.googleClientId,
-          callback: async (response) => {
-            try {
-              await handleGoogleCredential(response?.credential)
-              onSuccess?.()
-            } catch (err) {
-              onError?.(err)
-            }
-          },
-          auto_select: false,
-          cancel_on_tap_outside: true,
-        })
-        gsiInitializedFor = state.googleClientId
-      }
-      container.replaceChildren()
-      gsi.renderButton(container, {
-        type: 'standard',
-        theme: 'outline',
-        size: 'large',
-        shape: 'pill',
-        text: 'signin_with',
-        width: Math.min(320, Math.max(200, Math.round(container.clientWidth || 260))),
-        locale: language === 'ru' ? 'ru' : 'en',
+  async function prepareGoogleClient() {
+    if (isCrazyGames() || !state.googleClientId) return null
+    if (googleTokenClient) return googleTokenClient
+    const oauth2 = await loadGoogleOAuth()
+    if (!googleTokenClient) {
+      googleTokenClient = oauth2.initTokenClient({
+        client_id: state.googleClientId,
+        scope: 'openid email profile',
+        callback: async (response) => {
+          const pending = googlePending
+          googlePending = null
+          if (!pending) return
+          if (!response || response.error || !response.access_token) {
+            const err = new Error(response?.error || 'cancelled')
+            err.code =
+              response?.error === 'access_denied' ? 'cancelled' : response?.error || 'auth_failed'
+            pending.reject(err)
+            return
+          }
+          try {
+            const res = await exchangeGoogleToken(response.access_token)
+            pending.resolve(res)
+          } catch (err) {
+            pending.reject(err)
+          }
+        },
+        error_callback: (errObj) => {
+          const pending = googlePending
+          googlePending = null
+          if (!pending) return
+          const code =
+            errObj?.type === 'popup_closed' ? 'cancelled' : errObj?.type || 'popup_failed'
+          const err = new Error(code)
+          err.code = code
+          pending.reject(err)
+        },
       })
-      return true
-    } catch {
-      return false
     }
+    return googleTokenClient
+  }
+
+  function signInGoogle() {
+    if (isCrazyGames() || !state.googleClientId) {
+      return Promise.reject(new Error('google_unavailable'))
+    }
+    // Synchronously request token when client is preloaded so popup blockers never interfere.
+    const invoke = (client) =>
+      new Promise((resolve, reject) => {
+        if (googlePending) {
+          const prev = googlePending
+          googlePending = null
+          const cancel = new Error('cancelled')
+          cancel.code = 'cancelled'
+          prev.reject(cancel)
+        }
+        googlePending = { resolve, reject }
+        try {
+          client.requestAccessToken({ prompt: 'select_account' })
+        } catch (err) {
+          googlePending = null
+          reject(err)
+        }
+      })
+    if (googleTokenClient) return invoke(googleTokenClient)
+    return prepareGoogleClient().then((client) => {
+      if (!client) throw new Error('google_unavailable')
+      return invoke(client)
+    })
   }
 
   async function signInCrazyGames() {
@@ -348,6 +390,44 @@ export function createAccountClient({ applySave, collectLocalSave }) {
     return res
   }
 
+  async function startAd() {
+    if (!state.dbReady) throw new Error('offline')
+    if (!state.token) await ensureGuest()
+    const res = await reqJson('ads/start', {
+      method: 'POST',
+      token: state.token,
+    })
+    if (!res.allowed && Number.isSafeInteger(res.nextAd)) {
+      suppressSave = true
+      try {
+        shop.restore({ ...shop.snapshot(), nextAd: res.nextAd })
+      } finally {
+        suppressSave = false
+      }
+    }
+    return res
+  }
+
+  async function claimAdReward(adSessionId) {
+    if (!state.dbReady || !state.token) throw new Error('offline')
+    const res = await reqJson('ads/claim', {
+      method: 'POST',
+      token: state.token,
+      body: { adSessionId },
+    })
+    if (res.ok && res.save) {
+      applyCloudPayload({ save: res.save }, { forceReplace: false })
+    } else if (!res.ok && Number.isSafeInteger(res.nextAd)) {
+      suppressSave = true
+      try {
+        shop.restore({ ...shop.snapshot(), nextAd: res.nextAd })
+      } finally {
+        suppressSave = false
+      }
+    }
+    return res
+  }
+
   // Auto-sync wardrobe changes to PostgreSQL
   shop.onPersist(() => scheduleSave(550))
 
@@ -372,11 +452,13 @@ export function createAccountClient({ applySave, collectLocalSave }) {
     init,
     scheduleSave,
     pushSaveNow,
-    mountGoogleButton,
+    signInGoogle,
     signInCrazyGames,
     signOut,
     createTransferCode,
     redeemTransferCode,
+    startAd,
+    claimAdReward,
     getState: () => ({ ...state }),
     watch(fn) {
       listeners.add(fn)

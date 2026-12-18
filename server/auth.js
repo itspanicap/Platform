@@ -4,6 +4,10 @@ import { signVerified, validateNickname, verifyToken } from './moderation.js'
 
 const TRANSFER_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const TRANSFER_TTL_MS = 10 * 60 * 1000
+const AD_REWARD_COINS = 10
+const AD_COOLDOWN_MS = 4 * 60 * 1000
+const AD_SESSION_TTL_MS = 5 * 60 * 1000
+const pendingAds = new Map()
 
 const ALLOWED_OUTFIT_SLOTS = [
   'skin',
@@ -113,6 +117,48 @@ export async function verifyGoogleIdToken(idToken) {
     email: typeof payload.email === 'string' ? payload.email.slice(0, 120) : null,
     displayName: typeof payload.name === 'string' ? payload.name.slice(0, 80) : null,
     avatarUrl: typeof payload.picture === 'string' ? payload.picture.slice(0, 300) : null,
+  }
+}
+
+export async function verifyGoogleAccessToken(accessToken) {
+  const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim()
+  if (!clientId) throw new Error('google_not_configured')
+  if (typeof accessToken !== 'string' || accessToken.length < 20 || accessToken.length > 4096) {
+    throw new Error('invalid_token')
+  }
+
+  const infoRes = await fetch(
+    `https://www.googleapis.com/oauth2/v3/tokeninfo?access_token=${encodeURIComponent(accessToken)}`,
+    { signal: AbortSignal.timeout(5000) },
+  )
+  if (!infoRes.ok) throw new Error('invalid_token')
+  const info = await infoRes.json()
+  if (info.aud !== clientId && info.azp !== clientId) {
+    throw new Error('invalid_audience')
+  }
+  if (!info.expires_in || Number(info.expires_in) <= 0) {
+    throw new Error('token_expired')
+  }
+
+  const userRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    signal: AbortSignal.timeout(5000),
+  })
+  if (!userRes.ok) throw new Error('google_userinfo_unavailable')
+  const profile = await userRes.json()
+  if (!profile.sub || typeof profile.sub !== 'string') {
+    throw new Error('invalid_subject')
+  }
+  if (info.sub && info.sub !== profile.sub) {
+    throw new Error('invalid_subject')
+  }
+
+  return {
+    provider: 'google',
+    providerUserId: profile.sub,
+    email: typeof profile.email === 'string' ? profile.email.slice(0, 120) : null,
+    displayName: typeof profile.name === 'string' ? profile.name.slice(0, 80) : null,
+    avatarUrl: typeof profile.picture === 'string' ? profile.picture.slice(0, 300) : null,
   }
 }
 
@@ -400,6 +446,7 @@ export function createAuthHandler({ env, readBody }) {
   return async function handleAuthRequest(req, res, pathname) {
     if (
       !pathname.startsWith('/auth/') &&
+      !pathname.startsWith('/ads/') &&
       pathname !== '/save'
     ) {
       return false
@@ -545,7 +592,132 @@ export function createAuthHandler({ env, readBody }) {
         return true
       }
 
-      // POST /auth/google — verify Google ID token and sign in / upgrade guest
+      // POST /ads/start — verify cooldown in DB and issue one-time ad session token
+      if (req.method === 'POST' && pathname === '/ads/start') {
+        if (!checkRate('ads_start', ip, 30, 600_000)) {
+          sendJson(res, 429, { error: 'slow' })
+          return true
+        }
+        const bearer = getBearer(req)
+        if (!bearer) {
+          sendJson(res, 401, { error: 'unauthorized' })
+          return true
+        }
+        const pool = getPool()
+        const client = await pool.connect()
+        try {
+          const accountId = await resolveSession(client, bearer)
+          if (!accountId) {
+            sendJson(res, 401, { error: 'unauthorized' })
+            return true
+          }
+          const saveRes = await client.query(
+            'SELECT next_ad FROM account_saves WHERE account_id = $1 AND env = $2',
+            [accountId, env],
+          )
+          const now = Date.now()
+          const nextAd = Number(saveRes.rows[0]?.next_ad) || 0
+          if (now < nextAd) {
+            sendJson(res, 200, {
+              allowed: false,
+              nextAd,
+              waitSeconds: Math.max(1, Math.ceil((nextAd - now) / 1000)),
+            })
+            return true
+          }
+          for (const [k, v] of pendingAds) {
+            if (v.expiresAt <= now) pendingAds.delete(k)
+          }
+          const adSessionId = crypto.randomBytes(16).toString('hex')
+          pendingAds.set(adSessionId, {
+            accountId,
+            env,
+            expiresAt: now + AD_SESSION_TTL_MS,
+          })
+          sendJson(res, 200, {
+            allowed: true,
+            adSessionId,
+            nextAd,
+          })
+        } finally {
+          client.release()
+        }
+        return true
+      }
+
+      // POST /ads/claim — grant ad coins on server and start cooldown
+      if (req.method === 'POST' && pathname === '/ads/claim') {
+        if (!checkRate('ads_claim', ip, 20, 600_000)) {
+          sendJson(res, 429, { error: 'slow' })
+          return true
+        }
+        const bearer = getBearer(req)
+        if (!bearer) {
+          sendJson(res, 401, { error: 'unauthorized' })
+          return true
+        }
+        const rawText = await readBody(req, 2048).catch(() => '')
+        const body = rawText ? JSON.parse(rawText) : {}
+        const adSessionId = typeof body.adSessionId === 'string' ? body.adSessionId.trim() : ''
+        const pending = pendingAds.get(adSessionId)
+        if (!pending || pending.expiresAt <= Date.now()) {
+          pendingAds.delete(adSessionId)
+          sendJson(res, 400, { error: 'invalid_ad_session' })
+          return true
+        }
+        const result = await withTx(async (client) => {
+          const accountId = await resolveSession(client, bearer)
+          if (!accountId) return { status: 401, data: { error: 'unauthorized' } }
+          if (pending.accountId !== accountId || pending.env !== env) {
+            return { status: 403, data: { error: 'forbidden' } }
+          }
+          pendingAds.delete(adSessionId)
+          const curRes = await client.query(
+            'SELECT * FROM account_saves WHERE account_id = $1 AND env = $2 FOR UPDATE',
+            [accountId, env],
+          )
+          const now = Date.now()
+          const curNextAd = Number(curRes.rows[0]?.next_ad) || 0
+          if (now < curNextAd) {
+            return {
+              status: 200,
+              data: { ok: false, reason: 'cooldown', nextAd: curNextAd },
+            }
+          }
+          const nextAd = now + AD_COOLDOWN_MS
+          let savedRow
+          if (curRes.rows[0]) {
+            const up = await client.query(
+              `UPDATE account_saves
+                  SET balance = balance + $3,
+                      next_ad = $4,
+                      version = version + 1,
+                      updated_at = now()
+                WHERE account_id = $1 AND env = $2
+                RETURNING *`,
+              [accountId, env, AD_REWARD_COINS, nextAd],
+            )
+            savedRow = up.rows[0]
+          } else {
+            const ins = await client.query(
+              `INSERT INTO account_saves (account_id, env, balance, next_ad)
+               VALUES ($1, $2, $3, $4)
+               RETURNING *`,
+              [accountId, env, 10 + AD_REWARD_COINS, nextAd],
+            )
+            savedRow = ins.rows[0]
+          }
+          const save = rowToSave(savedRow)
+          return {
+            status: 200,
+            data: { ok: true, balance: save.balance, nextAd: save.nextAd, save },
+          }
+        })
+        sendJson(res, result.status, result.data)
+        return true
+      }
+
+      // POST /auth/google — verify Google ID token or OAuth access token and sign in / upgrade guest
       if (req.method === 'POST' && pathname === '/auth/google') {
         if (!checkRate('auth', ip, 25, 600_000)) {
           sendJson(res, 429, { error: 'slow' })
@@ -553,7 +725,9 @@ export function createAuthHandler({ env, readBody }) {
         }
         const rawText = await readBody(req, 16384)
         const body = rawText ? JSON.parse(rawText) : {}
-        const identity = await verifyGoogleIdToken(body.credential)
+        const identity = body.accessToken
+          ? await verifyGoogleAccessToken(body.accessToken)
+          : await verifyGoogleIdToken(body.credential)
         const bearer = getBearer(req)
         const result = await withTx(async (client) => {
           const existingId = await client.query(

@@ -37,6 +37,19 @@
               </button>
             </div>
             <button
+              id="accountQuick"
+              class="guest"
+              aria-label="Аккаунт"
+              aria-haspopup="dialog"
+            >
+              <svg class="acc-ico" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="8.2" r="3.8" />
+                <path d="M5 19.6c1.2-3.5 3.9-5.1 7-5.1s5.8 1.6 7 5.1" />
+              </svg>
+              <i class="acc-dot" hidden></i>
+              <span>Войти</span>
+            </button>
+            <button
               id="settings"
               data-icon="gear"
               aria-label="Настройки"
@@ -123,7 +136,7 @@
           <section id="preferences" hidden>
             <div id="settingsPage">
               <h2>Настройки</h2>
-              <div class="preference">
+              <div class="preference" id="accountPref">
                 <span>Аккаунт</span>
                 <button
                   id="accountOpen"
@@ -196,9 +209,31 @@
                   >
                 </div>
                 <div id="accountAuth">
-                  <div id="googleSignInHost" hidden></div>
-                  <button id="googleFallback" type="button" hidden disabled>
-                    Войти через Google
+                  <button
+                    id="googleSignIn"
+                    class="google-btn"
+                    type="button"
+                    hidden
+                  >
+                    <svg class="google-g" viewBox="0 0 24 24" aria-hidden="true">
+                      <path
+                        fill="#4285F4"
+                        d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a5.54 5.54 0 0 1-2.4 3.63v3h3.88c2.27-2.09 3.54-5.17 3.54-8.87Z"
+                      />
+                      <path
+                        fill="#34A853"
+                        d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.09A12 12 0 0 0 12 24Z"
+                      />
+                      <path
+                        fill="#FBBC05"
+                        d="M5.28 14.29A7.2 7.2 0 0 1 4.9 12c0-.79.14-1.56.38-2.29V6.62H1.29A12 12 0 0 0 0 12c0 1.94.46 3.77 1.29 5.38l3.99-3.09Z"
+                      />
+                      <path
+                        fill="#EA4335"
+                        d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.62l3.99 3.09C6.23 6.86 8.88 4.75 12 4.75Z"
+                      />
+                    </svg>
+                    <span>Войти через Google</span>
                   </button>
                   <button id="cgSignIn" type="button" hidden>
                     Войти через CrazyGames
@@ -214,10 +249,16 @@
                       Создать код
                     </button>
                   </div>
-                  <div id="transferCodeRow" hidden>
-                    <code id="transferCodeValue"></code>
-                    <small id="transferTimer"></small>
-                    <button id="transferCopy" type="button">Скопировать</button>
+                  <div id="transferCodeWrap" class="reveal">
+                    <div class="reveal-inner">
+                      <div id="transferCodeRow">
+                        <code id="transferCodeValue"></code>
+                        <small id="transferTimer"></small>
+                        <button id="transferCopy" type="button">
+                          Скопировать
+                        </button>
+                      </div>
+                    </div>
                   </div>
                   <form id="transferForm">
                     <input
@@ -230,9 +271,14 @@
                     />
                     <button id="transferRedeem" type="submit">Применить</button>
                   </form>
-                  <p id="transferStatus" role="status"></p>
+                  <div id="transferStatusWrap" class="reveal">
+                    <div class="reveal-inner">
+                      <p id="transferStatus" role="status"></p>
+                    </div>
+                  </div>
                 </div>
               </div>
+              <button id="accountDone" type="button" hidden>Готово</button>
             </div>
           </section>
           <section id="leave" hidden>
@@ -295,6 +341,11 @@
                     d="M5 5Q5 1 9 3L21 10Q24 12 21 14L9 21Q5 23 5 19Z"
                   /></svg
                 ><span>Смотреть</span>
+                <span class="orbit btn-orbit" aria-hidden="true"
+                  ><i style="--i: 0"></i><i style="--i: 1"></i
+                  ><i style="--i: 2"></i><i style="--i: 3"></i
+                  ><i style="--i: 4"></i><i style="--i: 5"></i
+                ></span>
               </button>
             </div>
           </section>

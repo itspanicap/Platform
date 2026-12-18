@@ -221,6 +221,8 @@ const en = {
     'Bring gifts to the white circle. Earn a star for each one!',
   'Цели на эту игру': 'Goals for this round',
   Аккаунт: 'Account',
+  Войти: 'Sign in',
+  'Входим…': 'Signing in…',
   Гость: 'Guest',
   'В облаке': 'Cloud synced',
   'Сохранение…': 'Saving…',

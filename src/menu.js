@@ -9,7 +9,6 @@ import {
   colors,
   shop,
   adCoins,
-  grantAd,
 } from './wardrobe.js'
 import { scrollPane } from './scroll.js'
 import '@fontsource-variable/nunito'
@@ -252,9 +251,14 @@ addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || e.defaultPrevented) return
   if (!$('#profile').hidden && !$('#preferences').hidden && !languagePage.inert)
     expandLanguages(false)
-  else if (!$('#profile').hidden && !$('#preferences').hidden && !accountPage.inert)
-    expandAccount(false)
-  else if (!$('#profile').hidden && $('#disconnected').hidden) closeProfile()
+  else if (
+    !$('#profile').hidden &&
+    !$('#preferences').hidden &&
+    !accountPage.inert
+  ) {
+    if (accountStandalone) closeProfile()
+    else expandAccount(false)
+  } else if (!$('#profile').hidden && $('#disconnected').hidden) closeProfile()
   else if (shop.fitting) shop.cancel()
   else if (route === 'wardrobe') back()
 })
@@ -524,15 +528,73 @@ function renderCards(list) {
   }
 }
 categories[0].click()
+const prefsEl = $('#preferences')
+const settingsPage = $('#settingsPage')
 const locales = $('#languages')
 const localeButton = $('#locale')
 const languagePage = $('#languagePage')
 const accountButton = $('#accountOpen')
 const accountPage = $('#accountPage')
-function expandLanguages(open) {
+let accountStandalone = false
+let prefsAnimTimer = null
+
+function activePrefsPage() {
+  if (!accountPage.inert) return accountPage
+  if (!languagePage.inert) return languagePage
+  return settingsPage
+}
+
+function measurePrefsHeight() {
+  const page = activePrefsPage()
+  const cs = getComputedStyle(prefsEl)
+  const padY =
+    (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0)
+  return Math.ceil(page.offsetHeight + padY)
+}
+
+function syncPrefsHeight(animate = true) {
+  if (prefsEl.hidden) return
+  const target = measurePrefsHeight()
+  if (!target) return
+  clearTimeout(prefsAnimTimer)
+  if (!animate) {
+    prefsAnimTimer = null
+    prefsEl.classList.add('no-anim')
+    prefsEl.style.height = target + 'px'
+    prefsEl.offsetHeight
+    prefsEl.classList.remove('no-anim')
+    return
+  }
+  prefsEl.classList.remove('no-anim')
+  prefsEl.style.height = target + 'px'
+  prefsAnimTimer = setTimeout(() => {
+    prefsAnimTimer = null
+  }, 320)
+}
+
+if (typeof ResizeObserver !== 'undefined') {
+  const prefsRO = new ResizeObserver(() => {
+    if (prefsEl.hidden) return
+    const target = measurePrefsHeight()
+    if (!target) return
+    if (prefsAnimTimer) {
+      prefsEl.style.height = target + 'px'
+      return
+    }
+    prefsEl.classList.add('no-anim')
+    prefsEl.style.height = target + 'px'
+    prefsEl.offsetHeight
+    prefsEl.classList.remove('no-anim')
+  })
+  prefsRO.observe(settingsPage)
+  prefsRO.observe(languagePage)
+  prefsRO.observe(accountPage)
+}
+
+function expandLanguages(open, animate = true) {
   if (open) accountPage.inert = true
   languagePage.inert = !open
-  $('#settingsPage').inert = open || !accountPage.inert
+  settingsPage.inert = open || !accountPage.inert
   if (open) {
     $('#languageBack').focus({ preventScroll: true })
     if (locales.scrollHeight > locales.clientHeight) {
@@ -543,31 +605,45 @@ function expandLanguages(open) {
   }
   localeButton.ariaExpanded = open
   accountButton.ariaExpanded = !accountPage.inert
+  syncPrefsHeight(animate)
 }
-function expandAccount(open) {
+function expandAccount(open, animate = true) {
+  if (open && route === 'play') open = false
   if (open) languagePage.inert = true
   accountPage.inert = !open
-  $('#settingsPage').inert = open || !languagePage.inert
+  settingsPage.inert = open || !languagePage.inert
   if (open) {
-    $('#accountBack').focus({ preventScroll: true })
     renderAccountUi()
+    if (!accountStandalone) $('#accountBack').focus({ preventScroll: true })
   }
   accountButton.ariaExpanded = open
   localeButton.ariaExpanded = !languagePage.inert
+  syncPrefsHeight(animate)
 }
 localeButton.onclick = () => expandLanguages(true)
 $('#languageBack').onclick = () => {
   expandLanguages(false)
   localeButton.focus({ preventScroll: true })
 }
-accountButton.onclick = () => expandAccount(true)
+accountButton.onclick = () => {
+  accountStandalone = false
+  $('#accountBack').hidden = false
+  $('#accountDone').hidden = true
+  expandAccount(true)
+}
 $('#accountBack').onclick = () => {
   expandAccount(false)
   accountButton.focus({ preventScroll: true })
 }
-function refreshSettings() {
-  expandLanguages(false)
-  expandAccount(false)
+function refreshSettings(keepPage = false, animateHeight = false) {
+  $('#accountPref').hidden = route === 'play'
+  if (!keepPage) {
+    languagePage.inert = true
+    accountPage.inert = true
+    settingsPage.inert = false
+    localeButton.ariaExpanded = false
+    accountButton.ariaExpanded = false
+  }
   for (const b of locales.children) {
     b.ariaPressed = b.dataset.lang === language
     if (b.dataset.lang === language)
@@ -579,6 +655,7 @@ function refreshSettings() {
   $('#sound').ariaChecked = localStorage.getItem('deck-muted') !== 'true'
   $('#soundsUI').ariaChecked = localStorage.getItem('deck-ui-muted') !== 'true'
   renderAccountUi()
+  if (!prefsEl.hidden) syncPrefsHeight(animateHeight)
 }
 for (const [id, key] of [
   ['#sound', 'deck-muted'],
@@ -588,7 +665,7 @@ for (const [id, key] of [
     localStorage.setItem(key, localStorage.getItem(key) !== 'true')
     if (route === 'play') moduleGame.refreshSound()
     if (key === 'deck-ui-muted') uiAudio.refresh()
-    refreshSettings()
+    refreshSettings(true)
   }
 }
 for (const [code, label, flag] of [
@@ -606,7 +683,8 @@ for (const [code, label, flag] of [
   locales.append(button)
   button.onclick = () => {
     setLanguage(button.dataset.lang)
-    refreshSettings()
+    expandLanguages(false, true)
+    refreshSettings(true, true)
     refreshSessionText()
     $('#profile dialog').setAttribute('aria-label', t('Настройки'))
     render($('#fav').ariaPressed === 'true')
@@ -617,8 +695,10 @@ for (const [code, label, flag] of [
     localeButton.focus({ preventScroll: true })
   }
 }
+$('#accountQuick').onclick = () => showPanel('account')
 $('#settings').onclick = () => showPanel('settings')
 $('#settingsDone').onclick = () => closeProfile()
+$('#accountDone').onclick = () => closeProfile()
 const name = $('#nick span'),
   input = $('#profile form input')
 name.textContent = localStorage.getItem('deck-name') || 'Player_01'
@@ -641,28 +721,38 @@ input.form.addEventListener('pointerdown', (e) => {
 })
 let closing = false
 platform().ready()
-let viewing, countdown, offerStatus
+let viewing, countdown, offerStatus, adChecking = false
+function setWatchBusy(busy) {
+  adChecking = busy
+  const button = $('#watch')
+  button.classList.toggle('busy', busy)
+  button.setAttribute('aria-busy', busy ? 'true' : 'false')
+}
 function updateWatch() {
   clearTimeout(countdown)
   const button = $('#watch')
+  const label = button.querySelector('span:not(.btn-orbit)')
   if (button.hidden || panel.hidden || $('#reward').hidden || closing) return
   if (isVerified()) {
-    button.disabled = false
-    button.lastElementChild.textContent = t('Получить')
+    button.classList.remove('cooldown')
+    button.removeAttribute('aria-disabled')
+    label.textContent = t('Получить')
     button.removeAttribute('aria-label')
     return
   }
   const seconds = shop.waitSeconds
-  button.disabled = seconds > 0
+  button.classList.toggle('cooldown', seconds > 0)
+  if (seconds > 0) button.setAttribute('aria-disabled', 'true')
+  else button.removeAttribute('aria-disabled')
   if (!seconds) {
     if (offerStatus === 'rewarded') return offer()
-    button.lastElementChild.textContent = t('Смотреть')
+    label.textContent = t('Смотреть')
     button.removeAttribute('aria-label')
     return
   }
   const time =
     Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
-  button.lastElementChild.textContent = time
+  label.textContent = time
   button.setAttribute('aria-label', t('Следующий просмотр через') + ' ' + time)
   countdown = setTimeout(updateWatch, 1000)
 }
@@ -698,7 +788,27 @@ $('#watch').onclick = async () => {
     offer('rewarded')
     return
   }
-  if (viewing || closing || shop.waitSeconds) return
+  if (viewing || adChecking || closing || shop.waitSeconds) return
+  setWatchBusy(true)
+  let adSessionId = ''
+  try {
+    const start = await account.startAd()
+    if (closing || panel.hidden || $('#reward').hidden) {
+      setWatchBusy(false)
+      return
+    }
+    if (!start?.allowed || !start?.adSessionId) {
+      setWatchBusy(false)
+      updateWatch()
+      return
+    }
+    adSessionId = start.adSessionId
+  } catch {
+    setWatchBusy(false)
+    if (!closing && !panel.hidden && !$('#reward').hidden) offer('failed')
+    return
+  }
+  setWatchBusy(false)
   const request = (viewing = new AbortController())
   $('#promo progress').value = 0
   offer('playing')
@@ -707,7 +817,14 @@ $('#watch').onclick = async () => {
     placement: 'menu_coins',
     progress: $('#promo progress'),
     signal: request.signal,
-    grant: grantAd,
+    grant: async () => {
+      try {
+        const res = await account.claimAdReward(adSessionId)
+        return Boolean(res?.ok)
+      } catch {
+        return false
+      }
+    },
   })
   if (viewing !== request) return
   viewing = null
@@ -749,7 +866,9 @@ $('#pauseSettings').onclick = () => switchPausePanel('settings')
 function showPanel(mode, switching = false) {
   if (closing || (!panel.hidden && !switching)) return
   const settings = mode === 'settings'
-  $('#preferences').hidden = !settings
+  const accountDirect = mode === 'account' && route !== 'play'
+  const prefs = settings || accountDirect
+  prefsEl.hidden = !prefs
   const exit = mode === 'exit'
   const reward = mode === 'reward'
   const disconnected = mode === 'disconnected'
@@ -757,25 +876,43 @@ function showPanel(mode, switching = false) {
   $('#leave').hidden = !exit
   $('#disconnected').hidden = !disconnected
   $('#reward').hidden = !reward
-  $('#profile form').hidden = exit || reward || settings || disconnected
+  $('#profile form').hidden = exit || reward || prefs || disconnected
   $('#profile dialog').setAttribute(
     'aria-label',
-    settings
-      ? t('Настройки')
-      : reward
-        ? t('Meow Coins за рекламу')
-        : exit
-          ? t('Выйти из игры?')
-          : disconnected
-            ? t('Соединение прервано')
-            : t('Сменить никнейм'),
+    accountDirect
+      ? t('Аккаунт')
+      : settings
+        ? t('Настройки')
+        : reward
+          ? t('Meow Coins за рекламу')
+          : exit
+            ? t('Выйти из игры?')
+            : disconnected
+              ? t('Соединение прервано')
+              : t('Сменить никнейм'),
   )
   panel.classList.toggle('editing', mode === 'name')
   panel.hidden = false
   lobby.inert = game.inert = true
-  if (settings) {
-    refreshSettings()
-    $('#settingsDone').focus()
+  if (prefs) {
+    accountStandalone = accountDirect
+    $('#accountBack').hidden = accountDirect
+    $('#accountDone').hidden = !accountDirect
+    $('#accountPref').hidden = route === 'play'
+    prefsEl.classList.add('no-anim')
+    if (accountDirect) {
+      languagePage.inert = true
+      settingsPage.inert = true
+      accountPage.inert = false
+      accountButton.ariaExpanded = true
+      localeButton.ariaExpanded = false
+      refreshSettings(true)
+      $('#accountDone').focus()
+    } else {
+      refreshSettings(false)
+      $('#settingsDone').focus()
+    }
+    syncPrefsHeight(false)
   } else if (reward) {
     offer()
     $(shop.waitSeconds ? '#skip' : '#watch').focus()
@@ -822,6 +959,7 @@ async function closeProfile(resume = true) {
   }
   closing = true
   clearTimeout(countdown)
+  setWatchBusy(false)
   viewing?.abort()
   viewing = null
   const exit = !$('#leave').hidden
@@ -837,7 +975,9 @@ async function closeProfile(resume = true) {
   if (resume && !wasDisconnected)
     $(
       !$('#preferences').hidden
-        ? '#settings'
+        ? accountStandalone
+          ? '#accountQuick'
+          : '#settings'
         : !$('#reward').hidden
           ? '#earn'
           : exit
@@ -900,29 +1040,36 @@ let account = null
 let transferCountdown = null
 let activeTransferCode = ''
 let activeTransferExpires = 0
+let googleBusy = false
 
 function setTransferFeedback(msg, isError = false) {
+  const wrap = $('#transferStatusWrap')
   const el = $('#transferStatus')
-  el.textContent = msg || ''
-  el.classList.toggle('err', Boolean(isError))
+  if (msg) {
+    el.textContent = msg
+    el.classList.toggle('err', Boolean(isError))
+    wrap.classList.add('open')
+  } else {
+    wrap.classList.remove('open')
+  }
 }
 
 function updateTransferTimer() {
   clearInterval(transferCountdown)
   transferCountdown = null
-  const row = $('#transferCodeRow')
+  const wrap = $('#transferCodeWrap')
   if (!activeTransferCode || Date.now() >= activeTransferExpires) {
     activeTransferCode = ''
-    row.hidden = true
+    wrap.classList.remove('open')
     return
   }
-  row.hidden = false
   $('#transferCodeValue').textContent = activeTransferCode
+  wrap.classList.add('open')
   const tick = () => {
     const left = Math.max(0, Math.ceil((activeTransferExpires - Date.now()) / 1000))
     if (!left) {
       activeTransferCode = ''
-      row.hidden = true
+      wrap.classList.remove('open')
       clearInterval(transferCountdown)
       transferCountdown = null
       return
@@ -942,6 +1089,29 @@ function renderAccountUi() {
   const google = providers.find((p) => p.provider === 'google')
   const cg = providers.find((p) => p.provider === 'crazygames')
   const shortId = st.account?.id ? '#' + st.account.id.slice(0, 6).toUpperCase() : ''
+  const isOffline = st.status === 'offline' || st.syncState === 'error'
+  const isSignedIn = Boolean(google || cg)
+
+  // Lobby quick button (to the left of Settings)
+  const quickBtn = $('#accountQuick')
+  const quickDot = quickBtn.querySelector('.acc-dot')
+  const quickLabel = quickBtn.querySelector('span')
+  if (isSignedIn) {
+    quickBtn.classList.remove('guest')
+    quickDot.hidden = false
+    quickDot.classList.toggle('offline', isOffline)
+    const rawName = google?.displayName || cg?.displayName || ''
+    const firstWord = rawName.trim().split(/\s+/)[0] || (google ? 'Google' : 'CrazyGames')
+    quickLabel.textContent = firstWord
+  } else if (st.crazyGames && !st.cgAccountAvailable) {
+    quickBtn.classList.remove('guest')
+    quickDot.hidden = true
+    quickLabel.textContent = t('Аккаунт')
+  } else {
+    quickBtn.classList.add('guest')
+    quickDot.hidden = true
+    quickLabel.textContent = t('Войти')
+  }
 
   // Settings row pill summary
   const dot = document.createElement('i')
@@ -971,7 +1141,6 @@ function renderAccountUi() {
   }
 
   const syncEl = $('#accountSync')
-  const isOffline = st.status === 'offline' || st.syncState === 'error'
   syncEl.classList.toggle('offline', isOffline)
   syncEl.textContent = isOffline
     ? t('Офлайн')
@@ -983,30 +1152,23 @@ function renderAccountUi() {
   $('#accountEnvBadge').textContent = t('DEV · Сохранения отдельно от основы')
 
   // Provider buttons (strictly obeys CrazyGames rules: NO Google / NO Sign-Out on CrazyGames!)
-  const googleHost = $('#googleSignInHost')
-  const googleFallback = $('#googleFallback')
+  const googleBtn = $('#googleSignIn')
   const cgSignIn = $('#cgSignIn')
   const signOutBtn = $('#accountSignOut')
 
   if (st.crazyGames) {
-    googleHost.hidden = true
-    googleFallback.hidden = true
+    googleBtn.hidden = true
     signOutBtn.hidden = true
     cgSignIn.hidden = Boolean(cg) || !st.cgAccountAvailable
   } else {
     cgSignIn.hidden = true
-    const needsGoogle = !google && st.status === 'ready'
-    googleHost.hidden = !(needsGoogle && st.googleClientId)
-    googleFallback.hidden = !(needsGoogle && !st.googleClientId)
-    googleFallback.textContent = t('Вход через Google ещё не настроен')
+    const needsGoogle = !google && st.status === 'ready' && Boolean(st.googleClientId)
+    googleBtn.hidden = !needsGoogle
+    googleBtn.disabled = googleBusy
+    googleBtn.querySelector('span').textContent = googleBusy
+      ? t('Входим…')
+      : t('Войти через Google')
     signOutBtn.hidden = st.status !== 'ready' || st.account?.isGuest !== false
-    if (!googleHost.hidden && !accountPage.inert) {
-      account.mountGoogleButton(
-        googleHost,
-        () => setTransferFeedback(t('Не удалось войти'), true),
-        () => setTransferFeedback(t('Прогресс синхронизирован!'), false),
-      )
-    }
   }
 }
 
@@ -1048,6 +1210,27 @@ account = createAccountClient({
 
 account.watch(() => renderAccountUi())
 account.init()
+
+$('#googleSignIn').onclick = () => {
+  if (googleBusy) return
+  setTransferFeedback('')
+  googleBusy = true
+  renderAccountUi()
+  account
+    .signInGoogle()
+    .then(() => {
+      setTransferFeedback(t('Прогресс синхронизирован!'), false)
+    })
+    .catch((err) => {
+      if (err?.code !== 'cancelled') {
+        setTransferFeedback(t('Не удалось войти'), true)
+      }
+    })
+    .finally(() => {
+      googleBusy = false
+      renderAccountUi()
+    })
+}
 
 $('#cgSignIn').onclick = async () => {
   setTransferFeedback('')
