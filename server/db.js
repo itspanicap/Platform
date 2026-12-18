@@ -120,9 +120,11 @@ CREATE INDEX IF NOT EXISTS idx_friendships_addressee
   ON friendships (addressee_id, status);
 
 CREATE TABLE IF NOT EXISTS account_avatars (
-  account_id UUID PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+  account_id UUID NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  env TEXT NOT NULL DEFAULT 'prod',
   data BYTEA NOT NULL,
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (account_id, env)
 );
 `
 
@@ -152,6 +154,30 @@ export async function ensureDb() {
   if (!initPromise) {
     initPromise = p
       .query(SCHEMA_SQL)
+      .then(() =>
+        p
+          .query(
+            `DO $$
+             BEGIN
+               IF NOT EXISTS (
+                 SELECT 1 FROM information_schema.columns
+                 WHERE table_name = 'account_avatars' AND column_name = 'env'
+               ) THEN
+                 ALTER TABLE account_avatars ADD COLUMN env TEXT NOT NULL DEFAULT 'prod';
+               END IF;
+               IF EXISTS (
+                 SELECT 1 FROM pg_constraint
+                 WHERE conrelid = 'account_avatars'::regclass
+                   AND contype = 'p'
+                   AND array_length(conkey, 1) = 1
+               ) THEN
+                 ALTER TABLE account_avatars DROP CONSTRAINT account_avatars_pkey;
+                 ALTER TABLE account_avatars ADD PRIMARY KEY (account_id, env);
+               END IF;
+             END $$;`,
+          )
+          .catch(() => {}),
+      )
       .then(() =>
         p
           .query(

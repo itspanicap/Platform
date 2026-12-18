@@ -67,8 +67,8 @@ export function createFriendsHandler({
         return true
       }
       const { rows } = await getPool().query(
-        'SELECT data FROM account_avatars WHERE account_id = $1',
-        [id],
+        'SELECT data FROM account_avatars WHERE account_id = $1 AND env = $2',
+        [id, env],
       )
       if (!rows.length) {
         res.writeHead(404)
@@ -112,12 +112,12 @@ export function createFriendsHandler({
           return true
         }
         const { rows } = await pool.query(
-          `INSERT INTO account_avatars (account_id, data, updated_at)
-           VALUES ($1, $2, now())
-           ON CONFLICT (account_id) DO UPDATE
+          `INSERT INTO account_avatars (account_id, env, data, updated_at)
+           VALUES ($1, $2, $3, now())
+           ON CONFLICT (account_id, env) DO UPDATE
            SET data = EXCLUDED.data, updated_at = now()
            RETURNING EXTRACT(EPOCH FROM updated_at)::bigint AS ts`,
-          [me, buf],
+          [me, env, buf],
         )
         sendJson(res, 200, { ok: true, avatarAt: Number(rows[0].ts) })
       } catch (err) {
@@ -144,6 +144,7 @@ export function createFriendsHandler({
           AND s.env = $2
          LEFT JOIN account_avatars av
            ON av.account_id = (CASE WHEN f.requester_id = $1 THEN f.addressee_id ELSE f.requester_id END)
+          AND av.env = $2
          WHERE f.requester_id = $1 OR f.addressee_id = $1
          ORDER BY f.updated_at DESC`,
         [me, env],
@@ -197,7 +198,7 @@ export function createFriendsHandler({
            f.addressee_id,
            f.status
          FROM account_saves s
-         LEFT JOIN account_avatars av ON av.account_id = s.account_id
+         LEFT JOIN account_avatars av ON av.account_id = s.account_id AND av.env = $2
          LEFT JOIN friendships f
            ON (f.requester_id = $1 AND f.addressee_id = s.account_id)
            OR (f.addressee_id = $1 AND f.requester_id = s.account_id)

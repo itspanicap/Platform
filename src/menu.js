@@ -113,9 +113,23 @@ function refreshOnlineCounts() {
     })
 }
 function flipReorder(container, orderedNodes) {
+  if (
+    orderedNodes.length === container.children.length &&
+    orderedNodes.every((el, idx) => container.children[idx] === el)
+  ) {
+    return
+  }
   const before = new Map()
-  for (const el of orderedNodes) before.set(el, el.getBoundingClientRect())
-  for (const el of orderedNodes) container.append(el)
+  for (const el of orderedNodes) {
+    el.style.animation = 'none'
+    before.set(el, el.getBoundingClientRect())
+  }
+  for (let i = 0; i < orderedNodes.length; i++) {
+    const el = orderedNodes[i]
+    if (container.children[i] !== el) {
+      container.insertBefore(el, container.children[i] || null)
+    }
+  }
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
   for (const el of orderedNodes) {
     const a = before.get(el)
@@ -1353,13 +1367,10 @@ account = createAccountClient({
         liked.clear()
         for (const id of nextFavs) liked.add(id)
         localStorage.setItem('deck-stars', JSON.stringify([...liked]))
-        const inFavs = $('#fav').ariaPressed === 'true'
-        if (inFavs || !grid.children.length) {
-          render(inFavs)
+        if (!grid.children.length) {
+          render()
         } else {
-          grid.querySelectorAll('.like').forEach((btn, idx) => {
-            btn.ariaPressed = liked.has(idx)
-          })
+          reorderGames()
         }
       }
     }
@@ -1806,25 +1817,154 @@ const searchBox = $('.friends-search')
 const searchInput = $('#friendSearch')
 const searchClear = $('#friendSearchClear')
 const searchVeil = $('#friendsSearchVeil')
+const searchDock = $('#friendsSearchDock')
+const searchDockInput = $('#friendSearchDockInput')
+const searchDockClear = $('#friendSearchDockClear')
 function resetViewportScroll() {
   if (window.scrollX || window.scrollY) window.scrollTo(0, 0)
   document.documentElement.scrollTop = 0
   document.body.scrollTop = 0
   $('#app').scrollTop = 0
 }
-const fitSearch = watchEditor(searchBox, (w, room) => {
-  const active = document.activeElement === searchInput
-  const vv = window.visualViewport
-  const shrunk = vv ? vv.height < window.innerHeight * 0.85 : false
-  const kb = active && navigator.maxTouchPoints > 0 && (room < 340 || w < 640 || shrunk)
-  if (searchBox.classList.contains('kb-open') !== kb) {
-    flipBoxToggle(searchBox, () => searchBox.classList.toggle('kb-open', kb))
+function mountMobileDock({
+  sourceBox,
+  sourceInput,
+  dock,
+  dockInput,
+  veil,
+  onSync,
+  onSubmit,
+}) {
+  let closeTimer = null
+  let opened = false
+  const fitDock = watchEditor(dock, () => {
+    resetViewportScroll()
+  })
+  function shouldUseDock() {
+    return navigator.maxTouchPoints > 0 && window.innerWidth < 640
   }
-  if (searchVeil) searchVeil.hidden = !kb
-  resetViewportScroll()
+  function closeDock() {
+    if (!opened) return
+    opened = false
+    clearTimeout(closeTimer)
+    const r = sourceBox.getBoundingClientRect()
+    if (r.width && r.height) {
+      dock.style.left = r.left + 'px'
+      dock.style.top = r.top + 'px'
+      dock.style.width = r.width + 'px'
+      dock.style.height = r.height + 'px'
+      dock.style.borderRadius = getComputedStyle(sourceBox).borderRadius || '999px'
+    }
+    dock.classList.remove('open')
+    if (veil) veil.hidden = true
+    resetViewportScroll()
+    setTimeout(resetViewportScroll, 60)
+    setTimeout(resetViewportScroll, 220)
+    closeTimer = setTimeout(() => {
+      if (!opened) {
+        dock.hidden = true
+        dock.style.left = ''
+        dock.style.top = ''
+        dock.style.width = ''
+        dock.style.height = ''
+        dock.style.borderRadius = ''
+      }
+    }, 220)
+  }
+  function openDock(e) {
+    if (!shouldUseDock()) return
+    if (e?.type === 'pointerdown') e.preventDefault()
+    clearTimeout(closeTimer)
+    opened = true
+    const r = sourceBox.getBoundingClientRect()
+    dock.classList.remove('open')
+    dock.style.transition = 'none'
+    dock.style.left = r.left + 'px'
+    dock.style.top = r.top + 'px'
+    dock.style.width = r.width + 'px'
+    dock.style.height = r.height + 'px'
+    dock.style.borderRadius = getComputedStyle(sourceBox).borderRadius || '999px'
+    dockInput.value = sourceInput.value
+    dockInput.placeholder = sourceInput.placeholder
+    onSync?.()
+    dock.hidden = false
+    if (veil) veil.hidden = false
+    fitDock()
+    void dock.offsetWidth
+    dock.style.transition = ''
+    dockInput.focus({ preventScroll: true })
+    const len = dockInput.value.length
+    try {
+      dockInput.setSelectionRange(len, len)
+    } catch {
+      // Ignore selection error for non-text inputs.
+    }
+    requestAnimationFrame(() => {
+      if (!opened) return
+      dock.style.left = ''
+      dock.style.top = ''
+      dock.style.width = ''
+      dock.style.height = ''
+      dock.style.borderRadius = ''
+      dock.classList.add('open')
+    })
+    requestAnimationFrame(resetViewportScroll)
+  }
+  sourceInput.addEventListener('pointerdown', openDock)
+  sourceInput.addEventListener('focus', (e) => {
+    if (shouldUseDock()) {
+      sourceInput.blur()
+      openDock(e)
+    }
+  })
+  dock.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button') && document.activeElement === dockInput)
+      e.preventDefault()
+  })
+  dockInput.addEventListener('input', () => {
+    sourceInput.value = dockInput.value
+    sourceInput.dispatchEvent(new Event('input'))
+    dockInput.value = sourceInput.value
+    onSync?.()
+  })
+  dockInput.addEventListener('blur', () => {
+    setTimeout(() => {
+      if (document.activeElement !== dockInput) closeDock()
+    }, 30)
+  })
+  if (veil) {
+    veil.addEventListener('click', () => {
+      dockInput.blur()
+      closeDock()
+    })
+  }
+  dock.addEventListener('submit', (e) => {
+    e.preventDefault()
+    sourceInput.value = dockInput.value
+    dockInput.blur()
+    closeDock()
+    onSubmit?.()
+  })
+  return { openDock, closeDock, fitDock }
+}
+mountMobileDock({
+  sourceBox: searchBox,
+  sourceInput: searchInput,
+  dock: searchDock,
+  dockInput: searchDockInput,
+  veil: searchVeil,
+  onSync: () => {
+    searchDockClear.hidden = !searchDockInput.value
+  },
+  onSubmit: () => searchBox.requestSubmit(),
 })
-if (searchVeil) {
-  searchVeil.onclick = () => searchInput.blur()
+searchDockClear.onclick = () => {
+  searchDockInput.value = ''
+  searchDockClear.hidden = true
+  searchInput.value = ''
+  searchClear.hidden = true
+  friendsSearchResults = []
+  renderFriendsView()
 }
 searchBox.onsubmit = async (e) => {
   e.preventDefault()
@@ -1840,17 +1980,6 @@ searchBox.onsubmit = async (e) => {
     renderFriendsView()
   }
   searchInput.blur()
-}
-searchInput.onfocus = () => {
-  fitSearch()
-  requestAnimationFrame(resetViewportScroll)
-}
-searchInput.onblur = () => {
-  searchBox.classList.remove('kb-open')
-  if (searchVeil) searchVeil.hidden = true
-  resetViewportScroll()
-  setTimeout(resetViewportScroll, 60)
-  setTimeout(resetViewportScroll, 220)
 }
 searchClear.onclick = () => {
   searchInput.value = ''
@@ -1975,39 +2104,20 @@ $('#transferInput').oninput = (e) => {
 const transferBox = $('#transferForm')
 const transferInputEl = $('#transferInput')
 const transferVeil = $('#transferVeil')
-const fitTransfer = watchEditor(transferBox, (w, room) => {
-  const active = document.activeElement === transferInputEl
-  const vv = window.visualViewport
-  const shrunk = vv ? vv.height < window.innerHeight * 0.85 : false
-  const kb = active && navigator.maxTouchPoints > 0 && (room < 340 || w < 640 || shrunk)
-  if (transferBox.classList.contains('kb-open') !== kb) {
-    flipBoxToggle(transferBox, () => {
-      transferBox.classList.toggle('kb-open', kb)
-      panel.classList.toggle('transfer-kb', kb)
-    })
-  }
-  if (transferVeil) transferVeil.hidden = !kb
-  resetViewportScroll()
+const transferDock = $('#transferDock')
+const transferDockInput = $('#transferDockInput')
+const transferDockRedeem = $('#transferDockRedeem')
+mountMobileDock({
+  sourceBox: transferBox,
+  sourceInput: transferInputEl,
+  dock: transferDock,
+  dockInput: transferDockInput,
+  veil: transferVeil,
+  onSync: () => {
+    transferDockRedeem.textContent = $('#transferRedeem').textContent
+  },
+  onSubmit: () => transferBox.requestSubmit(),
 })
-if (transferVeil) {
-  transferVeil.onclick = () => transferInputEl.blur()
-}
-transferBox.addEventListener('pointerdown', (e) => {
-  if (e.target.closest('button') && document.activeElement === transferInputEl)
-    e.preventDefault()
-})
-transferInputEl.onfocus = () => {
-  fitTransfer()
-  requestAnimationFrame(resetViewportScroll)
-}
-transferInputEl.onblur = () => {
-  transferBox.classList.remove('kb-open')
-  panel.classList.remove('transfer-kb')
-  if (transferVeil) transferVeil.hidden = true
-  resetViewportScroll()
-  setTimeout(resetViewportScroll, 60)
-  setTimeout(resetViewportScroll, 220)
-}
 $('#transferForm').onsubmit = async (e) => {
   if (navigator.maxTouchPoints) transferInputEl.blur()
   e.preventDefault()
