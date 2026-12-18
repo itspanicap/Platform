@@ -66,6 +66,7 @@
             <div class="friends-head">
               <h1>Друзья</h1>
               <div class="friends-tabs" role="tablist">
+                <i></i>
                 <button id="frTabList" role="tab" aria-selected="true">
                   Друзья
                 </button>
@@ -75,7 +76,7 @@
               </div>
             </div>
             <div class="friends-search">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
+              <svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="11" cy="11" r="6.5" />
                 <path d="m16 16 4.5 4.5" />
               </svg>
@@ -88,6 +89,16 @@
                 placeholder="Поиск игроков по нику…"
                 aria-label="Поиск игроков по нику"
               />
+              <button
+                id="friendSearchClear"
+                type="button"
+                aria-label="Очистить"
+                hidden
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M6 6l12 12M6 18 18 6" />
+                </svg>
+              </button>
             </div>
             <div id="friendsSearchResults" class="friends-list" hidden></div>
             <div id="friendsList" class="friends-list"></div>

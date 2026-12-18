@@ -1366,6 +1366,7 @@ function renderFriendsView() {
 
   $('#frTabList').setAttribute('aria-selected', String(friendsSubTab === 'list'))
   $('#frTabReqs').setAttribute('aria-selected', String(friendsSubTab === 'reqs'))
+  $('.friends-tabs')?.classList.toggle('reqs', friendsSubTab === 'reqs')
 
   if (q) {
     searchEl.hidden = false
@@ -1586,7 +1587,25 @@ $('#frTabReqs').onclick = () => {
   friendsSubTab = 'reqs'
   renderFriendsView()
 }
-$('#friendSearch').oninput = (e) => {
+const searchBox = $('.friends-search')
+const searchInput = $('#friendSearch')
+const searchClear = $('#friendSearchClear')
+const fitSearch = watchEditor(searchBox, (_w, h) => {
+  const active = document.activeElement === searchInput
+  const kb = active && h + 16 < window.innerHeight * 0.78
+  searchBox.classList.toggle('kb-open', kb)
+})
+searchInput.onfocus = () => fitSearch()
+searchInput.onblur = () => searchBox.classList.remove('kb-open')
+searchClear.onclick = () => {
+  searchInput.value = ''
+  searchClear.hidden = true
+  friendsSearchResults = []
+  renderFriendsView()
+  searchInput.focus()
+}
+searchInput.oninput = (e) => {
+  searchClear.hidden = !e.target.value
   const q = e.target.value.trim()
   clearTimeout(searchTimer)
   if (!q) {

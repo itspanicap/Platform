@@ -188,9 +188,9 @@ function loop(now) {
 }
 requestAnimationFrame(loop)
 
-const avatarCam = new T.OrthographicCamera(-0.88, 0.88, 0.88, -0.88, 0.1, 40)
-avatarCam.position.set(0, 1.85, 8)
-avatarCam.lookAt(0, 1.85, 0)
+const avatarCam = new T.OrthographicCamera(-1.02, 1.02, 1.02, -1.02, 0.1, 40)
+avatarCam.position.set(0, 1.76, 8)
+avatarCam.lookAt(0, 1.76, 0)
 
 export function captureAvatarWebp(quality = 0.74) {
   return new Promise((resolve) => {
@@ -200,7 +200,7 @@ export function captureAvatarWebp(quality = 0.74) {
     const w = canvas.clientWidth || 256
     const h = canvas.clientHeight || 256
 
-    hero.body.rotation.y = -0.34
+    hero.body.rotation.y = -0.24
     shadow.visible = false
     renderer.setPixelRatio(1)
     renderer.setSize(256, 256, false)
