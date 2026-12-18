@@ -1290,9 +1290,14 @@ account = createAccountClient({
   },
 })
 
-account.watch(() => {
+let friendsInitDone = false
+account.watch((st) => {
   renderAccountUi()
   scheduleAvatarUpload()
+  if (st.token && !friendsInitDone) {
+    friendsInitDone = true
+    refreshFriends()
+  }
 })
 account.init()
 
@@ -1300,6 +1305,8 @@ account.init()
 let friendsState = { friends: [], incoming: [], outgoing: [] }
 let friendsSubTab = 'list'
 let friendsSearchResults = []
+let lastFriendsSig = ''
+let lastReqsSig = ''
 let searchTimer = null
 let avatarTimer = null
 let lastAvatarSig = ''
@@ -1379,9 +1386,11 @@ function renderFriendsView() {
       searchEl.innerHTML = `<p class="friends-empty">${t('Никого не найдено')}</p>`
       return
     }
-    for (const u of friendsSearchResults) {
+    for (let i = 0; i < friendsSearchResults.length; i++) {
+      const u = friendsSearchResults[i]
       const card = document.createElement('div')
       card.className = 'friend-card'
+      card.style.setProperty('--delay', Math.min(i, 10) * 32 + 'ms')
       card.append(avatarNode(u.id, u.avatarAt))
       const info = document.createElement('div')
       info.className = 'friend-info'
@@ -1435,138 +1444,175 @@ function renderFriendsView() {
   reqsEl.hidden = friendsSubTab !== 'reqs'
 
   // Render friends list
-  listEl.replaceChildren()
-  if (!friendsState.friends.length) {
-    listEl.innerHTML = `<p class="friends-empty">${t('Пока нет друзей. Найдите игроков через поиск сверху!')}</p>`
-  } else {
-    for (const f of friendsState.friends) {
-      const card = document.createElement('div')
-      card.className = 'friend-card'
-      card.append(avatarNode(f.id, f.avatarAt))
-      const info = document.createElement('div')
-      info.className = 'friend-info'
-      const name = document.createElement('div')
-      name.className = 'friend-name'
-      name.textContent = f.nickname
-      if (f.verified) name.append(catBadge())
-      const status = document.createElement('div')
-      status.className = `friend-status ${f.online ? 'playing' : ''}`
-      status.textContent = f.online
-        ? f.game
-          ? `${t('Играет в')} ${f.game}`
-          : t('В сети')
-        : t('Не в сети')
-      info.append(name, status)
-      card.append(info)
+  const nextFriendsSig = JSON.stringify(friendsState.friends)
+  if (nextFriendsSig !== lastFriendsSig) {
+    lastFriendsSig = nextFriendsSig
+    listEl.replaceChildren()
+    if (!friendsState.friends.length) {
+      listEl.innerHTML = `<p class="friends-empty">${t('Пока нет друзей. Найдите игроков через поиск сверху!')}</p>`
+    } else {
+      for (let i = 0; i < friendsState.friends.length; i++) {
+        const f = friendsState.friends[i]
+        const card = document.createElement('div')
+        card.className = 'friend-card'
+        card.style.setProperty('--delay', Math.min(i, 10) * 32 + 'ms')
+        card.append(avatarNode(f.id, f.avatarAt))
+        const info = document.createElement('div')
+        info.className = 'friend-info'
+        const name = document.createElement('div')
+        name.className = 'friend-name'
+        name.textContent = f.nickname
+        if (f.verified) name.append(catBadge())
+        const status = document.createElement('div')
+        status.className = `friend-status ${f.online ? 'playing' : ''}`
+        status.textContent = f.online
+          ? f.game
+            ? `${t('Играет в')} ${f.game}`
+            : t('В сети')
+          : t('Не в сети')
+        info.append(name, status)
+        card.append(info)
 
-      const actions = document.createElement('div')
-      actions.className = 'friend-actions'
-      if (f.online && f.room) {
-        const joinBtn = document.createElement('button')
-        joinBtn.className = 'primary'
-        joinBtn.disabled = !f.canJoin
-        joinBtn.textContent = f.canJoin
-          ? t('Присоединиться')
-          : t('Комната заполнена')
-        joinBtn.onclick = () => {
-          const u = new URL(location.href)
-          u.searchParams.set('room', f.room)
-          history.replaceState(history.state, '', u.pathname + u.search + u.hash)
-          go('play')
+        const actions = document.createElement('div')
+        actions.className = 'friend-actions'
+        if (f.online && f.room) {
+          const joinBtn = document.createElement('button')
+          joinBtn.className = 'primary'
+          joinBtn.disabled = !f.canJoin
+          joinBtn.textContent = f.canJoin
+            ? t('Присоединиться')
+            : t('Комната заполнена')
+          joinBtn.onclick = () => {
+            const u = new URL(location.href)
+            u.searchParams.set('room', f.room)
+            history.replaceState(
+              history.state,
+              '',
+              u.pathname + u.search + u.hash,
+            )
+            go('play')
+          }
+          actions.append(joinBtn)
         }
-        actions.append(joinBtn)
+        const rmBtn = document.createElement('button')
+        rmBtn.className = 'danger'
+        rmBtn.textContent = t('Удалить')
+        rmBtn.onclick = async () => {
+          rmBtn.disabled = true
+          card.classList.add('removing')
+          await Promise.all([
+            account.friendsRemove(f.id).catch(() => {}),
+            new Promise((r) => setTimeout(r, 180)),
+          ])
+          await refreshFriends()
+        }
+        actions.append(rmBtn)
+        card.append(actions)
+        listEl.append(card)
       }
-      const rmBtn = document.createElement('button')
-      rmBtn.className = 'danger'
-      rmBtn.textContent = t('Удалить')
-      rmBtn.onclick = async () => {
-        rmBtn.disabled = true
-        await account.friendsRemove(f.id).catch(() => {})
-        await refreshFriends()
-      }
-      actions.append(rmBtn)
-      card.append(actions)
-      listEl.append(card)
     }
   }
 
   // Render requests list
-  reqsEl.replaceChildren()
-  if (!friendsState.incoming.length && !friendsState.outgoing.length) {
-    reqsEl.innerHTML = `<p class="friends-empty">${t('Нет входящих запросов в друзья.')}</p>`
-    return
-  }
-  if (friendsState.incoming.length) {
-    const lbl = document.createElement('div')
-    lbl.className = 'friends-section-label'
-    lbl.textContent = t('Входящие запросы')
-    reqsEl.append(lbl)
-    for (const r of friendsState.incoming) {
-      const card = document.createElement('div')
-      card.className = 'friend-card'
-      card.append(avatarNode(r.id, r.avatarAt))
-      const info = document.createElement('div')
-      info.className = 'friend-info'
-      const name = document.createElement('div')
-      name.className = 'friend-name'
-      name.textContent = r.nickname
-      if (r.verified) name.append(catBadge())
-      info.append(name)
-      card.append(info)
-
-      const actions = document.createElement('div')
-      actions.className = 'friend-actions'
-      const acc = document.createElement('button')
-      acc.className = 'primary'
-      acc.textContent = t('Принять')
-      acc.onclick = async () => {
-        acc.disabled = true
-        await account.friendsRespond(r.id, 'accept').catch(() => {})
-        await refreshFriends()
-      }
-      const dec = document.createElement('button')
-      dec.className = 'danger'
-      dec.textContent = t('Отклонить')
-      dec.onclick = async () => {
-        dec.disabled = true
-        await account.friendsRespond(r.id, 'decline').catch(() => {})
-        await refreshFriends()
-      }
-      actions.append(acc, dec)
-      card.append(actions)
-      reqsEl.append(card)
+  const nextReqsSig = JSON.stringify([
+    friendsState.incoming,
+    friendsState.outgoing,
+  ])
+  if (nextReqsSig !== lastReqsSig) {
+    lastReqsSig = nextReqsSig
+    reqsEl.replaceChildren()
+    if (!friendsState.incoming.length && !friendsState.outgoing.length) {
+      reqsEl.innerHTML = `<p class="friends-empty">${t('Нет входящих запросов в друзья.')}</p>`
+      return
     }
-  }
-  if (friendsState.outgoing.length) {
-    const lbl = document.createElement('div')
-    lbl.className = 'friends-section-label'
-    lbl.textContent = t('Исходящие запросы')
-    reqsEl.append(lbl)
-    for (const r of friendsState.outgoing) {
-      const card = document.createElement('div')
-      card.className = 'friend-card'
-      card.append(avatarNode(r.id, r.avatarAt))
-      const info = document.createElement('div')
-      info.className = 'friend-info'
-      const name = document.createElement('div')
-      name.className = 'friend-name'
-      name.textContent = r.nickname
-      if (r.verified) name.append(catBadge())
-      info.append(name)
-      card.append(info)
+    if (friendsState.incoming.length) {
+      const lbl = document.createElement('div')
+      lbl.className = 'friends-section-label'
+      lbl.textContent = t('Входящие запросы')
+      reqsEl.append(lbl)
+      for (let i = 0; i < friendsState.incoming.length; i++) {
+        const r = friendsState.incoming[i]
+        const card = document.createElement('div')
+        card.className = 'friend-card'
+        card.style.setProperty('--delay', Math.min(i, 10) * 32 + 'ms')
+        card.append(avatarNode(r.id, r.avatarAt))
+        const info = document.createElement('div')
+        info.className = 'friend-info'
+        const name = document.createElement('div')
+        name.className = 'friend-name'
+        name.textContent = r.nickname
+        if (r.verified) name.append(catBadge())
+        info.append(name)
+        card.append(info)
 
-      const actions = document.createElement('div')
-      actions.className = 'friend-actions'
-      const cancel = document.createElement('button')
-      cancel.textContent = t('Ожидание')
-      cancel.onclick = async () => {
-        cancel.disabled = true
-        await account.friendsRemove(r.id).catch(() => {})
-        await refreshFriends()
+        const actions = document.createElement('div')
+        actions.className = 'friend-actions'
+        const acc = document.createElement('button')
+        acc.className = 'primary'
+        acc.textContent = t('Принять')
+        acc.onclick = async () => {
+          acc.disabled = true
+          card.classList.add('removing')
+          await Promise.all([
+            account.friendsRespond(r.id, 'accept').catch(() => {}),
+            new Promise((r) => setTimeout(r, 180)),
+          ])
+          await refreshFriends()
+        }
+        const dec = document.createElement('button')
+        dec.className = 'danger'
+        dec.textContent = t('Отклонить')
+        dec.onclick = async () => {
+          dec.disabled = true
+          card.classList.add('removing')
+          await Promise.all([
+            account.friendsRespond(r.id, 'decline').catch(() => {}),
+            new Promise((r) => setTimeout(r, 180)),
+          ])
+          await refreshFriends()
+        }
+        actions.append(acc, dec)
+        card.append(actions)
+        reqsEl.append(card)
       }
-      actions.append(cancel)
-      card.append(actions)
-      reqsEl.append(card)
+    }
+    if (friendsState.outgoing.length) {
+      const lbl = document.createElement('div')
+      lbl.className = 'friends-section-label'
+      lbl.textContent = t('Исходящие запросы')
+      reqsEl.append(lbl)
+      for (let i = 0; i < friendsState.outgoing.length; i++) {
+        const r = friendsState.outgoing[i]
+        const card = document.createElement('div')
+        card.className = 'friend-card'
+        card.style.setProperty('--delay', Math.min(i, 10) * 32 + 'ms')
+        card.append(avatarNode(r.id, r.avatarAt))
+        const info = document.createElement('div')
+        info.className = 'friend-info'
+        const name = document.createElement('div')
+        name.className = 'friend-name'
+        name.textContent = r.nickname
+        if (r.verified) name.append(catBadge())
+        info.append(name)
+        card.append(info)
+
+        const actions = document.createElement('div')
+        actions.className = 'friend-actions'
+        const cancel = document.createElement('button')
+        cancel.textContent = t('Ожидание')
+        cancel.onclick = async () => {
+          cancel.disabled = true
+          card.classList.add('removing')
+          await Promise.all([
+            account.friendsRemove(r.id).catch(() => {}),
+            new Promise((r) => setTimeout(r, 180)),
+          ])
+          await refreshFriends()
+        }
+        actions.append(cancel)
+        card.append(actions)
+        reqsEl.append(card)
+      }
     }
   }
 }

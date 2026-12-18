@@ -204,8 +204,10 @@ nav,
   height: 0.52em;
   border-radius: 50%;
   background: #ff4b5c;
-  box-shadow: 0 0 0 2px #212124;
   flex: none;
+}
+#lobby nav .nav-dot {
+  box-shadow: 0 0 0 2px #212124;
 }
 #lobby nav button[aria-pressed='true'] .nav-dot {
   box-shadow: 0 0 0 2px #fafafa;
@@ -1785,6 +1787,7 @@ nav,
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
+  flex: none;
   gap: 1.2cqw;
   margin: 0 0 2.2cqh;
 }
@@ -1838,6 +1841,7 @@ nav,
 .friends-search {
   display: flex;
   align-items: center;
+  flex: none;
   gap: 0.65em;
   width: min(21em, 100%);
   height: var(--icon);
@@ -1929,6 +1933,7 @@ nav,
 .friends-list {
   display: flex;
   flex-direction: column;
+  flex: none;
   gap: 1.2cqh;
 }
 .friends-section-label {
@@ -1945,6 +1950,15 @@ nav,
   padding: 0.72cqw 0.95cqw;
   border-radius: 1.45cqw;
   corner-shape: round;
+  animation: arrive 0.36s var(--ease) var(--delay, 0s) backwards;
+  transition:
+    opacity 0.2s var(--ease),
+    transform 0.2s var(--ease);
+}
+.friend-card.removing {
+  opacity: 0;
+  transform: scale(0.95);
+  pointer-events: none;
 }
 .friend-avatar {
   width: min(4.6cqw, 9.2cqh);
@@ -1996,14 +2010,14 @@ nav,
 .friend-actions {
   display: flex;
   align-items: center;
-  gap: 0.65cqw;
+  gap: 0.75cqw;
   flex: none;
 }
 #lobby .friend-actions button {
-  padding: 0.52em 1.05em;
+  padding: 0.66em 1.32em;
   border-radius: 999px;
   corner-shape: round;
-  font-size: min(1.28cqw, 2.65cqh);
+  font-size: min(1.42cqw, 2.95cqh);
   font-weight: 900;
   background: #34343c;
   color: #fff;
