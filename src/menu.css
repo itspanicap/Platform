@@ -1786,24 +1786,26 @@ nav,
   display: flex;
   align-items: center;
   gap: 0.5em;
-  margin: 0;
-  padding: 0 0.55em 0 0.9em;
-  background: #212124;
-  border-radius: 0.75em;
-  corner-shape: round;
-  box-shadow: 0 10px 30px #0008;
-  box-sizing: border-box;
-  transition-property: top, left, width, height, border-radius, padding;
-  transition-duration: 0.21s;
-  transition-timing-function: cubic-bezier(0.22, 0.76, 0.25, 1);
-}
-.kb-dock.open {
   left: calc(var(--x) + 6px);
   top: calc(var(--y) + var(--vh) - 50px);
   width: calc(var(--vw) - 12px);
   height: 56px;
-  border-radius: 999px;
+  margin: 0;
   padding: 0 0.55em 0 1.05em;
+  background: #212124;
+  border-radius: 999px;
+  corner-shape: round;
+  box-shadow: 0 10px 30px #0008;
+  box-sizing: border-box;
+  opacity: 0;
+  transform: translateY(18px) scale(0.96);
+  transition-property: top, left, width, opacity, transform;
+  transition-duration: 0.21s;
+  transition-timing-function: cubic-bezier(0.22, 0.76, 0.25, 1);
+}
+.kb-dock.open {
+  opacity: 1;
+  transform: none;
 }
 #profile #transferDockInput,
 .kb-dock input {

@@ -12,7 +12,7 @@ import {
 } from './wardrobe.js'
 import { scrollPane } from './scroll.js'
 import '@fontsource-variable/nunito'
-import { setupDisplay, viewport, watchEditor } from './display'
+import { setupDisplay, watchEditor } from './display'
 import {
   SERVER_URL,
   catBadge,
@@ -845,7 +845,7 @@ function getOrCreateNick() {
   return stored
 }
 const name = $('#nick span'),
-  input = $('#profile form input')
+  input = $('#profile dialog > form input')
 name.textContent = getOrCreateNick()
 function syncNickBadge() {
   const nickBtn = $('#nick')
@@ -1021,7 +1021,7 @@ function showPanel(mode, switching = false) {
   $('#leave').hidden = !exit
   $('#disconnected').hidden = !disconnected
   $('#reward').hidden = !reward
-  $('#profile form').hidden = exit || reward || prefs || disconnected
+  $('#profile dialog > form').hidden = exit || reward || prefs || disconnected
   $('#profile dialog').setAttribute(
     'aria-label',
     accountDirect
@@ -1852,29 +1852,13 @@ function mountMobileDock({
     if (!opened) return
     opened = false
     clearTimeout(closeTimer)
-    const r = sourceBox.getBoundingClientRect()
-    const { rotated } = viewport()
-    if (!rotated && r.width && r.height) {
-      dock.style.left = r.left + 'px'
-      dock.style.top = r.top + 'px'
-      dock.style.width = r.width + 'px'
-      dock.style.height = r.height + 'px'
-      dock.style.borderRadius = getComputedStyle(sourceBox).borderRadius || '999px'
-    }
     dock.classList.remove('open')
     if (veil) veil.hidden = true
     resetViewportScroll()
     setTimeout(resetViewportScroll, 60)
     setTimeout(resetViewportScroll, 220)
     closeTimer = setTimeout(() => {
-      if (!opened) {
-        dock.hidden = true
-        dock.style.left = ''
-        dock.style.top = ''
-        dock.style.width = ''
-        dock.style.height = ''
-        dock.style.borderRadius = ''
-      }
+      if (!opened) dock.hidden = true
     }, 220)
   }
   function openDock() {
@@ -1885,23 +1869,7 @@ function mountMobileDock({
     }
     clearTimeout(closeTimer)
     opened = true
-    const r = sourceBox.getBoundingClientRect()
-    const { rotated } = viewport()
     dock.classList.remove('open')
-    dock.style.transition = 'none'
-    if (!rotated && r.width && r.height) {
-      dock.style.left = r.left + 'px'
-      dock.style.top = r.top + 'px'
-      dock.style.width = r.width + 'px'
-      dock.style.height = r.height + 'px'
-      dock.style.borderRadius = getComputedStyle(sourceBox).borderRadius || '999px'
-    } else {
-      dock.style.left = 'calc(var(--x) + 6px)'
-      dock.style.top = 'calc(var(--y) + var(--vh))'
-      dock.style.width = 'calc(var(--vw) - 12px)'
-      dock.style.height = '56px'
-      dock.style.borderRadius = '999px'
-    }
     dockInput.value = sourceInput.value
     dockInput.placeholder = sourceInput.placeholder
     onSync?.()
@@ -1909,7 +1877,6 @@ function mountMobileDock({
     if (veil) veil.hidden = false
     fitDock()
     void dock.offsetWidth
-    dock.style.transition = ''
     dockInput.focus({ preventScroll: true })
     const len = dockInput.value.length
     try {
@@ -1919,11 +1886,7 @@ function mountMobileDock({
     }
     requestAnimationFrame(() => {
       if (!opened) return
-      dock.style.left = ''
-      dock.style.top = ''
-      dock.style.width = ''
-      dock.style.height = ''
-      dock.style.borderRadius = ''
+      fitDock()
       dock.classList.add('open')
     })
     requestAnimationFrame(resetViewportScroll)
