@@ -1,10 +1,85 @@
-import {
-  encodeKwDiff,
-  encodeKwSnapshot,
-  encodePeersPose,
-  POSE_BYTES,
-  writePose,
-} from '../src/protocol.js'
+const POSE_BYTES = 13
+const MSG_PEERS_POSE = 3
+const MSG_KW_SNAPSHOT = 4
+const MSG_KW_DIFF = 5
+
+const clampByte = (v) => Math.max(0, Math.min(255, Math.round(v)))
+const clampInt16 = (v) => Math.max(-32768, Math.min(32767, Math.round(v)))
+
+function writePose(bytes, view, offset, x, y, z, yaw, speed, swim, flight) {
+  view.setInt16(offset, clampInt16(x * 100), true)
+  view.setInt16(offset + 2, clampInt16(y * 100), true)
+  view.setInt16(offset + 4, clampInt16(z * 100), true)
+  view.setInt16(
+    offset + 6,
+    clampInt16(Math.atan2(Math.sin(yaw), Math.cos(yaw)) * 10000),
+    true,
+  )
+  bytes[offset + 8] = clampByte(speed * 255)
+  bytes[offset + 9] = clampByte(swim * 255)
+  bytes[offset + 10] = clampByte((flight?.height ?? 0) * 100)
+  bytes[offset + 11] = clampByte(128 + (flight?.velocity ?? 0) * 16)
+  bytes[offset + 12] = clampByte((flight?.compression ?? 0) * 255)
+}
+
+function encodePeersPose(entries) {
+  const count = Math.min(255, entries.length)
+  const bytes = new Uint8Array(2 + count * (2 + POSE_BYTES))
+  const view = new DataView(bytes.buffer)
+  bytes[0] = MSG_PEERS_POSE
+  bytes[1] = count
+  let offset = 2
+  for (let i = 0; i < count; i++) {
+    const { id, raw } = entries[i]
+    view.setUint16(offset, id & 0xffff, true)
+    bytes.set(raw, offset + 2)
+    offset += 2 + POSE_BYTES
+  }
+  return bytes
+}
+
+function encodeKwSnapshot(owners, gridSize) {
+  const runs = []
+  let i = 0
+  const n = owners.length
+  while (i < n) {
+    const val = owners[i]
+    let run = 1
+    while (i + run < n && owners[i + run] === val && run < 65535) run++
+    runs.push(run, val)
+    i += run
+  }
+  const bytes = new Uint8Array(2 + runs.length * 2)
+  const view = new DataView(bytes.buffer)
+  bytes[0] = MSG_KW_SNAPSHOT
+  bytes[1] = gridSize & 0xff
+  let offset = 2
+  for (let k = 0; k < runs.length; k++) {
+    view.setUint16(offset, runs[k], true)
+    offset += 2
+  }
+  return bytes
+}
+
+function encodeKwDiff(cells, flags = 0, ox = 0, oz = 0) {
+  const count = Math.min(65535, cells.length)
+  const bytes = new Uint8Array(6 + count * 4)
+  const view = new DataView(bytes.buffer)
+  bytes[0] = MSG_KW_DIFF
+  bytes[1] = flags & 0xff
+  bytes[2] = ox & 0xff
+  bytes[3] = oz & 0xff
+  view.setUint16(4, count, true)
+  let offset = 6
+  for (let i = 0; i < count; i++) {
+    const [gx, gz, ownerId] = cells[i]
+    bytes[offset] = gx & 0xff
+    bytes[offset + 1] = gz & 0xff
+    view.setUint16(offset + 2, ownerId & 0xffff, true)
+    offset += 4
+  }
+  return bytes
+}
 
 export const KW_GRID_SIZE = 125
 export const KW_SPACING = 1.7
