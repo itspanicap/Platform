@@ -152,6 +152,12 @@ onlineTimer = setInterval(() => {
   if (!document.hidden && route !== 'play' && route !== 'wardrobe')
     refreshOnlineCounts()
 }, 15000)
+setInterval(() => {
+  if (!document.hidden && route !== 'play') account?.refreshSave()
+}, 20000)
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && route !== 'play') account?.refreshSave()
+})
 const delay = (ms) => new Promise((r) => setTimeout(r, ms))
 let route = '',
   moduleGame,
@@ -211,11 +217,17 @@ async function navigate(next) {
     else uiAudio.playExit()
     document.body.classList.add('loading')
     lobby.inert = game.inert = true
+    const syncBeforePlay =
+      next === 'play' ? account?.refreshSave({ force: true }) : null
     await delay(380)
     if (ticket !== transition) return
     try {
       if (next === 'play') {
-        moduleGame = await loadGameModule()
+        const [loaded] = await Promise.all([
+          loadGameModule(),
+          syncBeforePlay,
+        ])
+        moduleGame = loaded
         if (!moduleGame || ticket !== transition) return
         game.hidden = false
         lobby.hidden = true
@@ -227,6 +239,7 @@ async function navigate(next) {
         lobby.hidden = false
         refreshSettings()
         refreshOnlineCounts()
+        account?.refreshSave()
         uiAudio.setLobbyMusic(true, { restart: true })
       }
     } catch (error) {

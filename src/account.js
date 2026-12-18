@@ -88,33 +88,57 @@ export function createAccountClient({ applySave, collectLocalSave }) {
   }
   let suppressSave = false
   let saveTimer = null
+  let lastSaveSig = ''
   let googleTokenClient = null
   let googlePending = null
+
+  function saveSignature(save) {
+    if (!save) return ''
+    return JSON.stringify([
+      save.nickname || '',
+      Boolean(save.verified),
+      Number(save.balance) || 0,
+      Number(save.nextAd) || 0,
+      save.outfit || {},
+      save.owned || [],
+      save.favorites || [],
+    ])
+  }
 
   function emit() {
     for (const fn of listeners) fn({ ...state })
   }
 
   function applyCloudPayload(payload, { forceReplace = false } = {}) {
+    let changed = false
     if (payload.token) {
       state.token = payload.token
       writeStoredSession(payload.token, payload.account?.id || '')
+      changed = true
     }
     if (payload.account) {
+      const nextAcc = JSON.stringify(payload.account)
+      if (nextAcc !== JSON.stringify(state.account)) changed = true
       state.account = payload.account
       state.env = payload.account.env || state.env
     }
     if (payload.save) {
-      suppressSave = true
-      try {
-        applySave(payload.save, { forceReplace })
-      } finally {
-        suppressSave = false
+      const sig = saveSignature(payload.save)
+      if (!forceReplace || sig !== lastSaveSig) {
+        lastSaveSig = sig
+        changed = true
+        suppressSave = true
+        try {
+          applySave(payload.save, { forceReplace })
+        } finally {
+          suppressSave = false
+        }
       }
     }
+    if (state.status !== 'ready' || state.syncState !== 'saved') changed = true
     state.status = 'ready'
     state.syncState = 'saved'
-    emit()
+    if (changed) emit()
   }
 
   function buildSaveBody() {
@@ -139,11 +163,12 @@ export function createAccountClient({ applySave, collectLocalSave }) {
     state.syncState = 'saving'
     emit()
     try {
-      await reqJson('save', {
+      const res = await reqJson('save', {
         method: 'PUT',
         token: state.token,
         body: buildSaveBody(),
       })
+      if (res?.save) lastSaveSig = saveSignature(res.save)
       state.syncState = 'saved'
       emit()
     } catch (err) {
@@ -448,8 +473,27 @@ export function createAccountClient({ applySave, collectLocalSave }) {
     }
   })
 
+  async function refreshSave({ force = false } = {}) {
+    if (!state.token || !state.dbReady || suppressSave) return false
+    if (!force && (saveTimer || shop.fitting)) return false
+    try {
+      const me = await reqJson('auth/me', { token: state.token })
+      if (!force && (saveTimer || shop.fitting)) return false
+      applyCloudPayload(me, { forceReplace: true })
+      return true
+    } catch (err) {
+      if (err?.status === 401) {
+        state.token = ''
+        writeStoredSession('', '')
+        await ensureGuest().catch(() => {})
+      }
+      return false
+    }
+  }
+
   return {
     init,
+    refreshSave,
     scheduleSave,
     pushSaveNow,
     signInGoogle,
