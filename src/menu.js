@@ -1100,9 +1100,7 @@ function renderAccountUi() {
     quickBtn.classList.remove('guest')
     quickDot.hidden = false
     quickDot.classList.toggle('offline', isOffline)
-    const rawName = google?.displayName || cg?.displayName || ''
-    const firstWord = rawName.trim().split(/\s+/)[0] || (google ? 'Google' : 'CrazyGames')
-    quickLabel.textContent = firstWord
+    quickLabel.textContent = t('Авторизован')
   } else if (st.crazyGames && !st.cgAccountAvailable) {
     quickBtn.classList.remove('guest')
     quickDot.hidden = true

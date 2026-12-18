@@ -35,6 +35,9 @@ export function setupDisplay() {
     if (
       e.isPrimary &&
       e.button === 0 &&
+      e.pointerType !== 'mouse' &&
+      navigator.maxTouchPoints > 0 &&
+      !matchMedia('(hover: hover) and (pointer: fine)').matches &&
       !document.fullscreenElement &&
       !e.target.closest('#nick,#profile,#chat,#chatToggle,#session')
     )

@@ -358,7 +358,15 @@ async function getAccountPayload(client, accountId, env, initialSave = null) {
     [accountId, env],
   )
   if (!saveRes.rows.length) {
+    const otherRes = await client.query(
+      'SELECT nickname, verified FROM account_saves WHERE account_id = $1 AND env <> $2 LIMIT 1',
+      [accountId, env],
+    )
     const clean = sanitizeSave(initialSave)
+    if (otherRes.rows[0]?.nickname) {
+      clean.nickname = otherRes.rows[0].nickname
+      clean.verified = Boolean(otherRes.rows[0].verified)
+    }
     saveRes = await client.query(
       `INSERT INTO account_saves
          (account_id, env, nickname, verified, balance, next_ad, outfit, owned, favorites, language)
@@ -582,6 +590,16 @@ export function createAuthHandler({ env, readBody }) {
             )
             savedRow = ins.rows[0]
           }
+          // Keep nickname & verified badge synced across prod and test for the same account
+          await client.query(
+            `UPDATE account_saves
+                SET nickname = $3,
+                    verified = $4,
+                    updated_at = now()
+              WHERE account_id = $1 AND env <> $2
+                AND (nickname IS DISTINCT FROM $3 OR verified IS DISTINCT FROM $4)`,
+            [accountId, env, clean.nickname, clean.verified],
+          )
           return { ok: true, save: rowToSave(savedRow) }
         })
         if (!result) {
