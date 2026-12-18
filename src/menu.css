@@ -230,7 +230,8 @@ nav,
   height: calc(100% - var(--bar) - var(--t));
 }
 #catalog,
-#closet {
+#closet,
+#friendsView {
   height: 100%;
   overflow-y: auto;
   overflow-x: hidden;
@@ -244,7 +245,8 @@ nav,
   animation: arrive 0.54s var(--ease);
 }
 #catalog::-webkit-scrollbar,
-#closet::-webkit-scrollbar {
+#closet::-webkit-scrollbar,
+#friendsView::-webkit-scrollbar {
   display: none;
 }
 #lobby h1 {
@@ -1285,6 +1287,14 @@ nav,
   flex: none;
   stroke-width: 2.35;
 }
+#lobby #accountQuick .acc-avatar {
+  width: 1.62em;
+  height: 1.62em;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+  background: #2c2c34;
+}
 #lobby #accountQuick span {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1668,24 +1678,18 @@ nav,
   color: #ff8592;
 }
 
-#friendsView {
-  width: 60%;
-  padding: 1.4cqw var(--x) var(--bottom);
-  overflow-y: auto;
-  scrollbar-width: none;
-}
-#friendsView::-webkit-scrollbar {
-  display: none;
-}
 .friends-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1cqw;
-  margin-bottom: 1.2cqw;
+  margin: 0 0 2.2cqh;
 }
-.friends-head h1 {
+#lobby .friends-head h1 {
   margin: 0;
+}
+#lobby #friendsView h1:after {
+  display: none;
 }
 .friends-tabs {
   display: flex;
@@ -1708,7 +1712,7 @@ nav,
   color: #161619;
 }
 .friends-search {
-  margin-bottom: 1.2cqw;
+  margin-bottom: 2cqh;
 }
 .friends-search input {
   width: 100%;
@@ -1716,7 +1720,7 @@ nav,
   border: 2px solid #ffffff16;
   background: #212124;
   color: #fff;
-  padding: 0.72em 1.1em;
+  padding: 0.72em 1.15em;
   border-radius: 999px;
   corner-shape: round;
   font: inherit;
@@ -1731,7 +1735,7 @@ nav,
 .friends-list {
   display: flex;
   flex-direction: column;
-  gap: 0.72cqw;
+  gap: 1.2cqh;
 }
 .friends-section-label {
   font-size: min(1.25cqw, 2.6cqh);

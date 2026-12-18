@@ -99,6 +99,7 @@ const catalog = $('#catalog'),
 const resetCatalog = scrollPane(catalog)
 const closet = $('#closet')
 const resetCloset = scrollPane(closet)
+const resetFriends = scrollPane($('#friendsView'))
 grid.addEventListener('contextmenu', (event) => event.preventDefault())
 let onlineTimer
 function refreshOnlineCounts() {
@@ -264,6 +265,7 @@ async function navigate(next) {
   if (next === 'play') return
   resetCatalog()
   resetCloset()
+  resetFriends()
   const dressing = next === 'wardrobe'
   const isFriends = next === 'friends'
   $('#closet').hidden = !dressing
@@ -1137,21 +1139,36 @@ function renderAccountUi() {
 
   // Lobby quick button (to the left of Settings)
   const quickBtn = $('#accountQuick')
-  const quickDot = quickBtn.querySelector('.acc-dot')
+  const quickIco = quickBtn.querySelector('.acc-ico')
+  const quickAvatar = $('#accountAvatar')
   const quickLabel = quickBtn.querySelector('span')
   if (isSignedIn) {
     quickBtn.classList.remove('guest')
-    quickDot.hidden = false
-    quickDot.classList.toggle('offline', isOffline)
     quickLabel.textContent = t('Авторизован')
   } else if (st.crazyGames && !st.cgAccountAvailable) {
     quickBtn.classList.remove('guest')
-    quickDot.hidden = true
     quickLabel.textContent = t('Аккаунт')
   } else {
     quickBtn.classList.add('guest')
-    quickDot.hidden = true
     quickLabel.textContent = t('Войти')
+  }
+  if (st.account?.id && st.status !== 'offline') {
+    const targetSrc = `${SERVER_URL}/account/avatar/${encodeURIComponent(st.account.id)}?v=${avatarBump}`
+    if (quickAvatar.dataset.src !== targetSrc) {
+      quickAvatar.dataset.src = targetSrc
+      quickAvatar.onload = () => {
+        quickAvatar.hidden = false
+        quickIco.style.display = 'none'
+      }
+      quickAvatar.onerror = () => {
+        quickAvatar.hidden = true
+        quickIco.style.display = ''
+      }
+      quickAvatar.src = targetSrc
+    }
+  } else {
+    quickAvatar.hidden = true
+    quickIco.style.display = ''
   }
 
   // Settings row pill summary
@@ -1274,6 +1291,7 @@ let friendsSearchResults = []
 let searchTimer = null
 let avatarTimer = null
 let lastAvatarSig = ''
+let avatarBump = 0
 
 function scheduleAvatarUpload(force = false) {
   const st = account.getState()
@@ -1287,7 +1305,11 @@ function scheduleAvatarUpload(force = false) {
       const blob = await captureAvatarWebp(0.74)
       if (blob) {
         const res = await account.uploadAvatar(blob)
-        if (res?.ok) lastAvatarSig = sig
+        if (res?.ok) {
+          lastAvatarSig = sig
+          avatarBump = res.avatarAt || Date.now()
+          renderAccountUi()
+        }
       }
     } catch {
       // Ignore avatar capture errors in headless/no-webgl environments.
