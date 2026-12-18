@@ -36,15 +36,34 @@ renderer.shadowMap.type = T.PCFShadowMap
 
 const scene = new T.Scene()
 scene.background = new T.Color(0xadd771)
-new T.CubeTextureLoader()
-  .setPath('./skybox/')
-  .load(
-    ['Right.webp', 'Left.webp', 'Top.webp', 'Bottom.webp', 'Front.webp', 'Back.webp'],
-    (tex) => {
-      tex.colorSpace = T.SRGBColorSpace
-      scene.background = tex
-    },
-  )
+const skyLoader = new T.TextureLoader().setPath('./skybox/')
+const skyFaces = [
+  'Right.webp',
+  'Left.webp',
+  'Top.webp',
+  'Bottom.webp',
+  'Back.webp',
+  'Front.webp',
+].map((name) => {
+  const tex = skyLoader.load(name)
+  tex.colorSpace = T.SRGBColorSpace
+  tex.wrapS = T.ClampToEdgeWrapping
+  tex.wrapT = T.ClampToEdgeWrapping
+  tex.generateMipmaps = false
+  tex.minFilter = T.LinearFilter
+  tex.magFilter = T.LinearFilter
+  return new T.MeshBasicMaterial({
+    map: tex,
+    side: T.BackSide,
+    depthWrite: false,
+    fog: false,
+    toneMapped: false,
+  })
+})
+const skybox = new T.Mesh(new T.BoxGeometry(100, 100, 100), skyFaces)
+skybox.frustumCulled = false
+skybox.renderOrder = -1
+scene.add(skybox)
 
 const baseFov = 38
 const camera = new T.PerspectiveCamera(baseFov, 1, 0.18, 140)
@@ -620,6 +639,7 @@ function render(dt = 0) {
     camZ + dist * cos(pitch),
   )
   camera.lookAt(pivot)
+  skybox.position.copy(camera.position)
   if (
     SHADOWS_ENABLED &&
     (resized || Math.hypot(vx, vz) > 0.05 || t - lastShadow >= 0.032)
