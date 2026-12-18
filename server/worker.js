@@ -6,7 +6,7 @@ import {
   validateNickname,
   verifyToken,
 } from './moderation.js'
-import { createAuthHandler } from './auth.js'
+import { createAuthHandler, resolveSessionToken } from './auth.js'
 import { ensureDb } from './db.js'
 
 const PORT = parseInt(process.env.PORT || '4300', 10)
@@ -276,6 +276,7 @@ const server = http.createServer(async (req, res) => {
 })
 
 const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 })
+const activeAccountSockets = new Map()
 
 server.on('upgrade', (req, socket, head) => {
   const url = new URL(req.url || '/', `http://${HOST}:${PORT}`)
@@ -295,6 +296,7 @@ wss.on('connection', (ws) => {
   })
 
   let player = null
+  let joining = false
   let roomId = null
   let roomPlayers = null
 
@@ -302,7 +304,7 @@ wss.on('connection', (ws) => {
     if (!player && ws.readyState === 1) ws.close(4001, 'hello_timeout')
   }, 10000)
 
-  ws.on('message', (data, isBinary) => {
+  ws.on('message', async (data, isBinary) => {
     ws.isAlive = true
     if (isBinary) {
       if (!player) return
@@ -330,8 +332,25 @@ wss.on('connection', (ws) => {
     }
 
     if (!player) {
-      if (msg.type !== 'hello') return
+      if (msg.type !== 'hello' || joining) return
+      joining = true
       clearTimeout(helloTimeout)
+      const accountId =
+        typeof msg.auth === 'string' && msg.auth
+          ? await resolveSessionToken(msg.auth)
+          : null
+      if (ws.readyState !== 1 || player) return
+      if (accountId) {
+        const prevWs = activeAccountSockets.get(accountId)
+        if (prevWs && prevWs !== ws && prevWs.readyState === 1) {
+          try {
+            prevWs.close(4009, 'session_replaced')
+          } catch {
+            // Ignore close errors on stale socket.
+          }
+        }
+        activeAccountSockets.set(accountId, ws)
+      }
       const id = nextPlayerId++
       if (nextPlayerId > 65000) nextPlayerId = 1
       const validName = validateNickname(msg.name)
@@ -350,6 +369,7 @@ wss.on('connection', (ws) => {
       roomPlayers = assigned.players
       player = {
         id,
+        accountId,
         ws,
         name,
         verified,
@@ -445,6 +465,9 @@ wss.on('connection', (ws) => {
 
   ws.on('close', () => {
     clearTimeout(helloTimeout)
+    if (player?.accountId && activeAccountSockets.get(player.accountId) === ws) {
+      activeAccountSockets.delete(player.accountId)
+    }
     if (!player || !roomPlayers) return
     roomPlayers.delete(player.id)
     if (roomPlayers.size === 0) {

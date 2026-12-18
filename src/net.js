@@ -46,6 +46,15 @@ export function verifiedToken() {
   }
 }
 
+function accountSessionToken() {
+  try {
+    const raw = JSON.parse(localStorage.getItem('meowbo-account') || 'null')
+    return typeof raw?.token === 'string' ? raw.token : ''
+  } catch {
+    return ''
+  }
+}
+
 export function isVerified() {
   return !!verifiedToken() && currentPlayerName() === 'Nodey'
 }
@@ -307,6 +316,7 @@ export function connectLake(handlers, { silent = false } = {}) {
         type: 'hello',
         name: currentPlayerName(),
         token: verifiedToken(),
+        auth: accountSessionToken(),
         room: requestedRoomId(),
         outfit: shop.outfit,
         build: BUILD_ID,

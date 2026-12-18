@@ -419,6 +419,20 @@ async function resolveSession(client, token) {
   return res.rows[0]?.account_id || null
 }
 
+export async function resolveSessionToken(token) {
+  if (!token || typeof token !== 'string' || !isDbConfigured()) return null
+  if (!(await ensureDb())) return null
+  try {
+    const res = await getPool().query(
+      'SELECT account_id FROM account_sessions WHERE token_hash = $1',
+      [sha256(token)],
+    )
+    return res.rows[0]?.account_id || null
+  } catch {
+    return null
+  }
+}
+
 // Simple per-IP sliding-window rate limiter
 const rateBuckets = new Map()
 function checkRate(bucket, key, limit, windowMs) {
