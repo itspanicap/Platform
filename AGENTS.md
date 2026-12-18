@@ -44,14 +44,15 @@ git commit -m "<краткое описание>"
 git push origin main
 ```
 
-### 3. Деплой сервера (zero-downtime на VPS)
+### 3. Подготовка сервера (stage на VPS, БЕЗ активации!)
+Сначала загрузи новый релиз на VPS, но **не активируй** его до завершения деплоя Cloudflare Pages — иначе игроки в онлайне сразу получат плашку «Вышло обновление», нажмут её и попадут на старый клиент:
 - Только `dev`:
   ```powershell
-  node scripts/deploy-server.mjs test $buildId
+  node scripts/deploy-server.mjs test $buildId stage
   ```
 - `dev` + `stable` (когда запрошен `stable`):
   ```powershell
-  node scripts/deploy-server.mjs both $buildId
+  node scripts/deploy-server.mjs both $buildId stage
   ```
 
 ### 4. Сборка клиента
@@ -75,3 +76,14 @@ git push origin main
 3. Создать деплой через `cloudflare_cloudflare` (`execute`):
    - `POST /accounts/${accountId}/pages/projects/<project>/deployments` с `FormData` (`manifest: JSON.stringify(manifest)`, `branch: "main"`).
 4. Через ~3 секунды проверить `GET /accounts/${accountId}/pages/projects/<project>/deployments/<id>` и убедиться, что `latest_stage.status === "success"`.
+
+### 6. Активация релиза на VPS (ТОЛЬКО ПОСЛЕ `status === "success"` на Cloudflare Pages!)
+Когда новый клиент гарантированно уже на Cloudflare Pages, активируем сервер — и только в этот момент игроки получают уведомление об обновлении:
+- Только `dev`:
+  ```powershell
+  node scripts/deploy-server.mjs test $buildId activate
+  ```
+- `dev` + `stable` (когда запрошен `stable`):
+  ```powershell
+  node scripts/deploy-server.mjs both $buildId activate
+  ```

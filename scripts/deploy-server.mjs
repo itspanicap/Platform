@@ -9,9 +9,13 @@ const SERVER_SRC = path.join(ROOT, 'server')
 
 const targetEnv = process.argv[2]
 const customBuild = process.argv[3]
-if (!['test', 'prod', 'both'].includes(targetEnv)) {
+const mode = process.argv[4] || 'all'
+if (
+  !['test', 'prod', 'both'].includes(targetEnv) ||
+  !['all', 'stage', 'activate'].includes(mode)
+) {
   console.error(
-    'Usage: node scripts/deploy-server.mjs <test|prod|both> [buildId]',
+    'Usage: node scripts/deploy-server.mjs <test|prod|both> [buildId] [all|stage|activate]',
   )
   process.exit(1)
 }
@@ -169,82 +173,93 @@ async function main() {
             'mkdir -p /opt/bopiko-server/releases/test /opt/bopiko-server/releases/prod',
           )
 
-          // 2. Upload package.json and install ws if needed
-          await uploadFile(
-            sftp,
-            path.join(SERVER_SRC, 'package.json'),
-            '/opt/bopiko-server/package.json',
-          )
-          await execRemote(
-            conn,
-            'cd /opt/bopiko-server && ([ -d node_modules/ws ] && [ -d node_modules/pg ] || npm install --omit=dev)',
-          )
-
-          // 3. Upload gateway.js ONLY if changed (avoid unnecessary restarts!)
-          const localGateway = fs.readFileSync(
-            path.join(SERVER_SRC, 'gateway.js'),
-            'utf8',
-          )
-          const remoteGateway = await execRemote(
-            conn,
-            'cat /opt/bopiko-server/gateway.js 2>/dev/null || true',
-          )
-          let gatewayChanged = localGateway !== remoteGateway
-          if (gatewayChanged) {
+          if (mode !== 'activate') {
+            // 2. Upload package.json and install ws if needed
             await uploadFile(
               sftp,
-              path.join(SERVER_SRC, 'gateway.js'),
-              '/opt/bopiko-server/gateway.js',
+              path.join(SERVER_SRC, 'package.json'),
+              '/opt/bopiko-server/package.json',
             )
-            console.log('[Meowbo Deploy] Uploaded updated gateway.js')
-          }
+            await execRemote(
+              conn,
+              'cd /opt/bopiko-server && ([ -d node_modules/ws ] && [ -d node_modules/pg ] || npm install --omit=dev)',
+            )
 
-          // 4. Upload new immutable release folder(s) for worker.js + moderation.js + db.js + auth.js
-          for (const env of envs) {
-            const relDir = `/opt/bopiko-server/releases/${env}/${buildId}`
-            await execRemote(conn, `mkdir -p ${relDir}`)
-            for (const file of [
-              'worker.js',
-              'friends.js',
-              'moderation.js',
-              'db.js',
-              'auth.js',
-            ]) {
+            // 3. Upload gateway.js ONLY if changed (avoid unnecessary restarts!)
+            const localGateway = fs.readFileSync(
+              path.join(SERVER_SRC, 'gateway.js'),
+              'utf8',
+            )
+            const remoteGateway = await execRemote(
+              conn,
+              'cat /opt/bopiko-server/gateway.js 2>/dev/null || true',
+            )
+            let gatewayChanged = localGateway !== remoteGateway
+            if (gatewayChanged) {
               await uploadFile(
                 sftp,
-                path.join(SERVER_SRC, file),
-                `${relDir}/${file}`,
+                path.join(SERVER_SRC, 'gateway.js'),
+                '/opt/bopiko-server/gateway.js',
               )
+              console.log('[Meowbo Deploy] Uploaded updated gateway.js')
             }
-            console.log(`[Meowbo Deploy] Uploaded release ${env}/${buildId}`)
+
+            // 4. Upload new immutable release folder(s) for worker.js + moderation.js + db.js + auth.js
+            for (const env of envs) {
+              const relDir = `/opt/bopiko-server/releases/${env}/${buildId}`
+              await execRemote(conn, `mkdir -p ${relDir}`)
+              for (const file of [
+                'worker.js',
+                'friends.js',
+                'moderation.js',
+                'db.js',
+                'auth.js',
+              ]) {
+                await uploadFile(
+                  sftp,
+                  path.join(SERVER_SRC, file),
+                  `${relDir}/${file}`,
+                )
+              }
+              console.log(`[Meowbo Deploy] Uploaded release ${env}/${buildId}`)
+            }
+
+            // 5. Ensure systemd service bopiko-server is installed & running
+            const prevUnit = await execRemote(
+              conn,
+              'cat /etc/systemd/system/bopiko-server.service 2>/dev/null || true',
+            )
+            if (prevUnit.trim() !== SYSTEMD_UNIT.trim()) {
+              await execRemote(
+                conn,
+                `cat << 'EOF' > /etc/systemd/system/bopiko-server.service\n${SYSTEMD_UNIT}EOF\nsystemctl daemon-reload && systemctl enable bopiko-server`,
+              )
+              gatewayChanged = true
+            }
+            const isActive = (
+              await execRemote(
+                conn,
+                'systemctl is-active bopiko-server 2>/dev/null || true',
+              )
+            ).trim()
+            if (isActive !== 'active' || gatewayChanged) {
+              await execRemote(conn, 'systemctl restart bopiko-server')
+              // Wait for gateway /health
+              await execRemote(
+                conn,
+                'for i in $(seq 1 30); do curl -sf http://127.0.0.1:3100/health && break || sleep 0.2; done',
+              )
+              console.log('\n[Meowbo Deploy] bopiko-server gateway started')
+            }
           }
 
-          // 5. Ensure systemd service bopiko-server is installed & running
-          const prevUnit = await execRemote(
-            conn,
-            'cat /etc/systemd/system/bopiko-server.service 2>/dev/null || true',
-          )
-          if (prevUnit.trim() !== SYSTEMD_UNIT.trim()) {
-            await execRemote(
-              conn,
-              `cat << 'EOF' > /etc/systemd/system/bopiko-server.service\n${SYSTEMD_UNIT}EOF\nsystemctl daemon-reload && systemctl enable bopiko-server`,
+          if (mode === 'stage') {
+            console.log(
+              `[Meowbo Deploy] Staged ${envs.join(',')}/${buildId} (waiting for Pages before activate)`,
             )
-            gatewayChanged = true
-          }
-          const isActive = (
-            await execRemote(
-              conn,
-              'systemctl is-active bopiko-server 2>/dev/null || true',
-            )
-          ).trim()
-          if (isActive !== 'active' || gatewayChanged) {
-            await execRemote(conn, 'systemctl restart bopiko-server')
-            // Wait for gateway /health
-            await execRemote(
-              conn,
-              'for i in $(seq 1 30); do curl -sf http://127.0.0.1:3100/health && break || sleep 0.2; done',
-            )
-            console.log('\n[Meowbo Deploy] bopiko-server gateway started')
+            conn.end()
+            resolve()
+            return
           }
 
           // 6. Zero-downtime release activation via gateway admin API (NO RESTART, NO KICKS!)
