@@ -187,3 +187,36 @@ function loop(now) {
   if (!canvas.classList.contains('ready')) canvas.classList.add('ready')
 }
 requestAnimationFrame(loop)
+
+const avatarCam = new T.OrthographicCamera(-0.88, 0.88, 2.75, 0.99, 0.1, 40)
+avatarCam.position.set(0, 1.9, 8)
+avatarCam.lookAt(0, 1.85, 0)
+
+export function captureAvatarWebp(quality = 0.74) {
+  return new Promise((resolve) => {
+    const prevYaw = hero.body.rotation.y
+    const prevShadow = shadow.visible
+    const prevDpr = renderer.getPixelRatio()
+    const w = canvas.clientWidth || 256
+    const h = canvas.clientHeight || 256
+
+    hero.body.rotation.y = -0.34
+    shadow.visible = false
+    renderer.setPixelRatio(1)
+    renderer.setSize(256, 256, false)
+    renderer.render(scene, avatarCam)
+
+    canvas.toBlob(
+      (blob) => {
+        hero.body.rotation.y = prevYaw
+        shadow.visible = prevShadow
+        renderer.setPixelRatio(prevDpr)
+        renderer.setSize(w, h, false)
+        renderer.render(scene, camera)
+        resolve(blob)
+      },
+      'image/webp',
+      quality,
+    )
+  })
+}

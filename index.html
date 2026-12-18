@@ -21,8 +21,8 @@
           <nav>
             <i></i>
             <button id="all" data-icon="games" aria-pressed="true">Игры</button
-            ><button id="fav" data-icon="heart" aria-pressed="false">
-              Избранное
+            ><button id="friendsBtn" data-icon="friends" aria-pressed="false">
+              <span>Друзья</span><i class="nav-dot" hidden></i>
             </button>
           </nav>
           <div class="actions">
@@ -61,6 +61,33 @@
           <section id="catalog">
             <h1>Все игры</h1>
             <div id="grid"></div>
+          </section>
+          <section hidden id="friendsView">
+            <div class="friends-head">
+              <h1>Друзья</h1>
+              <div class="friends-tabs" role="tablist">
+                <button id="frTabList" role="tab" aria-selected="true">
+                  Друзья
+                </button>
+                <button id="frTabReqs" role="tab" aria-selected="false">
+                  <span>Запросы</span><i class="req-dot" hidden></i>
+                </button>
+              </div>
+            </div>
+            <div class="friends-search">
+              <input
+                id="friendSearch"
+                type="search"
+                maxlength="24"
+                autocomplete="off"
+                spellcheck="false"
+                placeholder="Поиск игроков по нику…"
+                aria-label="Поиск игроков по нику"
+              />
+            </div>
+            <div id="friendsSearchResults" class="friends-list" hidden></div>
+            <div id="friendsList" class="friends-list"></div>
+            <div id="friendsRequests" class="friends-list" hidden></div>
           </section>
           <section hidden id="closet">
             <div class="closet-title">

@@ -164,31 +164,50 @@ nav,
 }
 #lobby nav {
   position: relative;
-  padding: 0.36cqw;
+  height: var(--icon);
+  padding: calc(var(--icon) * 0.11);
   background: #212124;
-  border-radius: 2.8cqw;
-  font-size: min(1.6cqw, 3.5cqh);
+  border-radius: 999px;
+  corner-shape: round;
+  font-size: min(1.52cqw, 3.25cqh);
 }
 #lobby nav button {
+  position: relative;
   z-index: 1;
   color: #aaaab2;
   width: 8.4em;
-  height: 2.58em;
-  border-radius: 2.35cqw;
+  height: 100%;
+  border-radius: 999px;
+  corner-shape: round;
 }
 #lobby nav button[aria-pressed='true'] {
   color: #161619;
 }
 #lobby nav i {
   position: absolute;
-  width: calc(50% - 0.36cqw);
-  height: calc(100% - 0.72cqw);
+  width: calc(50% - var(--icon) * 0.11);
+  height: calc(100% - var(--icon) * 0.22);
   background: #fafafa;
   transition: transform 0.45s var(--spring);
-  border-radius: 2.35cqw;
+  border-radius: 999px;
+  corner-shape: round;
 }
-#lobby nav.favorites i {
+#lobby nav.friends i {
   transform: translateX(100%);
+}
+#lobby nav .nav-dot,
+#friendsView .req-dot {
+  position: static;
+  display: inline-block;
+  width: 0.52em;
+  height: 0.52em;
+  border-radius: 50%;
+  background: #ff4b5c;
+  box-shadow: 0 0 0 2px #212124;
+  flex: none;
+}
+#lobby nav button[aria-pressed='true'] .nav-dot {
+  box-shadow: 0 0 0 2px #fafafa;
 }
 .actions {
   margin-left: auto;
@@ -853,10 +872,6 @@ nav,
 @supports not (corner-shape: squircle) {
   #lobby .cover {
     border-radius: 1.24cqw;
-  }
-  #lobby nav,
-  #lobby nav i {
-    border-radius: 1.5cqw;
   }
   #lobby .actions button,
   #lobby #hanger {
@@ -1632,6 +1647,7 @@ nav,
   letter-spacing: 0.06em;
   text-transform: uppercase;
   border-radius: 0.75em;
+  corner-shape: round;
   flex: 1;
   min-width: 0;
 }
@@ -1652,6 +1668,175 @@ nav,
   color: #ff8592;
 }
 
+#friendsView {
+  width: 60%;
+  padding: 1.4cqw var(--x) var(--bottom);
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+#friendsView::-webkit-scrollbar {
+  display: none;
+}
+.friends-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1cqw;
+  margin-bottom: 1.2cqw;
+}
+.friends-head h1 {
+  margin: 0;
+}
+.friends-tabs {
+  display: flex;
+  background: #212124;
+  padding: 0.28em;
+  border-radius: 999px;
+  corner-shape: round;
+  gap: 0.22em;
+  font-size: min(1.38cqw, 2.9cqh);
+}
+.friends-tabs button {
+  padding: 0.45em 1.05em;
+  border-radius: 999px;
+  corner-shape: round;
+  color: #aaaab2;
+  font-weight: 800;
+}
+.friends-tabs button[aria-selected='true'] {
+  background: #fafafa;
+  color: #161619;
+}
+.friends-search {
+  margin-bottom: 1.2cqw;
+}
+.friends-search input {
+  width: 100%;
+  box-sizing: border-box;
+  border: 2px solid #ffffff16;
+  background: #212124;
+  color: #fff;
+  padding: 0.72em 1.1em;
+  border-radius: 999px;
+  corner-shape: round;
+  font: inherit;
+  font-size: min(1.45cqw, 3cqh);
+  font-weight: 700;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.friends-search input:focus {
+  border-color: #9168f5;
+}
+.friends-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.72cqw;
+}
+.friends-section-label {
+  font-size: min(1.25cqw, 2.6cqh);
+  color: #9898a6;
+  font-weight: 800;
+  margin: 0.4cqw 0 0.1cqw;
+}
+.friend-card {
+  display: flex;
+  align-items: center;
+  gap: 0.9cqw;
+  background: #212124;
+  padding: 0.68cqw 0.95cqw;
+  border-radius: 1.35cqw;
+  corner-shape: round;
+}
+.friend-avatar {
+  width: min(3.6cqw, 7.2cqh);
+  height: min(3.6cqw, 7.2cqh);
+  border-radius: 50%;
+  background: #2c2c34;
+  overflow: hidden;
+  flex: none;
+  display: grid;
+  place-items: center;
+}
+.friend-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.friend-avatar svg {
+  width: 58%;
+  height: 58%;
+  color: #7d7d8c;
+}
+.friend-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.18em;
+}
+.friend-name {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  font-size: min(1.48cqw, 3.1cqh);
+  font-weight: 900;
+  color: #fff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.friend-status {
+  font-size: min(1.18cqw, 2.4cqh);
+  font-weight: 700;
+  color: #8f8f9d;
+}
+.friend-status.playing {
+  color: #5ee39a;
+}
+.friend-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45cqw;
+  flex: none;
+}
+.friend-actions button {
+  padding: 0.48em 0.95em;
+  border-radius: 999px;
+  corner-shape: round;
+  font-size: min(1.25cqw, 2.6cqh);
+  font-weight: 800;
+  background: #34343c;
+  color: #fff;
+}
+.friend-actions button.primary {
+  background: #9168f5;
+}
+.friend-actions button.join {
+  background: #27b96b;
+  color: #0b1912;
+}
+.friend-actions button.danger {
+  background: #ff4b5c24;
+  color: #ff8592;
+}
+.friend-actions button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.friends-empty {
+  color: #8f8f9d;
+  font-size: min(1.38cqw, 2.9cqh);
+  font-weight: 700;
+  padding: 1.2cqw 0;
+}
+#grid article {
+  transition: transform 0.35s var(--spring);
+}
+#grid article.pinned .like {
+  opacity: 1;
+}
 #languages {
   display: grid;
   gap: 0.25em;

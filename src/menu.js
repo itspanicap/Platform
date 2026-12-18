@@ -14,6 +14,7 @@ import { scrollPane } from './scroll.js'
 import '@fontsource-variable/nunito'
 import { setupDisplay, watchEditor } from './display'
 import {
+  SERVER_URL,
   catBadge,
   isVerified,
   onDisconnect,
@@ -41,6 +42,8 @@ const paths = {
     'M7 4.5Q12 3.6 17 4.5C20 5 21.4 7.7 22.5 15.4C23.2 20.8 19.7 21.8 16.9 18.4L15.6 17H8.4L7.1 18.4C4.3 21.8.8 20.8 1.5 15.4C2.6 7.7 4 5 7 4.5ZM5 10a1 1 0 0 0 0 2h1v1a1 1 0 0 0 2 0v-1h1a1 1 0 0 0 0-2H8V9a1 1 0 0 0-2 0v1Zm9 2a1.3 1.3 0 1 0 2.6 0 1.3 1.3 0 0 0-2.6 0m3-3a1.3 1.3 0 1 0 2.6 0 1.3 1.3 0 0 0-2.6 0',
   heart:
     'M12 6C6.4.1-.8 6.1 2.9 13.2 4.4 16.2 9.8 20.6 12 20.6S19.6 16.2 21.1 13.2C24.8 6.1 17.6.1 12 6Z',
+  friends:
+    'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm8 1a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 20c1-3.6 3.8-5.4 7-5.4s6 1.8 7 5.4M16.5 14.8c2.3.4 4.2 1.8 5 4.4',
   sound:
     'M6 8Q1.7 7.7 2 12T6 16L10 19Q13 21 13 17V7Q13 3 10 5ZM16 9Q18.7 12 16 15M19.5 6Q25 12 19.5 18',
   mute: 'M6 8Q1.7 7.7 2 12T6 16L10 19Q13 21 13 17V7Q13 3 10 5ZM17 10L21 14M17 14L21 10',
@@ -107,17 +110,21 @@ function refreshOnlineCounts() {
       for (const el of badges) el.textContent = label
     })
 }
-function render(favorites) {
+function render() {
   resetCatalog()
-  $('#all').ariaPressed = !favorites
-  $('#fav').ariaPressed = favorites
-  $('nav').classList.toggle('favorites', favorites)
-  $('h1').textContent = favorites ? t('Избранное') : t('Все игры')
-  $('h1').dataset.count = favorites ? Number(liked.has(0)) : games.length
+  $('#all').ariaPressed = route !== 'friends'
+  $('#friendsBtn').ariaPressed = route === 'friends'
+  $('nav').classList.toggle('friends', route === 'friends')
+  $('h1').textContent = t('Все игры')
+  $('h1').dataset.count = games.length
   grid.replaceChildren()
-  games.forEach(([title], i) => {
-    if (favorites && !liked.has(i)) return
+  const order = games
+    .map((_, i) => i)
+    .sort((a, b) => Number(liked.has(b)) - Number(liked.has(a)) || a - b)
+  order.forEach((i) => {
+    const [title] = games[i]
     const card = document.createElement('article')
+    card.classList.toggle('pinned', liked.has(i))
     card.style.setProperty('--delay', grid.childElementCount * 55 + 'ms')
     card.innerHTML = `<button tabindex="-1" class="game"><div class="cover"><span class="art" style="background-image:url(./lake.png)"></span>${icon('play')}</div><strong>${title}</strong><small>…</small></button><button tabindex="-1" class="like" aria-label="${t('В избранное')} — ${title}" aria-pressed="${liked.has(i)}">${icon('heart')}</button>`
     const button = card.firstElementChild
@@ -136,16 +143,11 @@ function render(favorites) {
       localStorage.setItem('deck-stars', JSON.stringify([...liked]))
       e.currentTarget.ariaPressed = liked.has(i)
       account?.scheduleSave()
-      if (favorites) render(true)
+      render()
     }
     grid.append(card)
   })
-  if (!grid.children.length)
-    grid.innerHTML =
-      '<p>' +
-      t('Нажмите на сердечко на обложке, чтобы добавить игру в избранное.') +
-      '</p>'
-  else refreshOnlineCounts()
+  refreshOnlineCounts()
 }
 clearInterval(onlineTimer)
 onlineTimer = setInterval(() => {
@@ -263,18 +265,20 @@ async function navigate(next) {
   resetCatalog()
   resetCloset()
   const dressing = next === 'wardrobe'
+  const isFriends = next === 'friends'
   $('#closet').hidden = !dressing
-  catalog.hidden = dressing
+  $('#friendsView').hidden = !isFriends
+  catalog.hidden = dressing || isFriends
   $('#hanger').inert = dressing
   lobby.classList.toggle('dressing', dressing)
-  if (
-    !dressing &&
-    (!grid.children.length ||
-      ($('#fav').ariaPressed === 'true') !== (next === 'favorites'))
-  ) {
+  $('#all').ariaPressed = !isFriends
+  $('#friendsBtn').ariaPressed = isFriends
+  $('nav').classList.toggle('friends', isFriends)
+  if (!dressing && !isFriends && !grid.children.length) {
     catalog.scrollTop = 0
-    render(next === 'favorites')
+    render()
   }
+  if (isFriends) refreshFriends()
 }
 function back() {
   if (history.state?.from != null) history.back()
@@ -284,7 +288,7 @@ const current = () => location.hash.slice(1)
 addEventListener('popstate', () => navigate(current()))
 $('#back').onclick = back
 $('#all').onclick = () => go('')
-$('#fav').onclick = () => go('favorites')
+$('#friendsBtn').onclick = () => go('friends')
 $('#hanger').onclick = () => go('wardrobe')
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || e.defaultPrevented) return
@@ -1257,8 +1261,321 @@ account = createAccountClient({
   },
 })
 
-account.watch(() => renderAccountUi())
+account.watch(() => {
+  renderAccountUi()
+  scheduleAvatarUpload()
+})
 account.init()
+
+// Friends & 256px WebP Avatar System
+let friendsState = { friends: [], incoming: [], outgoing: [] }
+let friendsSubTab = 'list'
+let friendsSearchResults = []
+let searchTimer = null
+let avatarTimer = null
+let lastAvatarSig = ''
+
+function scheduleAvatarUpload(force = false) {
+  const st = account.getState()
+  if (!st.token || !st.account?.id) return
+  const sig = JSON.stringify(shop.outfit)
+  if (!force && sig === lastAvatarSig) return
+  clearTimeout(avatarTimer)
+  avatarTimer = setTimeout(async () => {
+    try {
+      const { captureAvatarWebp } = await import('./stage.js')
+      const blob = await captureAvatarWebp(0.74)
+      if (blob) {
+        const res = await account.uploadAvatar(blob)
+        if (res?.ok) lastAvatarSig = sig
+      }
+    } catch {
+      // Ignore avatar capture errors in headless/no-webgl environments.
+    }
+  }, 1100)
+}
+
+shop.watch(() => {
+  if (!shop.fitting) scheduleAvatarUpload()
+})
+
+function avatarNode(id, avatarAt) {
+  const wrap = document.createElement('div')
+  wrap.className = 'friend-avatar'
+  if (avatarAt) {
+    const img = document.createElement('img')
+    img.loading = 'lazy'
+    img.alt = ''
+    img.src = `${SERVER_URL}/account/avatar/${encodeURIComponent(id)}?v=${avatarAt}`
+    img.onerror = () => {
+      wrap.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.2" r="3.8"/><path d="M5 19.6c1.2-3.5 3.9-5.1 7-5.1s5.8 1.6 7 5.1"/></svg>`
+    }
+    wrap.append(img)
+  } else {
+    wrap.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8.2" r="3.8"/><path d="M5 19.6c1.2-3.5 3.9-5.1 7-5.1s5.8 1.6 7 5.1"/></svg>`
+  }
+  return wrap
+}
+
+function updateFriendBadges() {
+  const hasIncoming = (friendsState.incoming?.length || 0) > 0
+  const navDot = $('#friendsBtn .nav-dot')
+  const reqDot = $('#frTabReqs .req-dot')
+  if (navDot) navDot.hidden = !hasIncoming
+  if (reqDot) reqDot.hidden = !hasIncoming
+}
+
+function renderFriendsView() {
+  updateFriendBadges()
+  const searchEl = $('#friendsSearchResults')
+  const listEl = $('#friendsList')
+  const reqsEl = $('#friendsRequests')
+  const q = $('#friendSearch')?.value.trim() || ''
+
+  $('#frTabList').setAttribute('aria-selected', String(friendsSubTab === 'list'))
+  $('#frTabReqs').setAttribute('aria-selected', String(friendsSubTab === 'reqs'))
+
+  if (q) {
+    searchEl.hidden = false
+    listEl.hidden = true
+    reqsEl.hidden = true
+    searchEl.replaceChildren()
+    if (!friendsSearchResults.length) {
+      searchEl.innerHTML = `<p class="friends-empty">${t('Никого не найдено')}</p>`
+      return
+    }
+    for (const u of friendsSearchResults) {
+      const card = document.createElement('div')
+      card.className = 'friend-card'
+      card.append(avatarNode(u.id, u.avatarAt))
+      const info = document.createElement('div')
+      info.className = 'friend-info'
+      const name = document.createElement('div')
+      name.className = 'friend-name'
+      name.textContent = u.nickname
+      if (u.verified) name.append(catBadge())
+      info.append(name)
+      card.append(info)
+
+      const actions = document.createElement('div')
+      actions.className = 'friend-actions'
+      const btn = document.createElement('button')
+      if (u.relation === 'friend') {
+        btn.textContent = t('Друзья')
+        btn.disabled = true
+      } else if (u.relation === 'pending_out') {
+        btn.textContent = t('Ожидание')
+        btn.disabled = true
+      } else if (u.relation === 'pending_in') {
+        btn.className = 'primary'
+        btn.textContent = t('Принять')
+        btn.onclick = async () => {
+          btn.disabled = true
+          await account.friendsRespond(u.id, 'accept')
+          u.relation = 'friend'
+          await refreshFriends()
+        }
+      } else {
+        btn.className = 'primary'
+        btn.textContent = t('Добавить')
+        btn.onclick = async () => {
+          btn.disabled = true
+          const res = await account.friendsRequest(u.id).catch(() => null)
+          u.relation = res?.relation || 'pending_out'
+          btn.textContent =
+            u.relation === 'friend' ? t('Друзья') : t('Ожидание')
+          btn.className = ''
+          refreshFriends()
+        }
+      }
+      actions.append(btn)
+      card.append(actions)
+      searchEl.append(card)
+    }
+    return
+  }
+
+  searchEl.hidden = true
+  listEl.hidden = friendsSubTab !== 'list'
+  reqsEl.hidden = friendsSubTab !== 'reqs'
+
+  // Render friends list
+  listEl.replaceChildren()
+  if (!friendsState.friends.length) {
+    listEl.innerHTML = `<p class="friends-empty">${t('Пока нет друзей. Найдите игроков через поиск сверху!')}</p>`
+  } else {
+    for (const f of friendsState.friends) {
+      const card = document.createElement('div')
+      card.className = 'friend-card'
+      card.append(avatarNode(f.id, f.avatarAt))
+      const info = document.createElement('div')
+      info.className = 'friend-info'
+      const name = document.createElement('div')
+      name.className = 'friend-name'
+      name.textContent = f.nickname
+      if (f.verified) name.append(catBadge())
+      const status = document.createElement('div')
+      status.className = `friend-status ${f.online ? 'playing' : ''}`
+      status.textContent = f.online
+        ? f.game
+          ? `${t('Играет в')} ${f.game}`
+          : t('В сети')
+        : t('Не в сети')
+      info.append(name, status)
+      card.append(info)
+
+      const actions = document.createElement('div')
+      actions.className = 'friend-actions'
+      if (f.online && f.room) {
+        const joinBtn = document.createElement('button')
+        joinBtn.className = 'join'
+        joinBtn.disabled = !f.canJoin
+        joinBtn.textContent = f.canJoin
+          ? t('Присоединиться')
+          : t('Комната заполнена')
+        joinBtn.onclick = () => {
+          const u = new URL(location.href)
+          u.searchParams.set('room', f.room)
+          history.replaceState(history.state, '', u.pathname + u.search + u.hash)
+          go('play')
+        }
+        actions.append(joinBtn)
+      }
+      const rmBtn = document.createElement('button')
+      rmBtn.className = 'danger'
+      rmBtn.textContent = t('Удалить')
+      rmBtn.onclick = async () => {
+        rmBtn.disabled = true
+        await account.friendsRemove(f.id).catch(() => {})
+        await refreshFriends()
+      }
+      actions.append(rmBtn)
+      card.append(actions)
+      listEl.append(card)
+    }
+  }
+
+  // Render requests list
+  reqsEl.replaceChildren()
+  if (!friendsState.incoming.length && !friendsState.outgoing.length) {
+    reqsEl.innerHTML = `<p class="friends-empty">${t('Нет входящих запросов в друзья.')}</p>`
+    return
+  }
+  if (friendsState.incoming.length) {
+    const lbl = document.createElement('div')
+    lbl.className = 'friends-section-label'
+    lbl.textContent = t('Входящие запросы')
+    reqsEl.append(lbl)
+    for (const r of friendsState.incoming) {
+      const card = document.createElement('div')
+      card.className = 'friend-card'
+      card.append(avatarNode(r.id, r.avatarAt))
+      const info = document.createElement('div')
+      info.className = 'friend-info'
+      const name = document.createElement('div')
+      name.className = 'friend-name'
+      name.textContent = r.nickname
+      if (r.verified) name.append(catBadge())
+      info.append(name)
+      card.append(info)
+
+      const actions = document.createElement('div')
+      actions.className = 'friend-actions'
+      const acc = document.createElement('button')
+      acc.className = 'primary'
+      acc.textContent = t('Принять')
+      acc.onclick = async () => {
+        acc.disabled = true
+        await account.friendsRespond(r.id, 'accept').catch(() => {})
+        await refreshFriends()
+      }
+      const dec = document.createElement('button')
+      dec.className = 'danger'
+      dec.textContent = t('Отклонить')
+      dec.onclick = async () => {
+        dec.disabled = true
+        await account.friendsRespond(r.id, 'decline').catch(() => {})
+        await refreshFriends()
+      }
+      actions.append(acc, dec)
+      card.append(actions)
+      reqsEl.append(card)
+    }
+  }
+  if (friendsState.outgoing.length) {
+    const lbl = document.createElement('div')
+    lbl.className = 'friends-section-label'
+    lbl.textContent = t('Исходящие запросы')
+    reqsEl.append(lbl)
+    for (const r of friendsState.outgoing) {
+      const card = document.createElement('div')
+      card.className = 'friend-card'
+      card.append(avatarNode(r.id, r.avatarAt))
+      const info = document.createElement('div')
+      info.className = 'friend-info'
+      const name = document.createElement('div')
+      name.className = 'friend-name'
+      name.textContent = r.nickname
+      if (r.verified) name.append(catBadge())
+      info.append(name)
+      card.append(info)
+
+      const actions = document.createElement('div')
+      actions.className = 'friend-actions'
+      const cancel = document.createElement('button')
+      cancel.textContent = t('Ожидание')
+      cancel.onclick = async () => {
+        cancel.disabled = true
+        await account.friendsRemove(r.id).catch(() => {})
+        await refreshFriends()
+      }
+      actions.append(cancel)
+      card.append(actions)
+      reqsEl.append(card)
+    }
+  }
+}
+
+async function refreshFriends() {
+  try {
+    friendsState = await account.friendsList()
+  } catch {
+    // Ignore offline errors.
+  }
+  updateFriendBadges()
+  if (route === 'friends') renderFriendsView()
+}
+
+$('#frTabList').onclick = () => {
+  friendsSubTab = 'list'
+  renderFriendsView()
+}
+$('#frTabReqs').onclick = () => {
+  friendsSubTab = 'reqs'
+  renderFriendsView()
+}
+$('#friendSearch').oninput = (e) => {
+  const q = e.target.value.trim()
+  clearTimeout(searchTimer)
+  if (!q) {
+    friendsSearchResults = []
+    renderFriendsView()
+    return
+  }
+  searchTimer = setTimeout(async () => {
+    try {
+      const res = await account.friendsSearch(q)
+      friendsSearchResults = res.results || []
+    } catch {
+      friendsSearchResults = []
+    }
+    renderFriendsView()
+  }, 240)
+}
+
+setInterval(() => {
+  if (!document.hidden && route !== 'play') refreshFriends()
+}, 15000)
 
 $('#googleSignIn').onclick = () => {
   if (googleBusy) return

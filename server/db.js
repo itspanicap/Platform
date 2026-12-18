@@ -105,6 +105,25 @@ CREATE TABLE IF NOT EXISTS transfer_codes (
 
 CREATE INDEX IF NOT EXISTS idx_transfer_codes_account
   ON transfer_codes (account_id);
+
+CREATE TABLE IF NOT EXISTS friendships (
+  requester_id UUID NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  addressee_id UUID NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (requester_id, addressee_id),
+  CHECK (requester_id <> addressee_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_friendships_addressee
+  ON friendships (addressee_id, status);
+
+CREATE TABLE IF NOT EXISTS account_avatars (
+  account_id UUID PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+  data BYTEA NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
 `
 
 export function isDbConfigured() {

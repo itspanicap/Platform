@@ -203,7 +203,13 @@ async function main() {
           for (const env of envs) {
             const relDir = `/opt/bopiko-server/releases/${env}/${buildId}`
             await execRemote(conn, `mkdir -p ${relDir}`)
-            for (const file of ['worker.js', 'moderation.js', 'db.js', 'auth.js']) {
+            for (const file of [
+              'worker.js',
+              'friends.js',
+              'moderation.js',
+              'db.js',
+              'auth.js',
+            ]) {
               await uploadFile(
                 sftp,
                 path.join(SERVER_SRC, file),

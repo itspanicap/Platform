@@ -8,6 +8,7 @@ import {
 } from './moderation.js'
 import { createAuthHandler, resolveSessionToken } from './auth.js'
 import { ensureDb } from './db.js'
+import { createFriendsHandler } from './friends.js'
 
 const PORT = parseInt(process.env.PORT || '4300', 10)
 const HOST = process.env.HOST || '127.0.0.1'
@@ -190,6 +191,24 @@ function checkIpRate(ip) {
 }
 
 const handleAuth = createAuthHandler({ env: BOPIKO_ENV, readBody })
+const accountPresence = new Map()
+const handleFriends = createFriendsHandler({
+  env: BOPIKO_ENV,
+  readBody,
+  getPresence(accountId) {
+    const p = accountPresence.get(accountId)
+    if (!p) return null
+    return {
+      game: p.game,
+      room: p.room,
+      canJoin: p.getCount() < ROOM_CAPACITY,
+    }
+  },
+  notifyAccount(accountId, payload) {
+    const ws = activeAccountSockets.get(accountId)
+    if (ws && ws.readyState === 1) sendJson(ws, payload)
+  },
+})
 ensureDb().catch(() => {})
 
 const server = http.createServer(async (req, res) => {
@@ -197,6 +216,7 @@ const server = http.createServer(async (req, res) => {
   const pathname = url.pathname
 
   if (await handleAuth(req, res, pathname)) return
+  if (await handleFriends(req, res, pathname, url)) return
 
   res.setHeader('Content-Type', 'application/json; charset=utf-8')
   res.setHeader('Cache-Control', 'no-store')
@@ -391,6 +411,13 @@ wss.on('connection', (ws) => {
       }
 
       roomPlayers.set(id, player)
+      if (accountId) {
+        accountPresence.set(accountId, {
+          game: 'Lake Park',
+          room: roomId,
+          getCount: () => roomPlayers.size,
+        })
+      }
       sendJson(ws, {
         type: 'welcome',
         id,
@@ -467,6 +494,7 @@ wss.on('connection', (ws) => {
     clearTimeout(helloTimeout)
     if (player?.accountId && activeAccountSockets.get(player.accountId) === ws) {
       activeAccountSockets.delete(player.accountId)
+      accountPresence.delete(player.accountId)
     }
     if (!player || !roomPlayers) return
     roomPlayers.delete(player.id)

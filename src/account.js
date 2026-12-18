@@ -491,11 +491,72 @@ export function createAccountClient({ applySave, collectLocalSave }) {
     }
   }
 
+  async function uploadAvatar(blob) {
+    if (!state.token || !blob) return null
+    try {
+      const res = await fetch(api('account/avatar'), {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${state.token}`,
+          'Content-Type': 'image/webp',
+        },
+        body: blob,
+        signal: AbortSignal.timeout(8000),
+      })
+      if (!res.ok) return null
+      return await res.json().catch(() => null)
+    } catch {
+      return null
+    }
+  }
+
+  async function friendsList() {
+    if (!state.token) return { friends: [], incoming: [], outgoing: [] }
+    return reqJson('friends/list', { token: state.token })
+  }
+
+  async function friendsSearch(q) {
+    if (!state.token || !q.trim()) return { results: [] }
+    return reqJson(`friends/search?q=${encodeURIComponent(q.trim())}`, {
+      token: state.token,
+    })
+  }
+
+  async function friendsRequest(targetId) {
+    return reqJson('friends/request', {
+      method: 'POST',
+      token: state.token,
+      body: { targetId },
+    })
+  }
+
+  async function friendsRespond(requesterId, action) {
+    return reqJson('friends/respond', {
+      method: 'POST',
+      token: state.token,
+      body: { requesterId, action },
+    })
+  }
+
+  async function friendsRemove(targetId) {
+    return reqJson('friends/remove', {
+      method: 'POST',
+      token: state.token,
+      body: { targetId },
+    })
+  }
+
   return {
     init,
     refreshSave,
     scheduleSave,
     pushSaveNow,
+    uploadAvatar,
+    friendsList,
+    friendsSearch,
+    friendsRequest,
+    friendsRespond,
+    friendsRemove,
     signInGoogle,
     signInCrazyGames,
     signOut,
