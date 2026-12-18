@@ -148,8 +148,13 @@ export function controls(canvas) {
     if (
       e.pointerType === 'mouse' &&
       matchMedia('(hover: hover) and (pointer: fine)').matches
-    )
+    ) {
+      if (camPointer !== null) return
+      camPointer = e.pointerId
+      camLastY = y
+      canvas.setPointerCapture(camPointer)
       return
+    }
     if (split && x > view.width / 2) {
       if (camPointer !== null) return
       camPointer = e.pointerId
