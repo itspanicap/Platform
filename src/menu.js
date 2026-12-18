@@ -1229,10 +1229,22 @@ account = createAccountClient({
       sendName(save.nickname, save.verifiedToken || '')
     }
     if (Array.isArray(save.favorites)) {
-      liked.clear()
-      for (const id of save.favorites) liked.add(id)
-      localStorage.setItem('deck-stars', JSON.stringify([...liked]))
-      render($('#fav').ariaPressed === 'true')
+      const nextFavs = new Set(save.favorites)
+      const sameFavs =
+        nextFavs.size === liked.size && [...nextFavs].every((id) => liked.has(id))
+      if (!sameFavs) {
+        liked.clear()
+        for (const id of nextFavs) liked.add(id)
+        localStorage.setItem('deck-stars', JSON.stringify([...liked]))
+        const inFavs = $('#fav').ariaPressed === 'true'
+        if (inFavs || !grid.children.length) {
+          render(inFavs)
+        } else {
+          grid.querySelectorAll('.like').forEach((btn, idx) => {
+            btn.ariaPressed = liked.has(idx)
+          })
+        }
+      }
     }
     shop.replace({
       balance: save.balance,
