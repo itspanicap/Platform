@@ -168,6 +168,37 @@ function go(next) {
   )
   navigate(next)
 }
+addEventListener('vite:preloadError', (e) => {
+  e.preventDefault()
+  const url = new URL(location.href)
+  url.searchParams.set('v', String(Date.now()))
+  if (route === 'play') url.hash = 'play'
+  location.replace(url.href)
+})
+async function loadGameModule() {
+  try {
+    return await import('./lake.js')
+  } catch (err) {
+    try {
+      const res = await fetch(location.pathname, { cache: 'no-store' })
+      if (res.ok) {
+        const url = new URL(location.href)
+        url.searchParams.set('v', String(Date.now()))
+        url.hash = 'play'
+        location.replace(url.href)
+        return null
+      }
+    } catch {
+      // Offline — fall through to single retry.
+    }
+    await delay(250)
+    try {
+      return await import('./lake.js')
+    } catch {
+      throw err
+    }
+  }
+}
 async function navigate(next) {
   const ticket = ++transition
   const previous = route
@@ -184,13 +215,8 @@ async function navigate(next) {
     if (ticket !== transition) return
     try {
       if (next === 'play') {
-        try {
-          moduleGame = await import('./lake.js')
-        } catch {
-          await delay(250)
-          moduleGame = await import('./lake.js')
-        }
-        if (ticket !== transition) return
+        moduleGame = await loadGameModule()
+        if (!moduleGame || ticket !== transition) return
         game.hidden = false
         lobby.hidden = true
         const ready = moduleGame.setPlaying(true, { silentConnect: true })
