@@ -596,8 +596,13 @@ const heroBubbleState = { world: null, tilt: 0 }
 
 function render(dt = 0) {
   const u = clamp(camTilt, 0, 1)
+  const fov = baseFov + 16 * (1 - u)
+  if (Math.abs(camera.fov - fov) > 0.01) {
+    camera.fov = fov
+    camera.updateProjectionMatrix()
+  }
   const pitch = CAM_MIN_PITCH + (CAM_MAX_PITCH - CAM_MIN_PITCH) * u
-  const dist = distance * (0.58 + 0.42 * u ** 0.85)
+  const dist = distance * (0.39 + 0.61 * u ** 0.85)
   const pivotY = 1.08 - 0.36 * u
   pivot.set(camX, pivotY, camZ)
   camera.position.set(
