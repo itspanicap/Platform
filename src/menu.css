@@ -855,10 +855,11 @@ nav,
 #catalog,
 #closet,
 #friendsView,
+.account-body,
 #messages {
   touch-action: none;
 }
-:is(#catalog, #closet, #friendsView, #messages) > * {
+:is(#catalog, #closet, #friendsView, .account-body, #messages) > * {
   translate: 0 var(--pull, 0);
 }
 #lobby #nick {
@@ -1395,6 +1396,32 @@ nav,
   display: flex;
   flex-direction: column;
 }
+#accountPage {
+  max-height: min(82cqh, calc(88dvh - 3.2em));
+}
+.account-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  padding-right: 0.32em;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff38 transparent;
+}
+.account-body::-webkit-scrollbar {
+  width: 4px;
+}
+.account-body::-webkit-scrollbar-track {
+  background: transparent;
+}
+.account-body::-webkit-scrollbar-thumb {
+  background: #ffffff38;
+  border-radius: 999px;
+}
+#preferences #accountDone {
+  flex: none;
+}
 #profile #languageBack,
 #profile #accountBack {
   position: absolute;
@@ -1694,6 +1721,54 @@ nav,
   color: white;
   padding: 0.52em 0.82em;
   font-size: 0.8em;
+}
+#profile #transferForm.kb-open {
+  position: fixed;
+  z-index: 40;
+  left: calc(var(--x) + 6px);
+  top: calc(var(--y) + var(--vh) - 50px);
+  width: calc(var(--vw) - 12px);
+  height: 56px;
+  margin: 0;
+  padding: 0 0.45em 0 0.9em;
+  background: #212124;
+  border-radius: 999px;
+  corner-shape: round;
+  box-shadow: 0 10px 30px #0008;
+  translate: none !important;
+  transform: none !important;
+}
+#profile #transferForm.kb-open #transferInput {
+  font-size: max(16px, 1em);
+  border: none;
+  background: transparent;
+  padding: 0;
+}
+#profile #transferForm.kb-open #transferRedeem {
+  border-radius: 999px;
+  corner-shape: round;
+  height: 42px;
+  padding: 0 1.15em;
+}
+@media (pointer: coarse) {
+  #profile #transferInput {
+    font-size: max(16px, 0.86em);
+  }
+}
+#profile.transfer-kb dialog,
+#profile.transfer-kb #preferences,
+#profile.transfer-kb #accountPage {
+  will-change: auto !important;
+  transform: none !important;
+  overflow: visible !important;
+}
+#transferVeil {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  background: #09090b99;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 }
 #transferStatus {
   margin: 0;

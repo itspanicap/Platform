@@ -100,6 +100,7 @@ const resetCatalog = scrollPane(catalog)
 const closet = $('#closet')
 const resetCloset = scrollPane(closet)
 const resetFriends = scrollPane($('#friendsView'))
+const resetAccountBody = scrollPane($('.account-body'))
 grid.addEventListener('contextmenu', (event) => event.preventDefault())
 let onlineTimer
 function refreshOnlineCounts() {
@@ -659,6 +660,7 @@ function expandAccount(open, animate = true) {
   settingsPage.inert = open || !languagePage.inert
   if (open) {
     renderAccountUi()
+    resetAccountBody()
     if (!accountStandalone) $('#accountBack').focus({ preventScroll: true })
   }
   accountButton.ariaExpanded = open
@@ -1749,7 +1751,40 @@ $('#transferInput').oninput = (e) => {
   setTransferFeedback('')
 }
 
+const transferBox = $('#transferForm')
+const transferInputEl = $('#transferInput')
+const transferVeil = $('#transferVeil')
+const fitTransfer = watchEditor(transferBox, (_w, room) => {
+  const active = document.activeElement === transferInputEl
+  const vv = window.visualViewport
+  const shrunk = vv ? vv.height < window.innerHeight * 0.85 : false
+  const kb = active && navigator.maxTouchPoints > 0 && (room < 340 || shrunk)
+  transferBox.classList.toggle('kb-open', kb)
+  panel.classList.toggle('transfer-kb', kb)
+  if (transferVeil) transferVeil.hidden = !kb
+  resetViewportScroll()
+})
+if (transferVeil) {
+  transferVeil.onclick = () => transferInputEl.blur()
+}
+transferBox.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('button') && document.activeElement === transferInputEl)
+    e.preventDefault()
+})
+transferInputEl.onfocus = () => {
+  fitTransfer()
+  requestAnimationFrame(resetViewportScroll)
+}
+transferInputEl.onblur = () => {
+  transferBox.classList.remove('kb-open')
+  panel.classList.remove('transfer-kb')
+  if (transferVeil) transferVeil.hidden = true
+  resetViewportScroll()
+  setTimeout(resetViewportScroll, 60)
+  setTimeout(resetViewportScroll, 220)
+}
 $('#transferForm').onsubmit = async (e) => {
+  if (navigator.maxTouchPoints) transferInputEl.blur()
   e.preventDefault()
   const code = $('#transferInput').value.trim()
   if (code.replace(/[^A-Z0-9]/gi, '').length !== 8) {
