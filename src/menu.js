@@ -112,6 +112,69 @@ function refreshOnlineCounts() {
       for (const el of badges) el.textContent = label
     })
 }
+function flipReorder(container, orderedNodes) {
+  const before = new Map()
+  for (const el of orderedNodes) before.set(el, el.getBoundingClientRect())
+  for (const el of orderedNodes) container.append(el)
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  for (const el of orderedNodes) {
+    const a = before.get(el)
+    const b = el.getBoundingClientRect()
+    const dx = a.left - b.left
+    const dy = a.top - b.top
+    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+      el.animate(
+        [
+          { transform: `translate(${dx}px, ${dy}px)` },
+          { transform: 'none' },
+        ],
+        { duration: 360, easing: 'cubic-bezier(0.18, 0.83, 0.22, 1)' },
+      )
+    }
+  }
+}
+function flipBoxToggle(el, apply) {
+  const before = el.getBoundingClientRect()
+  apply()
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const after = el.getBoundingClientRect()
+  if (!before.width || !after.width) return
+  const dx = before.left - after.left
+  const dy = before.top - after.top
+  const sx = before.width / after.width
+  const sy = before.height / after.height
+  if (
+    Math.abs(dx) > 1 ||
+    Math.abs(dy) > 1 ||
+    Math.abs(sx - 1) > 0.02 ||
+    Math.abs(sy - 1) > 0.02
+  ) {
+    el.animate(
+      [
+        {
+          transformOrigin: 'top left',
+          transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`,
+        },
+        { transformOrigin: 'top left', transform: 'none' },
+      ],
+      { duration: 280, easing: 'cubic-bezier(0.18, 0.83, 0.22, 1)' },
+    )
+  }
+}
+function reorderGames() {
+  const cards = [...grid.children]
+  cards.sort((a, b) => {
+    const ia = Number(a.dataset.idx)
+    const ib = Number(b.dataset.idx)
+    return Number(liked.has(ib)) - Number(liked.has(ia)) || ia - ib
+  })
+  for (const card of cards) {
+    const i = Number(card.dataset.idx)
+    card.classList.toggle('pinned', liked.has(i))
+    card.lastChild.ariaPressed = liked.has(i)
+  }
+  flipReorder(grid, cards)
+}
 function render() {
   resetCatalog()
   $('#all').ariaPressed = route !== 'friends'
@@ -119,6 +182,10 @@ function render() {
   $('nav').classList.toggle('friends', route === 'friends')
   $('h1').textContent = t('Все игры')
   $('h1').dataset.count = games.length
+  if (grid.children.length === games.length) {
+    reorderGames()
+    return
+  }
   grid.replaceChildren()
   const order = games
     .map((_, i) => i)
@@ -126,6 +193,7 @@ function render() {
   order.forEach((i) => {
     const [title] = games[i]
     const card = document.createElement('article')
+    card.dataset.idx = String(i)
     card.classList.toggle('pinned', liked.has(i))
     card.style.setProperty('--delay', grid.childElementCount * 55 + 'ms')
     card.innerHTML = `<button tabindex="-1" class="game"><div class="cover"><span class="art" style="background-image:url(./lake.png)"></span>${icon('play')}</div><strong>${title}</strong><small>…</small></button><button tabindex="-1" class="like" aria-label="${t('В избранное')} — ${title}" aria-pressed="${liked.has(i)}">${icon('heart')}</button>`
@@ -139,13 +207,12 @@ function render() {
         return
       go('play')
     }
-    card.lastChild.onclick = (e) => {
+    card.lastChild.onclick = () => {
       if (liked.has(i)) liked.delete(i)
       else liked.add(i)
       localStorage.setItem('deck-stars', JSON.stringify([...liked]))
-      e.currentTarget.ariaPressed = liked.has(i)
       account?.scheduleSave()
-      render()
+      reorderGames()
     }
     grid.append(card)
   })
@@ -751,9 +818,21 @@ $('#accountQuick').onclick = () => showPanel('account')
 $('#settings').onclick = () => showPanel('settings')
 $('#settingsDone').onclick = () => closeProfile()
 $('#accountDone').onclick = () => closeProfile()
+const NICK_WORDS = ['Meow', 'Kitten', 'Fox', 'Lynx', 'Puma', 'Neko', 'Mochi', 'Boba', 'Cloud', 'Pixel']
+function getOrCreateNick() {
+  let stored = localStorage.getItem('deck-name')
+  if (!stored || stored === 'Player_01') {
+    stored =
+      NICK_WORDS[Math.floor(Math.random() * NICK_WORDS.length)] +
+      '_' +
+      Math.floor(1000 + Math.random() * 9000)
+    localStorage.setItem('deck-name', stored)
+  }
+  return stored
+}
 const name = $('#nick span'),
   input = $('#profile form input')
-name.textContent = localStorage.getItem('deck-name') || 'Player_01'
+name.textContent = getOrCreateNick()
 function syncNickBadge() {
   const nickBtn = $('#nick')
   nickBtn.querySelector('.verified-cat')?.remove()
@@ -1250,7 +1329,7 @@ function renderAccountUi() {
 account = createAccountClient({
   collectLocalSave() {
     return {
-      nickname: localStorage.getItem('deck-name') || 'Player_01',
+      nickname: getOrCreateNick(),
       favorites: [...liked],
     }
   },
@@ -1312,6 +1391,7 @@ let friendsSubTab = 'list'
 let friendsSearchResults = []
 let lastFriendsSig = ''
 let lastFriendsIdsSig = ''
+let lastSearchSig = ''
 let lastReqsSig = ''
 let animateFriendsOnce = true
 let animateReqsOnce = true
@@ -1389,6 +1469,9 @@ function renderFriendsView() {
     searchEl.hidden = false
     listEl.hidden = true
     reqsEl.hidden = true
+    const nextSearchSig = q + '|' + JSON.stringify(friendsSearchResults)
+    if (nextSearchSig === lastSearchSig) return
+    lastSearchSig = nextSearchSig
     searchEl.replaceChildren()
     if (!friendsSearchResults.length) {
       searchEl.innerHTML = `<p class="friends-empty">${t('Никого не найдено')}</p>`
@@ -1447,28 +1530,42 @@ function renderFriendsView() {
     return
   }
 
+  lastSearchSig = ''
   searchEl.hidden = true
   listEl.hidden = friendsSubTab !== 'list'
   reqsEl.hidden = friendsSubTab !== 'reqs'
 
-  // Render friends list (update status/join in-place unless opening tab or friend IDs changed)
-  const nextFriendsSig = JSON.stringify(friendsState.friends)
-  const nextFriendsIdsSig = friendsState.friends.map((f) => f.id).join(',')
-  const shouldRebuildFriends =
-    animateFriendsOnce ||
-    nextFriendsIdsSig !== lastFriendsIdsSig ||
-    !listEl.children.length
-  if (shouldRebuildFriends) {
-    const withAnim = animateFriendsOnce || nextFriendsIdsSig !== lastFriendsIdsSig
+  const sortedFriends = [...friendsState.friends].sort(
+    (a, b) =>
+      Number(Boolean(b.online)) - Number(Boolean(a.online)) ||
+      Number(Boolean(b.game)) - Number(Boolean(a.game)) ||
+      a.nickname.localeCompare(b.nickname),
+  )
+
+  // Render friends list (FLIP reorder & update in-place unless opening tab or friend set changed)
+  const nextFriendsSig = JSON.stringify(sortedFriends)
+  const nextFriendsIdsSig = sortedFriends.map((f) => f.id).join(',')
+  const existingMap = new Map(
+    [...listEl.children]
+      .filter((c) => c.dataset?.id)
+      .map((c) => [c.dataset.id, c]),
+  )
+  const sameFriendSet =
+    sortedFriends.length === existingMap.size &&
+    sortedFriends.length > 0 &&
+    sortedFriends.every((f) => existingMap.has(f.id))
+
+  if (!sameFriendSet || animateFriendsOnce) {
+    const withAnim = animateFriendsOnce || !sameFriendSet
     animateFriendsOnce = false
     lastFriendsSig = nextFriendsSig
     lastFriendsIdsSig = nextFriendsIdsSig
     listEl.replaceChildren()
-    if (!friendsState.friends.length) {
+    if (!sortedFriends.length) {
       listEl.innerHTML = `<p class="friends-empty">${t('Пока нет друзей. Найдите игроков через поиск сверху!')}</p>`
     } else {
-      for (let i = 0; i < friendsState.friends.length; i++) {
-        const f = friendsState.friends[i]
+      for (let i = 0; i < sortedFriends.length; i++) {
+        const f = sortedFriends[i]
         const card = document.createElement('div')
         card.className = withAnim ? 'friend-card enter' : 'friend-card'
         card.dataset.id = f.id
@@ -1530,8 +1627,10 @@ function renderFriendsView() {
     }
   } else if (nextFriendsSig !== lastFriendsSig) {
     lastFriendsSig = nextFriendsSig
-    for (const f of friendsState.friends) {
-      const card = [...listEl.children].find((c) => c.dataset.id === f.id)
+    const orderChanged = nextFriendsIdsSig !== lastFriendsIdsSig
+    lastFriendsIdsSig = nextFriendsIdsSig
+    for (const f of sortedFriends) {
+      const card = existingMap.get(f.id)
       if (!card) continue
       const status = card.querySelector('.friend-status')
       if (status) {
@@ -1568,6 +1667,12 @@ function renderFriendsView() {
       } else if (joinBtn) {
         joinBtn.remove()
       }
+    }
+    if (orderChanged) {
+      flipReorder(
+        listEl,
+        sortedFriends.map((f) => existingMap.get(f.id)).filter(Boolean),
+      )
     }
   }
 
@@ -1707,12 +1812,14 @@ function resetViewportScroll() {
   document.body.scrollTop = 0
   $('#app').scrollTop = 0
 }
-const fitSearch = watchEditor(searchBox, (_w, room) => {
+const fitSearch = watchEditor(searchBox, (w, room) => {
   const active = document.activeElement === searchInput
   const vv = window.visualViewport
   const shrunk = vv ? vv.height < window.innerHeight * 0.85 : false
-  const kb = active && navigator.maxTouchPoints > 0 && (room < 340 || shrunk)
-  searchBox.classList.toggle('kb-open', kb)
+  const kb = active && navigator.maxTouchPoints > 0 && (room < 340 || w < 640 || shrunk)
+  if (searchBox.classList.contains('kb-open') !== kb) {
+    flipBoxToggle(searchBox, () => searchBox.classList.toggle('kb-open', kb))
+  }
   if (searchVeil) searchVeil.hidden = !kb
   resetViewportScroll()
 })
@@ -1868,13 +1975,17 @@ $('#transferInput').oninput = (e) => {
 const transferBox = $('#transferForm')
 const transferInputEl = $('#transferInput')
 const transferVeil = $('#transferVeil')
-const fitTransfer = watchEditor(transferBox, (_w, room) => {
+const fitTransfer = watchEditor(transferBox, (w, room) => {
   const active = document.activeElement === transferInputEl
   const vv = window.visualViewport
   const shrunk = vv ? vv.height < window.innerHeight * 0.85 : false
-  const kb = active && navigator.maxTouchPoints > 0 && (room < 340 || shrunk)
-  transferBox.classList.toggle('kb-open', kb)
-  panel.classList.toggle('transfer-kb', kb)
+  const kb = active && navigator.maxTouchPoints > 0 && (room < 340 || w < 640 || shrunk)
+  if (transferBox.classList.contains('kb-open') !== kb) {
+    flipBoxToggle(transferBox, () => {
+      transferBox.classList.toggle('kb-open', kb)
+      panel.classList.toggle('transfer-kb', kb)
+    })
+  }
   if (transferVeil) transferVeil.hidden = !kb
   resetViewportScroll()
 })

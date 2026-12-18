@@ -152,6 +152,18 @@ export async function ensureDb() {
   if (!initPromise) {
     initPromise = p
       .query(SCHEMA_SQL)
+      .then(() =>
+        p
+          .query(
+            `DELETE FROM accounts a
+             USING account_saves s
+             WHERE s.account_id = a.id
+               AND s.nickname = 'Player_01'
+               AND NOT EXISTS (SELECT 1 FROM account_providers p WHERE p.account_id = a.id)
+               AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.requester_id = a.id OR f.addressee_id = a.id)`,
+          )
+          .catch(() => {}),
+      )
       .then(() => true)
       .catch((err) => {
         console.error('[DB] Schema init failed:', err.message)

@@ -203,6 +203,7 @@ export function createFriendsHandler({
            OR (f.addressee_id = $1 AND f.requester_id = s.account_id)
          WHERE s.env = $2
            AND s.account_id <> $1
+           AND s.nickname <> 'Player_01'
            AND s.nickname ILIKE $3 ESCAPE '\\'
          ORDER BY s.updated_at DESC
          LIMIT 20`,

@@ -226,9 +226,27 @@ export function sanitizeOutfitData(raw) {
   return out
 }
 
+const NICK_WORDS = [
+  'Meow',
+  'Kitten',
+  'Fox',
+  'Lynx',
+  'Puma',
+  'Neko',
+  'Mochi',
+  'Boba',
+  'Cloud',
+  'Pixel',
+]
+export function randomNickname() {
+  const word = NICK_WORDS[crypto.randomInt(NICK_WORDS.length)]
+  const num = crypto.randomInt(1000, 10000)
+  return `${word}_${num}`
+}
+
 export function sanitizeSave(raw, existing = null) {
   const base = existing || {
-    nickname: 'Player_01',
+    nickname: randomNickname(),
     verified: false,
     balance: 10,
     nextAd: 0,
@@ -325,7 +343,7 @@ function generateTransferCode() {
 function rowToSave(row) {
   const verified = Boolean(row.verified)
   return {
-    nickname: row.nickname || 'Player_01',
+    nickname: row.nickname || randomNickname(),
     verified,
     verifiedToken: verified && row.nickname === 'Nodey' ? signVerified('Nodey') : '',
     balance: Number(row.balance) || 0,
@@ -884,7 +902,7 @@ export function createAuthHandler({ env, readBody }) {
           const token = await createSession(client, accountId, env)
           const initialSave =
             !linked && body.save
-              ? { ...body.save, nickname: body.save.nickname || identity.displayName || 'Player_01' }
+              ? { ...body.save, nickname: body.save.nickname || identity.displayName || randomNickname() }
               : !linked && identity.displayName
                 ? { nickname: identity.displayName }
                 : null

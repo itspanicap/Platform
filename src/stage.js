@@ -178,7 +178,7 @@ function loop(now) {
       1.8,
       dt,
     )
-  gaze = inWardrobe ? 0 : T.MathUtils.damp(gaze, look, 4, dt)
+  gaze = T.MathUtils.damp(gaze, inWardrobe ? 0 : look, 4, dt)
   const lastYaw = hero.body.rotation.y
   hero.body.rotation.y = T.MathUtils.damp(hero.body.rotation.y, yaw, 14, dt)
   const turn = T.MathUtils.clamp(
@@ -186,7 +186,7 @@ function loop(now) {
     -1,
     1,
   )
-  hero.preview(time, dt, inWardrobe ? 0 : gaze, reduced.matches, turn)
+  hero.preview(time, dt, gaze, reduced.matches, turn)
   renderer.render(scene, camera)
   if (!canvas.classList.contains('ready')) canvas.classList.add('ready')
 }

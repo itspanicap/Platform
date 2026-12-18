@@ -106,7 +106,8 @@ test('RS256 JWT verification, save sanitization, and transfer code formatting wo
     favorites: [0, -5, 'x'],
     language: 'en',
   })
-  assert.equal(clean.nickname, 'Player_01')
+  assert.notEqual(clean.nickname, 'Nodey')
+  assert.ok(clean.nickname.length >= 4)
   assert.equal(clean.verified, false)
   assert.equal(clean.balance, 250)
   assert.deepEqual(clean.outfit, { hair: 'wolf', onNeck: true })

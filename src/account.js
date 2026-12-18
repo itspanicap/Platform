@@ -369,8 +369,13 @@ export function createAccountClient({ applySave, collectLocalSave }) {
     state.token = ''
     writeStoredSession('', '')
     // Create a clean fresh guest account
+    const words = ['Meow', 'Kitten', 'Fox', 'Lynx', 'Puma', 'Neko', 'Mochi', 'Boba', 'Cloud', 'Pixel']
+    const freshNick =
+      words[Math.floor(Math.random() * words.length)] +
+      '_' +
+      Math.floor(1000 + Math.random() * 9000)
     const freshSave = {
-      nickname: 'Player_01',
+      nickname: freshNick,
       verifiedToken: '',
       balance: 10,
       nextAd: 0,
@@ -380,7 +385,7 @@ export function createAccountClient({ applySave, collectLocalSave }) {
       language,
     }
     await ensureGuest(freshSave)
-    sendName('Player_01', '')
+    sendName(freshNick, '')
   }
 
   async function createTransferCode() {

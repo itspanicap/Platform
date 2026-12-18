@@ -1766,15 +1766,17 @@ nav,
   transition: none !important;
   filter: none !important;
   contain: none !important;
+  overflow: visible !important;
+}
+#profile.transfer-kb dialog {
+  position: relative;
+  z-index: 2;
 }
 #profile.transfer-kb #transferForm.kb-open {
   z-index: 60;
 }
 #profile.transfer-kb #transferVeil {
-  z-index: 50;
-}
-#profile.transfer-kb #transferForm.kb-open {
-  z-index: 60;
+  z-index: 1;
 }
 #transferVeil {
   position: fixed;
