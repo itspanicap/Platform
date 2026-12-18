@@ -1590,13 +1590,34 @@ $('#frTabReqs').onclick = () => {
 const searchBox = $('.friends-search')
 const searchInput = $('#friendSearch')
 const searchClear = $('#friendSearchClear')
-const fitSearch = watchEditor(searchBox, (_w, h) => {
+function resetViewportScroll() {
+  if (window.scrollX || window.scrollY) window.scrollTo(0, 0)
+  document.documentElement.scrollTop = 0
+  document.body.scrollTop = 0
+  $('#app').scrollTop = 0
+}
+const fitSearch = watchEditor(searchBox, (_w, room) => {
   const active = document.activeElement === searchInput
-  const kb = active && h + 16 < window.innerHeight * 0.78
+  const vv = window.visualViewport
+  const shrunk = vv ? vv.height < window.innerHeight * 0.85 : false
+  const kb = active && navigator.maxTouchPoints > 0 && (room < 340 || shrunk)
   searchBox.classList.toggle('kb-open', kb)
+  resetViewportScroll()
 })
-searchInput.onfocus = () => fitSearch()
-searchInput.onblur = () => searchBox.classList.remove('kb-open')
+searchBox.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('button') && document.activeElement === searchInput)
+    e.preventDefault()
+})
+searchInput.onfocus = () => {
+  fitSearch()
+  requestAnimationFrame(resetViewportScroll)
+}
+searchInput.onblur = () => {
+  searchBox.classList.remove('kb-open')
+  resetViewportScroll()
+  setTimeout(resetViewportScroll, 60)
+  setTimeout(resetViewportScroll, 220)
+}
 searchClear.onclick = () => {
   searchInput.value = ''
   searchClear.hidden = true

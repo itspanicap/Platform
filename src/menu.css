@@ -1782,13 +1782,23 @@ nav,
 .friends-search.kb-open {
   position: fixed;
   z-index: 40;
-  left: calc(var(--x) + 12px);
-  top: calc(var(--y) + var(--vh) - 6px);
-  transform: translateY(-100%);
-  width: calc(var(--vw) - 24px);
+  left: calc(var(--x) + 6px);
+  top: calc(var(--y) + var(--vh) - 50px);
+  width: calc(var(--vw) - 12px);
+  height: 56px;
+  translate: none !important;
+  transform: none !important;
   margin: 0;
   background: #2b2b32;
   box-shadow: 0 10px 30px #0008;
+}
+.friends-search.kb-open input {
+  font-size: max(16px, 1em);
+}
+@media (pointer: coarse) {
+  .friends-search input {
+    font-size: max(16px, min(1.52cqw, 3.2cqh));
+  }
 }
 .friends-search .search-ico {
   width: 1.25em;
