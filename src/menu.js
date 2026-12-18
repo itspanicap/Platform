@@ -281,7 +281,12 @@ async function navigate(next) {
     catalog.scrollTop = 0
     render()
   }
-  if (isFriends) refreshFriends()
+  if (isFriends) {
+    animateFriendsOnce = true
+    animateReqsOnce = true
+    renderFriendsView()
+    refreshFriends()
+  }
 }
 function back() {
   if (history.state?.from != null) history.back()
@@ -1306,7 +1311,10 @@ let friendsState = { friends: [], incoming: [], outgoing: [] }
 let friendsSubTab = 'list'
 let friendsSearchResults = []
 let lastFriendsSig = ''
+let lastFriendsIdsSig = ''
 let lastReqsSig = ''
+let animateFriendsOnce = true
+let animateReqsOnce = true
 let searchTimer = null
 let avatarTimer = null
 let lastAvatarSig = ''
@@ -1389,7 +1397,7 @@ function renderFriendsView() {
     for (let i = 0; i < friendsSearchResults.length; i++) {
       const u = friendsSearchResults[i]
       const card = document.createElement('div')
-      card.className = 'friend-card'
+      card.className = 'friend-card enter'
       card.style.setProperty('--delay', Math.min(i, 10) * 32 + 'ms')
       card.append(avatarNode(u.id, u.avatarAt))
       const info = document.createElement('div')
@@ -1443,10 +1451,18 @@ function renderFriendsView() {
   listEl.hidden = friendsSubTab !== 'list'
   reqsEl.hidden = friendsSubTab !== 'reqs'
 
-  // Render friends list
+  // Render friends list (update status/join in-place unless opening tab or friend IDs changed)
   const nextFriendsSig = JSON.stringify(friendsState.friends)
-  if (nextFriendsSig !== lastFriendsSig) {
+  const nextFriendsIdsSig = friendsState.friends.map((f) => f.id).join(',')
+  const shouldRebuildFriends =
+    animateFriendsOnce ||
+    nextFriendsIdsSig !== lastFriendsIdsSig ||
+    !listEl.children.length
+  if (shouldRebuildFriends) {
+    const withAnim = animateFriendsOnce || nextFriendsIdsSig !== lastFriendsIdsSig
+    animateFriendsOnce = false
     lastFriendsSig = nextFriendsSig
+    lastFriendsIdsSig = nextFriendsIdsSig
     listEl.replaceChildren()
     if (!friendsState.friends.length) {
       listEl.innerHTML = `<p class="friends-empty">${t('Пока нет друзей. Найдите игроков через поиск сверху!')}</p>`
@@ -1454,8 +1470,9 @@ function renderFriendsView() {
       for (let i = 0; i < friendsState.friends.length; i++) {
         const f = friendsState.friends[i]
         const card = document.createElement('div')
-        card.className = 'friend-card'
-        card.style.setProperty('--delay', Math.min(i, 10) * 32 + 'ms')
+        card.className = withAnim ? 'friend-card enter' : 'friend-card'
+        card.dataset.id = f.id
+        if (withAnim) card.style.setProperty('--delay', Math.min(i, 10) * 32 + 'ms')
         card.append(avatarNode(f.id, f.avatarAt))
         const info = document.createElement('div')
         info.className = 'friend-info'
@@ -1477,7 +1494,7 @@ function renderFriendsView() {
         actions.className = 'friend-actions'
         if (f.online && f.room) {
           const joinBtn = document.createElement('button')
-          joinBtn.className = 'primary'
+          joinBtn.className = 'primary join-btn'
           joinBtn.disabled = !f.canJoin
           joinBtn.textContent = f.canJoin
             ? t('Присоединиться')
@@ -1511,6 +1528,47 @@ function renderFriendsView() {
         listEl.append(card)
       }
     }
+  } else if (nextFriendsSig !== lastFriendsSig) {
+    lastFriendsSig = nextFriendsSig
+    for (const f of friendsState.friends) {
+      const card = [...listEl.children].find((c) => c.dataset.id === f.id)
+      if (!card) continue
+      const status = card.querySelector('.friend-status')
+      if (status) {
+        status.className = `friend-status ${f.online ? 'playing' : ''}`
+        status.textContent = f.online
+          ? f.game
+            ? `${t('Играет в')} ${f.game}`
+            : t('В сети')
+          : t('Не в сети')
+      }
+      const actions = card.querySelector('.friend-actions')
+      if (!actions) continue
+      let joinBtn = actions.querySelector('.join-btn')
+      if (f.online && f.room) {
+        if (!joinBtn) {
+          joinBtn = document.createElement('button')
+          joinBtn.className = 'primary join-btn'
+          actions.prepend(joinBtn)
+        }
+        joinBtn.disabled = !f.canJoin
+        joinBtn.textContent = f.canJoin
+          ? t('Присоединиться')
+          : t('Комната заполнена')
+        joinBtn.onclick = () => {
+          const u = new URL(location.href)
+          u.searchParams.set('room', f.room)
+          history.replaceState(
+            history.state,
+            '',
+            u.pathname + u.search + u.hash,
+          )
+          go('play')
+        }
+      } else if (joinBtn) {
+        joinBtn.remove()
+      }
+    }
   }
 
   // Render requests list
@@ -1518,7 +1576,9 @@ function renderFriendsView() {
     friendsState.incoming,
     friendsState.outgoing,
   ])
-  if (nextReqsSig !== lastReqsSig) {
+  if (animateReqsOnce || nextReqsSig !== lastReqsSig) {
+    const withAnim = animateReqsOnce || nextReqsSig !== lastReqsSig
+    animateReqsOnce = false
     lastReqsSig = nextReqsSig
     reqsEl.replaceChildren()
     if (!friendsState.incoming.length && !friendsState.outgoing.length) {
@@ -1533,7 +1593,7 @@ function renderFriendsView() {
       for (let i = 0; i < friendsState.incoming.length; i++) {
         const r = friendsState.incoming[i]
         const card = document.createElement('div')
-        card.className = 'friend-card'
+        card.className = withAnim ? 'friend-card enter' : 'friend-card'
         card.style.setProperty('--delay', Math.min(i, 10) * 32 + 'ms')
         card.append(avatarNode(r.id, r.avatarAt))
         const info = document.createElement('div')
@@ -1584,7 +1644,7 @@ function renderFriendsView() {
       for (let i = 0; i < friendsState.outgoing.length; i++) {
         const r = friendsState.outgoing[i]
         const card = document.createElement('div')
-        card.className = 'friend-card'
+        card.className = withAnim ? 'friend-card enter' : 'friend-card'
         card.style.setProperty('--delay', Math.min(i, 10) * 32 + 'ms')
         card.append(avatarNode(r.id, r.avatarAt))
         const info = document.createElement('div')
@@ -1629,10 +1689,12 @@ async function refreshFriends() {
 
 $('#frTabList').onclick = () => {
   friendsSubTab = 'list'
+  animateFriendsOnce = true
   renderFriendsView()
 }
 $('#frTabReqs').onclick = () => {
   friendsSubTab = 'reqs'
+  animateReqsOnce = true
   renderFriendsView()
 }
 const searchBox = $('.friends-search')

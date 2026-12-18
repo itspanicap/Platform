@@ -1950,10 +1950,12 @@ nav,
   padding: 0.72cqw 0.95cqw;
   border-radius: 1.45cqw;
   corner-shape: round;
-  animation: arrive 0.36s var(--ease) var(--delay, 0s) backwards;
   transition:
     opacity 0.2s var(--ease),
     transform 0.2s var(--ease);
+}
+.friend-card.enter {
+  animation: arrive 0.36s var(--ease) var(--delay, 0s) backwards;
 }
 .friend-card.removing {
   opacity: 0;
