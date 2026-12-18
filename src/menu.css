@@ -1777,7 +1777,6 @@ nav,
 }
 .friends-search:focus-within {
   width: min(25.5em, 100%);
-  background: #29292f;
 }
 .friends-search.kb-open {
   position: fixed;
@@ -1789,8 +1788,16 @@ nav,
   translate: none !important;
   transform: none !important;
   margin: 0;
-  background: #2b2b32;
+  background: #212124;
   box-shadow: 0 10px 30px #0008;
+}
+#friendsSearchVeil {
+  position: fixed;
+  inset: 0;
+  z-index: 35;
+  background: #09090b99;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
 }
 .friends-search.kb-open input {
   font-size: max(16px, 1em);

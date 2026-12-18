@@ -9,8 +9,8 @@
     <meta name="theme-color" content="#101012" />
     <link rel="icon" href="./logo.png" />
     <title>Meowbo</title>
-    <script type="module" crossorigin src="./assets/index-BY9MbSZ8.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BgTocE14.css">
+    <script type="module" crossorigin src="./assets/index-EXtuHKO1.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-DRZP1Mtd.css">
   </head>
   <body>
     <div id="app">
@@ -76,7 +76,7 @@
                 </button>
               </div>
             </div>
-            <div class="friends-search">
+            <form class="friends-search">
               <svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="11" cy="11" r="6.5" />
                 <path d="m16 16 4.5 4.5" />
@@ -84,6 +84,7 @@
               <input
                 id="friendSearch"
                 type="search"
+                enterkeyhint="search"
                 maxlength="24"
                 autocomplete="off"
                 spellcheck="false"
@@ -100,7 +101,7 @@
                   <path d="M6 6l12 12M6 18 18 6" />
                 </svg>
               </button>
-            </div>
+            </form>
             <div id="friendsSearchResults" class="friends-list" hidden></div>
             <div id="friendsList" class="friends-list"></div>
             <div id="friendsRequests" class="friends-list" hidden></div>
@@ -142,6 +143,7 @@
             <canvas aria-label="Перетащите, чтобы повернуть героя"></canvas>
           </section>
         </main>
+        <div id="friendsSearchVeil" hidden></div>
         <button
           id="hanger"
           data-icon="hanger"

@@ -1590,6 +1590,7 @@ $('#frTabReqs').onclick = () => {
 const searchBox = $('.friends-search')
 const searchInput = $('#friendSearch')
 const searchClear = $('#friendSearchClear')
+const searchVeil = $('#friendsSearchVeil')
 function resetViewportScroll() {
   if (window.scrollX || window.scrollY) window.scrollTo(0, 0)
   document.documentElement.scrollTop = 0
@@ -1602,18 +1603,34 @@ const fitSearch = watchEditor(searchBox, (_w, room) => {
   const shrunk = vv ? vv.height < window.innerHeight * 0.85 : false
   const kb = active && navigator.maxTouchPoints > 0 && (room < 340 || shrunk)
   searchBox.classList.toggle('kb-open', kb)
+  if (searchVeil) searchVeil.hidden = !kb
   resetViewportScroll()
 })
-searchBox.addEventListener('pointerdown', (e) => {
-  if (e.target.closest('button') && document.activeElement === searchInput)
-    e.preventDefault()
-})
+if (searchVeil) {
+  searchVeil.onclick = () => searchInput.blur()
+}
+searchBox.onsubmit = async (e) => {
+  e.preventDefault()
+  const q = searchInput.value.trim()
+  clearTimeout(searchTimer)
+  if (q) {
+    try {
+      const res = await account.friendsSearch(q)
+      friendsSearchResults = res.results || []
+    } catch {
+      friendsSearchResults = []
+    }
+    renderFriendsView()
+  }
+  searchInput.blur()
+}
 searchInput.onfocus = () => {
   fitSearch()
   requestAnimationFrame(resetViewportScroll)
 }
 searchInput.onblur = () => {
   searchBox.classList.remove('kb-open')
+  if (searchVeil) searchVeil.hidden = true
   resetViewportScroll()
   setTimeout(resetViewportScroll, 60)
   setTimeout(resetViewportScroll, 220)
@@ -1623,7 +1640,6 @@ searchClear.onclick = () => {
   searchClear.hidden = true
   friendsSearchResults = []
   renderFriendsView()
-  searchInput.focus()
 }
 searchInput.oninput = (e) => {
   searchClear.hidden = !e.target.value
