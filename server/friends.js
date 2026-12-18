@@ -49,6 +49,7 @@ export function createFriendsHandler({
   env = 'prod',
   readBody,
   getPresence,
+  touchPresence,
   notifyAccount,
 }) {
   return async function handleFriends(req, res, pathname, url) {
@@ -99,6 +100,7 @@ export function createFriendsHandler({
       sendJson(res, 401, { error: 'unauthorized' })
       return true
     }
+    touchPresence?.(me)
 
     const pool = getPool()
 

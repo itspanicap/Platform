@@ -1382,7 +1382,9 @@ function renderFriendsView() {
     for (const u of friendsSearchResults) {
       const card = document.createElement('div')
       card.className = 'friend-card'
-      card.append(avatarNode(u.id, u.avatarAt))
+      const top = document.createElement('div')
+      top.className = 'friend-top'
+      top.append(avatarNode(u.id, u.avatarAt))
       const info = document.createElement('div')
       info.className = 'friend-info'
       const name = document.createElement('div')
@@ -1390,7 +1392,8 @@ function renderFriendsView() {
       name.textContent = u.nickname
       if (u.verified) name.append(catBadge())
       info.append(name)
-      card.append(info)
+      top.append(info)
+      card.append(top)
 
       const actions = document.createElement('div')
       actions.className = 'friend-actions'
@@ -1442,7 +1445,9 @@ function renderFriendsView() {
     for (const f of friendsState.friends) {
       const card = document.createElement('div')
       card.className = 'friend-card'
-      card.append(avatarNode(f.id, f.avatarAt))
+      const top = document.createElement('div')
+      top.className = 'friend-top'
+      top.append(avatarNode(f.id, f.avatarAt))
       const info = document.createElement('div')
       info.className = 'friend-info'
       const name = document.createElement('div')
@@ -1457,13 +1462,14 @@ function renderFriendsView() {
           : t('В сети')
         : t('Не в сети')
       info.append(name, status)
-      card.append(info)
+      top.append(info)
+      card.append(top)
 
       const actions = document.createElement('div')
       actions.className = 'friend-actions'
       if (f.online && f.room) {
         const joinBtn = document.createElement('button')
-        joinBtn.className = 'join'
+        joinBtn.className = 'primary'
         joinBtn.disabled = !f.canJoin
         joinBtn.textContent = f.canJoin
           ? t('Присоединиться')
@@ -1504,7 +1510,9 @@ function renderFriendsView() {
     for (const r of friendsState.incoming) {
       const card = document.createElement('div')
       card.className = 'friend-card'
-      card.append(avatarNode(r.id, r.avatarAt))
+      const top = document.createElement('div')
+      top.className = 'friend-top'
+      top.append(avatarNode(r.id, r.avatarAt))
       const info = document.createElement('div')
       info.className = 'friend-info'
       const name = document.createElement('div')
@@ -1512,7 +1520,8 @@ function renderFriendsView() {
       name.textContent = r.nickname
       if (r.verified) name.append(catBadge())
       info.append(name)
-      card.append(info)
+      top.append(info)
+      card.append(top)
 
       const actions = document.createElement('div')
       actions.className = 'friend-actions'
@@ -1545,7 +1554,9 @@ function renderFriendsView() {
     for (const r of friendsState.outgoing) {
       const card = document.createElement('div')
       card.className = 'friend-card'
-      card.append(avatarNode(r.id, r.avatarAt))
+      const top = document.createElement('div')
+      top.className = 'friend-top'
+      top.append(avatarNode(r.id, r.avatarAt))
       const info = document.createElement('div')
       info.className = 'friend-info'
       const name = document.createElement('div')
@@ -1553,7 +1564,8 @@ function renderFriendsView() {
       name.textContent = r.nickname
       if (r.verified) name.append(catBadge())
       info.append(name)
-      card.append(info)
+      top.append(info)
+      card.append(top)
 
       const actions = document.createElement('div')
       actions.className = 'friend-actions'
@@ -1665,7 +1677,13 @@ searchInput.oninput = (e) => {
 
 setInterval(() => {
   if (!document.hidden && route !== 'play') refreshFriends()
-}, 15000)
+}, 4000)
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && route !== 'play') refreshFriends()
+})
+window.addEventListener('focus', () => {
+  if (!document.hidden && route !== 'play') refreshFriends()
+})
 
 $('#googleSignIn').onclick = () => {
   if (googleBusy) return

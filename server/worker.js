@@ -192,17 +192,30 @@ function checkIpRate(ip) {
 
 const handleAuth = createAuthHandler({ env: BOPIKO_ENV, readBody })
 const accountPresence = new Map()
+const lobbyPresence = new Map()
+const LOBBY_TTL_MS = 15_000
+function touchLobbyPresence(accountId) {
+  if (accountId) lobbyPresence.set(accountId, Date.now() + LOBBY_TTL_MS)
+}
 const handleFriends = createFriendsHandler({
   env: BOPIKO_ENV,
   readBody,
+  touchPresence: touchLobbyPresence,
   getPresence(accountId) {
     const p = accountPresence.get(accountId)
-    if (!p) return null
-    return {
-      game: p.game,
-      room: p.room,
-      canJoin: p.getCount() < ROOM_CAPACITY,
+    if (p) {
+      return {
+        game: p.game,
+        room: p.room,
+        canJoin: p.getCount() < ROOM_CAPACITY,
+      }
     }
+    const exp = lobbyPresence.get(accountId)
+    if (exp && exp > Date.now()) {
+      return { game: '', room: '', canJoin: false }
+    }
+    if (exp) lobbyPresence.delete(accountId)
+    return null
   },
   notifyAccount(accountId, payload) {
     const ws = activeAccountSockets.get(accountId)
