@@ -9,8 +9,8 @@
     <meta name="theme-color" content="#101012" />
     <link rel="icon" href="./logo.png" />
     <title>Meowbo</title>
-    <script type="module" crossorigin src="./assets/index-Ba8Amily.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-BELWDzJX.css">
+    <script type="module" crossorigin src="./assets/index-CQviA5rb.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-nM9uXQOI.css">
   </head>
   <body>
     <div id="app">
@@ -76,6 +76,10 @@
               </div>
             </div>
             <div class="friends-search">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="11" cy="11" r="6.5" />
+                <path d="m16 16 4.5 4.5" />
+              </svg>
               <input
                 id="friendSearch"
                 type="search"
@@ -227,14 +231,17 @@
               <h2>Аккаунт</h2>
               <div class="account-body">
                 <div class="account-card">
-                  <div class="account-head">
-                    <strong id="accountTitle">Гость</strong>
-                    <span id="accountSync" class="sync-pill">В облаке</span>
+                  <img id="profileAvatar" class="profile-avatar" alt="" hidden />
+                  <div class="account-meta">
+                    <div class="account-head">
+                      <strong id="accountTitle">Гость</strong>
+                      <span id="accountSync" class="sync-pill">В облаке</span>
+                    </div>
+                    <small id="accountSub"></small>
+                    <small id="accountEnvBadge" class="env-pill" hidden
+                      >DEV · Сохранения отдельно от основы</small
+                    >
                   </div>
-                  <small id="accountSub"></small>
-                  <small id="accountEnvBadge" class="env-pill" hidden
-                    >DEV · Сохранения отдельно от основы</small
-                  >
                 </div>
                 <div id="accountAuth">
                   <button

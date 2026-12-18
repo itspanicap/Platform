@@ -43,7 +43,7 @@ const paths = {
   heart:
     'M12 6C6.4.1-.8 6.1 2.9 13.2 4.4 16.2 9.8 20.6 12 20.6S19.6 16.2 21.1 13.2C24.8 6.1 17.6.1 12 6Z',
   friends:
-    'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm8 1a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM2 20c1-3.6 3.8-5.4 7-5.4s6 1.8 7 5.4M16.5 14.8c2.3.4 4.2 1.8 5 4.4',
+    'M9 3.8a3.7 3.7 0 1 0 0 7.4 3.7 3.7 0 1 0 0-7.4ZM2.4 19.5c0-3.5 3-5.6 6.6-5.6s6.6 2.1 6.6 5.6c0 1-.8 1.7-1.8 1.7H4.2c-1 0-1.8-.7-1.8-1.7ZM16.8 5.8a2.8 2.8 0 1 0 0 5.6 2.8 2.8 0 1 0 0-5.6ZM16.2 13.7c.4-.1.9-.2 1.4-.2 2.9 0 5 1.7 5 4.5 0 .9-.7 1.5-1.6 1.5h-3.6c.2-.5.3-1.1.3-1.7 0-1.7-.6-3.1-1.5-4.1Z',
   sound:
     'M6 8Q1.7 7.7 2 12T6 16L10 19Q13 21 13 17V7Q13 3 10 5ZM16 9Q18.7 12 16 15M19.5 6Q25 12 19.5 18',
   mute: 'M6 8Q1.7 7.7 2 12T6 16L10 19Q13 21 13 17V7Q13 3 10 5ZM17 10L21 14M17 14L21 10',
@@ -1141,6 +1141,7 @@ function renderAccountUi() {
   const quickBtn = $('#accountQuick')
   const quickIco = quickBtn.querySelector('.acc-ico')
   const quickAvatar = $('#accountAvatar')
+  const profileAvatar = $('#profileAvatar')
   const quickLabel = quickBtn.querySelector('span')
   if (isSignedIn) {
     quickBtn.classList.remove('guest')
@@ -1159,16 +1160,25 @@ function renderAccountUi() {
       quickAvatar.onload = () => {
         quickAvatar.hidden = false
         quickIco.style.display = 'none'
+        quickBtn.classList.add('has-avatar')
+        if (profileAvatar) {
+          profileAvatar.src = targetSrc
+          profileAvatar.hidden = false
+        }
       }
       quickAvatar.onerror = () => {
         quickAvatar.hidden = true
         quickIco.style.display = ''
+        quickBtn.classList.remove('has-avatar')
+        if (profileAvatar) profileAvatar.hidden = true
       }
       quickAvatar.src = targetSrc
     }
   } else {
     quickAvatar.hidden = true
     quickIco.style.display = ''
+    quickBtn.classList.remove('has-avatar')
+    if (profileAvatar) profileAvatar.hidden = true
   }
 
   // Settings row pill summary

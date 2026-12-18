@@ -188,8 +188,8 @@ function loop(now) {
 }
 requestAnimationFrame(loop)
 
-const avatarCam = new T.OrthographicCamera(-0.88, 0.88, 2.75, 0.99, 0.1, 40)
-avatarCam.position.set(0, 1.9, 8)
+const avatarCam = new T.OrthographicCamera(-0.88, 0.88, 0.88, -0.88, 0.1, 40)
+avatarCam.position.set(0, 1.85, 8)
 avatarCam.lookAt(0, 1.85, 0)
 
 export function captureAvatarWebp(quality = 0.74) {

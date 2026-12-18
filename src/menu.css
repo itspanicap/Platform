@@ -106,7 +106,8 @@ body {
   }
   svg.games,
   svg.play,
-  nav svg.heart {
+  nav svg.heart,
+  nav svg.friends {
     stroke: none;
     fill: currentColor;
   }
@@ -1287,9 +1288,12 @@ nav,
   flex: none;
   stroke-width: 2.35;
 }
+#lobby #accountQuick.has-avatar {
+  padding-left: 0.34em;
+}
 #lobby #accountQuick .acc-avatar {
-  width: 1.62em;
-  height: 1.62em;
+  width: calc(var(--icon) * 0.78);
+  height: calc(var(--icon) * 0.78);
   border-radius: 50%;
   object-fit: cover;
   flex: none;
@@ -1482,6 +1486,7 @@ nav,
   margin-top: 0.2em;
 }
 .account-card,
+.account-card,
 .transfer-box {
   background: #ffffff0a;
   border-radius: 1.05em;
@@ -1489,6 +1494,26 @@ nav,
   display: flex;
   flex-direction: column;
   gap: 0.3em;
+}
+.account-card {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.78em;
+}
+.account-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3em;
+}
+.profile-avatar {
+  width: 3.1em;
+  height: 3.1em;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+  background: #2c2c34;
 }
 .account-head,
 .transfer-head {
@@ -1682,7 +1707,8 @@ nav,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1cqw;
+  flex-wrap: wrap;
+  gap: 1.2cqw;
   margin: 0 0 2.2cqh;
 }
 #lobby .friends-head h1 {
@@ -1693,44 +1719,62 @@ nav,
 }
 .friends-tabs {
   display: flex;
+  align-items: center;
   background: #212124;
-  padding: 0.28em;
+  padding: 0.32em;
   border-radius: 999px;
   corner-shape: round;
-  gap: 0.22em;
-  font-size: min(1.38cqw, 2.9cqh);
+  gap: 0.25em;
+  font-size: min(1.52cqw, 3.25cqh);
 }
 .friends-tabs button {
-  padding: 0.45em 1.05em;
+  padding: 0.52em 1.25em;
   border-radius: 999px;
   corner-shape: round;
   color: #aaaab2;
-  font-weight: 800;
+  font-weight: 900;
+  white-space: nowrap;
+  gap: 0.45em;
 }
 .friends-tabs button[aria-selected='true'] {
   background: #fafafa;
   color: #161619;
 }
 .friends-search {
+  display: flex;
+  align-items: center;
+  gap: 0.68em;
+  background: #212124;
+  border-radius: 999px;
+  corner-shape: round;
+  padding: 0 1.2em;
   margin-bottom: 2cqh;
+  transition: box-shadow 0.2s;
+}
+.friends-search:focus-within {
+  box-shadow: 0 0 0 2px #9168f5;
+}
+.friends-search svg {
+  width: 1.25em;
+  height: 1.25em;
+  color: #8f8f9d;
+  flex: none;
 }
 .friends-search input {
   width: 100%;
   box-sizing: border-box;
-  border: 2px solid #ffffff16;
-  background: #212124;
+  border: none;
+  background: transparent;
   color: #fff;
-  padding: 0.72em 1.15em;
-  border-radius: 999px;
-  corner-shape: round;
+  padding: 0.76em 0;
+  border-radius: 0;
   font: inherit;
-  font-size: min(1.45cqw, 3cqh);
-  font-weight: 700;
+  font-size: min(1.48cqw, 3.1cqh);
+  font-weight: 800;
   outline: none;
-  transition: border-color 0.2s;
 }
-.friends-search input:focus {
-  border-color: #9168f5;
+.friends-search input::placeholder {
+  color: #7f7f8c;
 }
 .friends-list {
   display: flex;
@@ -1753,8 +1797,8 @@ nav,
   corner-shape: round;
 }
 .friend-avatar {
-  width: min(3.6cqw, 7.2cqh);
-  height: min(3.6cqw, 7.2cqh);
+  width: min(4.6cqw, 9.2cqh);
+  height: min(4.6cqw, 9.2cqh);
   border-radius: 50%;
   background: #2c2c34;
   overflow: hidden;
