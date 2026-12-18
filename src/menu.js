@@ -86,7 +86,15 @@ document.addEventListener('dragstart', (e) => {
   if (!e.target.closest('input')) e.preventDefault()
 })
 $('#mute').innerHTML = icon('sound') + icon('mute')
-const games = [['Lake Park']]
+const games = [
+  ['Lake Park', 'lake', './lake.png'],
+  ['Keyboard War', 'keywar', './keywar/cover.svg'],
+]
+let activeGameId =
+  new URLSearchParams(location.search).get('game') === 'keywar'
+    ? 'keywar'
+    : 'lake'
+const loadedGameModules = new Map()
 const liked = new Set(JSON.parse(localStorage.getItem('deck-stars') || '[]'))
 const catalog = $('#catalog'),
   grid = $('#grid'),
@@ -113,13 +121,15 @@ function render(favorites) {
   $('#fav').ariaPressed = favorites
   $('nav').classList.toggle('favorites', favorites)
   $('h1').textContent = favorites ? t('Избранное') : t('Все игры')
-  $('h1').dataset.count = favorites ? Number(liked.has(0)) : games.length
+  $('h1').dataset.count = favorites
+    ? games.filter((_, idx) => liked.has(idx)).length
+    : games.length
   grid.replaceChildren()
-  games.forEach(([title], i) => {
+  games.forEach(([title, gameId, cover], i) => {
     if (favorites && !liked.has(i)) return
     const card = document.createElement('article')
     card.style.setProperty('--delay', grid.childElementCount * 55 + 'ms')
-    card.innerHTML = `<button tabindex="-1" class="game"><div class="cover"><span class="art" style="background-image:url(./lake.png)"></span>${icon('play')}</div><strong>${title}</strong><small>…</small></button><button tabindex="-1" class="like" aria-label="${t('В избранное')} — ${title}" aria-pressed="${liked.has(i)}">${icon('heart')}</button>`
+    card.innerHTML = `<button tabindex="-1" class="game"><div class="cover"><span class="art" style="background-image:url(${cover})"></span>${icon('play')}</div><strong>${title}</strong><small>…</small></button><button tabindex="-1" class="like" aria-label="${t('В избранное')} — ${title}" aria-pressed="${liked.has(i)}">${icon('heart')}</button>`
     const button = card.firstElementChild
     let pressedAt = null
     button.onpointerdown = (e) => {
@@ -128,6 +138,7 @@ function render(favorites) {
     button.onclick = (e) => {
       if (e.detail && pressedAt !== null && e.timeStamp - pressedAt >= 500)
         return
+      activeGameId = gameId
       go('play')
     }
     card.lastChild.onclick = (e) => {
@@ -166,7 +177,14 @@ function go(next) {
   if (next === route) return
   const url = new URL(location.href)
   url.searchParams.delete('v')
-  if (next !== 'play') url.searchParams.delete('room')
+  if (next !== 'play') {
+    url.searchParams.delete('room')
+    url.searchParams.delete('game')
+  } else if (activeGameId !== 'lake') {
+    url.searchParams.set('game', activeGameId)
+  } else {
+    url.searchParams.delete('game')
+  }
   history.pushState(
     { from: route },
     '',
@@ -181,9 +199,14 @@ addEventListener('vite:preloadError', (e) => {
   if (route === 'play') url.hash = 'play'
   location.replace(url.href)
 })
-async function loadGameModule() {
+async function loadGameModule(gameId = activeGameId) {
+  if (loadedGameModules.has(gameId)) return loadedGameModules.get(gameId)
+  const importTarget = () =>
+    gameId === 'keywar' ? import('./keywar.js') : import('./lake.js')
   try {
-    return await import('./lake.js')
+    const mod = await importTarget()
+    loadedGameModules.set(gameId, mod)
+    return mod
   } catch (err) {
     try {
       const res = await fetch(location.pathname, { cache: 'no-store' })
@@ -199,7 +222,9 @@ async function loadGameModule() {
     }
     await delay(250)
     try {
-      return await import('./lake.js')
+      const mod = await importTarget()
+      loadedGameModules.set(gameId, mod)
+      return mod
     } catch {
       throw err
     }
@@ -223,8 +248,10 @@ async function navigate(next) {
     if (ticket !== transition) return
     try {
       if (next === 'play') {
+        const urlGame = new URLSearchParams(location.search).get('game')
+        if (urlGame === 'keywar' || urlGame === 'lake') activeGameId = urlGame
         const [loaded] = await Promise.all([
-          loadGameModule(),
+          loadGameModule(activeGameId),
           syncBeforePlay,
         ])
         moduleGame = loaded

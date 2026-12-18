@@ -1,5 +1,10 @@
 import { language, number, t } from './i18n.js'
-import { decodePeersPose, MSG_PEERS_POSE } from './protocol.js'
+import {
+  decodePeersPose,
+  MSG_KW_DIFF,
+  MSG_KW_SNAPSHOT,
+  MSG_PEERS_POSE,
+} from './protocol.js'
 import { shop } from './wardrobe.js'
 
 const DEFAULT_SERVER = 'https://server.meowbo.fun/bopiko-test'
@@ -234,6 +239,11 @@ export function sendName(name, token = '') {
   return sendJson({ type: 'name', name, token })
 }
 
+export function sendKw(payload) {
+  if (!isConnected()) return false
+  return sendJson(payload)
+}
+
 function requestedRoomId() {
   try {
     const r = new URLSearchParams(location.search).get('room')
@@ -270,8 +280,11 @@ function clearRuntime() {
   activeHandlers?.clear()
 }
 
-export function connectLake(handlers, { silent = false } = {}) {
+let activeGame = 'lake'
+
+export function connectLake(handlers, { silent = false, game = 'lake' } = {}) {
   if (handlers) activeHandlers = handlers
+  activeGame = game
   disconnectLake(false)
   intentionalClose = false
   if (!silent) setStatusBadge(t('Подключение…'))
@@ -314,6 +327,7 @@ export function connectLake(handlers, { silent = false } = {}) {
       if (socket !== ws) return
       sendJson({
         type: 'hello',
+        game: activeGame,
         name: currentPlayerName(),
         token: verifiedToken(),
         auth: accountSessionToken(),
@@ -336,6 +350,11 @@ export function connectLake(handlers, { silent = false } = {}) {
           for (const { id, state } of decodePeersPose(bytes)) {
             if (id !== selfId) activeHandlers?.pose(id, state)
           }
+        } else if (
+          bytes[0] === MSG_KW_SNAPSHOT ||
+          bytes[0] === MSG_KW_DIFF
+        ) {
+          activeHandlers?.binary?.(bytes[0], bytes)
         }
         return
       }
@@ -409,6 +428,11 @@ export function connectLake(handlers, { silent = false } = {}) {
           if (msg.build && msg.build !== BUILD_ID) {
             latestServerBuild = msg.build
             showUpdateBanner()
+          }
+          break
+        default:
+          if (typeof msg.type === 'string' && msg.type.startsWith('kw_')) {
+            activeHandlers?.kw?.(msg)
           }
           break
       }
