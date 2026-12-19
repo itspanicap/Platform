@@ -53,31 +53,41 @@ export function ground() {
     vec2 p=pos.xz;
     float x=p.x,z=p.y;
     vec2 uv=p/1.42+vec2(.48,.5);
+    vec2 fwUv=fwidth(uv);
+    float mip=max(fwUv.x,fwUv.y);
+    float checkFade=1.-smoothstep(.16,.55,mip);
+    float seamFade=1.-smoothstep(.04,.22,mip);
     vec2 tile=floor(uv);
     vec2 q=abs(fract(uv)-.5);
-    float seam=1.-smoothstep(.487,.503,max(q.x,q.y));
+    float seamW=max(.016,mip*.9);
+    float seam=1.-smoothstep(.5-seamW,.5+seamW*.2,max(q.x,q.y));
     float check=mod(tile.x+tile.y,2.);
-    vec3 pavement=mix(vec3(.102,.104,.128),vec3(.154,.157,.19),check);
-    pavement*=.93+.07*hash(tile);
-    pavement*=.77+.23*seam;
+    vec3 paveA=vec3(.102,.104,.128), paveB=vec3(.154,.157,.19);
+    vec3 pavement=mix((paveA+paveB)*.5,mix(paveA,paveB,check),checkFade);
+    pavement*=mix(1.,.93+.07*hash(tile),checkFade);
+    pavement*=mix(1.,.77+.23*seam,seamFade);
     vec2 vGarden;
     float l=-100.;
     ${borders}
     l+=.094*sin(3.*x+2.*z)+.072*cos(4.*z-1.5*x);
+    float fwL=max(.008,fwidth(l)*.85);
     if(l>-.3){
-    float grassNoise=noise(p*2.1)*.34+noise(p*.64)*.46+.06*hash(floor(p*16.))+.07;
+    float grassMip=max(fwidth(p*16.).x,fwidth(p*16.).y);
+    float grassSpeck=(hash(floor(p*16.))-.5)*.06*(1.-smoothstep(.25,.9,grassMip));
+    float grassNoise=noise(p*2.1)*.34+noise(p*.64)*.46+grassSpeck+.10;
     vec3 lawn=mix(vec3(.13,.55,.079),vec3(.418,.786,.081),smoothstep(.17,.89,grassNoise));
     lawn=mix(lawn,vec3(.69,.93,.169),.62*(1.-smoothstep(.02,.12,l)));
     pavement*=.75+.25*smoothstep(-.015,.24,abs(l));
-    pavement=mix(pavement,vec3(.043,.226,.096),smoothstep(-.082,-.055,l));
-    pavement=mix(pavement,lawn,smoothstep(-.014,.012,l));
+    pavement=mix(pavement,vec3(.043,.226,.096),smoothstep(-.082-fwL,-.055+fwL,l));
+    pavement=mix(pavement,lawn,smoothstep(-.014-fwL,.012+fwL,l));
     }
     vec2 v=(p-vec2(${pool.x},${pool.z}))/vec2(${pool.w},${pool.h});
     float r=length(v)+.047*sin(v.y*5.+v.x*3.)+.036*cos(v.x*7.-v.y*3.);
+    float fwR=max(.004,fwidth(r)*.75);
     pavement*=.62+.38*smoothstep(1.06,1.18,r);
-    pavement=mix(pavement,vec3(.56,.392,.305),1.-smoothstep(1.083,1.09,r));
-    pavement=mix(pavement,vec3(.98,.809,.567),1.-smoothstep(1.06,1.075,r));
-    pavement=mix(pavement,vec3(.8,.574,.359),1.-smoothstep(1.006,1.035,r));
+    pavement=mix(pavement,vec3(.56,.392,.305),1.-smoothstep(1.083-fwR,1.09+fwR,r));
+    pavement=mix(pavement,vec3(.98,.809,.567),1.-smoothstep(1.06-fwR,1.075+fwR,r));
+    pavement=mix(pavement,vec3(.8,.574,.359),1.-smoothstep(1.006-fwR,1.035+fwR,r));
     vec3 light=outgoingLight;
     outgoingLight=light*pavement;
     if(r<1.01){
@@ -92,9 +102,11 @@ export function ground() {
       float white=smoothstep(.953,.966,foam)+.56*(1.-smoothstep(.004,.012,abs(foam-.878)))*smoothstep(.32,.69,b);
       white+=.47*smoothstep(1.52,1.66,a+b)+.76*smoothstep(.855,.922,noise(p*vec2(2.3,12.)+t));
       blue=mix(blue,vec3(.87,1.,.99),min(white,1.));
-      outgoingLight=mix(outgoingLight,blue*(.49+.56*light),1.-smoothstep(.995,1.006,r));
+      outgoingLight=mix(outgoingLight,blue*(.49+.56*light),1.-smoothstep(.995-fwR,1.006+fwR,r));
     }
-    outgoingLight*=.98+.04*hash(floor(120.*p));
+    float grainMip=max(fwidth(120.*p).x,fwidth(120.*p).y);
+    float grainFade=1.-smoothstep(.2,.85,grainMip);
+    outgoingLight*=mix(1.,.98+.04*hash(floor(120.*p)),grainFade);
   `,
   })
   const mesh = new T.Mesh(new T.PlaneGeometry(240, 240).rotateX(-TAU / 4), mat)

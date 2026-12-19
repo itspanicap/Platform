@@ -126,9 +126,12 @@ function updateBubble(container, state, targetPos, dt) {
     state.tilt = damp(state.tilt, targetTilt, 10, dt)
   }
   bubbleProj.set(state.world.x, state.world.y, state.world.z).project(camera)
-  container.style.setProperty('--sx', ((bubbleProj.x + 1) * 50).toFixed(2) + 'cqw')
-  container.style.setProperty('--sy', ((1 - bubbleProj.y) * 50).toFixed(2) + 'cqh')
-  container.style.setProperty('--tilt', state.tilt.toFixed(2) + 'deg')
+  const sx = ((bubbleProj.x + 1) * 50).toFixed(2)
+  const sy = ((1 - bubbleProj.y) * 50).toFixed(2)
+  const tilt = Math.abs(state.tilt) < 0.08 ? '0' : state.tilt.toFixed(2)
+  container.style.setProperty('--sx', sx + 'cqw')
+  container.style.setProperty('--sy', sy + 'cqh')
+  container.style.setProperty('--tilt', tilt + 'deg')
 }
 
 function setPeerLabel(label, name, verified) {
