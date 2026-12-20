@@ -40,7 +40,7 @@ function awning() {
 // Lake Park sample layout. Coordinates on a counter are relative to its
 // centre, so moving a whole setting never separates food from its table.
 export function setUpMarket(scene, obstacles) {
-  const { models, animate } = collection()
+  const { models, animate, joints } = collection()
   const market = new T.Group()
   scene.add(market)
   function place(name, x, z, scale = 1, yaw = 0) {
@@ -149,7 +149,13 @@ export function setUpMarket(scene, obstacles) {
     batch.setMatrixAt(i, mesh.matrixWorld)
     mesh.removeFromParent()
   })
+  batch.updateMatrix()
   market.add(batch)
+
+  // Placement is complete. Rigid children still inherit animated parent transforms.
+  market.traverse((node) => {
+    if (!joints.has(node)) node.matrixAutoUpdate = false
+  })
 
   return (t, camera) => animate(t, camera)
 }

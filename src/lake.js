@@ -32,6 +32,8 @@ const renderer = new T.WebGLRenderer({
   powerPreference: 'high-performance',
 })
 const scene = new T.Scene()
+// The scene root stays at identity. Updating it would force every static child to refresh.
+scene.matrixAutoUpdate = false
 scene.background = new T.Color(0xadd771)
 const skyLoader = new T.TextureLoader().setPath('./skybox/')
 const skyFaces = [

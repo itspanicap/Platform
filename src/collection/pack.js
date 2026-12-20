@@ -32,7 +32,12 @@ function batch(root, joints, deforming, palette) {
     const normals = new T.BufferAttribute(new Float32Array(count * 3), 3)
     const colors = new T.BufferAttribute(new Float32Array(count * 3), 3)
     const uv = key.map && new T.BufferAttribute(new Float32Array(count * 2), 2)
-    const indices = []
+    const indexCount = meshes.reduce(
+      (n, { geometry }) => n + (geometry.index?.count ?? geometry.attributes.position.count),
+      0,
+    )
+    const indices = count > 65535 ? new Uint32Array(indexCount) : new Uint16Array(indexCount)
+    let cursor = 0
     const p = new T.Vector3(),
       n = new T.Vector3()
     let start = 0
@@ -50,8 +55,8 @@ function batch(root, joints, deforming, palette) {
         colors.setXYZ(start + i, r, green, b)
         if (uv) uv.setXY(start + i, g.attributes.uv.getX(i), g.attributes.uv.getY(i))
       }
-      if (g.index) for (const index of g.index.array) indices.push(start + index)
-      else for (let i = 0; i < position.count; i++) indices.push(start + i)
+      if (g.index) for (const index of g.index.array) indices[cursor++] = start + index
+      else for (let i = 0; i < position.count; i++) indices[cursor++] = start + i
       start += position.count
       mesh.removeFromParent()
     }
@@ -60,7 +65,7 @@ function batch(root, joints, deforming, palette) {
     geo.setAttribute('normal', normals)
     if (uv) geo.setAttribute('uv', uv)
     else geo.setAttribute('color', colors)
-    geo.setIndex(indices)
+    geo.setIndex(new T.BufferAttribute(indices, 1))
     if (uv) palette.set(key, key)
     else if (!palette.has(key)) {
       const material = surface({ specStrength: [0, 0.24, 0.55][Math.floor(key / 3)], side: key % 3 })
@@ -87,5 +92,5 @@ export function collection() {
     batch(root, joints, catTailGeo, palette)
   }
   for (const joint of joints) batch(joint, joints, catTailGeo, palette)
-  return { models, animate }
+  return { models, animate, joints }
 }

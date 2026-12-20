@@ -5585,7 +5585,7 @@ export function makeModels() {
   const TAIL_RAD_SEGS = 8
 
   const catTailGeo = new THREE.CylinderGeometry(1, 1, 1, TAIL_RAD_SEGS, TAIL_SEGS, false)
-  const catTailBaseMeta = []
+  const tailRings = new Map()
   {
     const p = catTailGeo.attributes.position
     for (let i = 0; i < p.count; i++) {
@@ -5603,15 +5603,16 @@ export function makeModels() {
       } else {
         profileR = 0.042 - s * 0.012 + Math.sin(s * Math.PI) * 0.004
       }
-      catTailBaseMeta.push({ s, ang, rNorm: r > 0.001 ? profileR : 0.0 })
+      const radius = r > 0.001 ? profileR : 0
+      if (!tailRings.has(s)) tailRings.set(s, [])
+      tailRings.get(s).push({ i, ca: Math.cos(ang) * radius, sa: Math.sin(ang) * radius })
     }
   }
 
   function updateCatTailGeometry(geo, wavePhase) {
     const p = geo.attributes.position
-    for (let i = 0; i < p.count; i++) {
-      const m = catTailBaseMeta[i]
-      const s = m.s
+    // All vertices on a ring share the same spine position and tangent.
+    for (const [s, ring] of tailRings) {
 
       const spineY = s * 0.37 + Math.sin(s * Math.PI * 0.85) * 0.034
       const spineZ = -Math.sin(s * Math.PI * 0.72) * 0.21 - s * 0.05
@@ -5636,9 +5637,9 @@ export function makeModels() {
       const by = T[2] * nx - T[0] * nz
       const bz = T[0] * ny - T[1] * nx
 
-      const ca = Math.cos(m.ang) * m.rNorm
-      const sa = Math.sin(m.ang) * m.rNorm
-      p.setXYZ(i, swayX + nx * ca - bx * sa, spineY + ny * ca - by * sa, spineZ + nz * ca - bz * sa)
+      for (const { i, ca, sa } of ring) {
+        p.setXYZ(i, swayX + nx * ca - bx * sa, spineY + ny * ca - by * sa, spineZ + nz * ca - bz * sa)
+      }
     }
     p.needsUpdate = true
     geo.computeVertexNormals()
@@ -9877,6 +9878,7 @@ export function makeModels() {
   }
   const moving = [
     dangoGroup,
+    ...dangoSparkles,
     catBodyPivot,
     catLegFL,
     catLegBR,
