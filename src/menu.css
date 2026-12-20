@@ -2789,6 +2789,7 @@ nav,
 }
 #miniAction button { width: 100%; padding: .7em; }
 #mini #miniClose {
+  outline: none;
   z-index: 1;
   position: absolute;
   top: .85em;
@@ -2799,6 +2800,7 @@ nav,
   height: 2em;
   padding: 0;
 }
+#mini #miniClose:focus-visible { background: #56565e; }
 .miniHead { display: flex; align-items: center; gap: .75em; }
 .miniHead > div:last-child { min-width: 0; }
 #miniAvatar .friend-avatar { width: 3.6em; height: 3.6em; }
@@ -2892,7 +2894,6 @@ nav,
 
 #roomList .self {
   background: #322a47;
-  box-shadow: inset 0 0 0 1px #b799ff50;
 }
 #roomList strong { color: #c9b4ff; text-align: center; font-size: .82em; }
 #roomList span { font-size: .9em; text-align: left; }
