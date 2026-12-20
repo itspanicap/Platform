@@ -1,3 +1,4 @@
+import { previewHeight, returnYaw, posePreview } from './preview.js'
 import { toonSun } from './shadows.js'
 import { clock } from './mesh.js'
 import { isPack } from './extras.js'
@@ -9,24 +10,6 @@ const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
 const scene = new T.Scene(),
   camera = new T.OrthographicCamera(-2, 2, 3, -0.5, 0.1, 40)
 const hero = createChibi()
-const haircutHeight = {
-  longlocs: 3.08,
-  ribbon: 3.36,
-  highfade: 3.18,
-  wolf: 3.04,
-  static: 3.23,
-  locs: 3.04,
-  wave: 2.9,
-  coils: 3.19,
-  quiff: 2.94,
-  bob: 2.91,
-  ringlets: 3.06,
-  braids: 3.01,
-  fluffy: 3.03,
-  frost: 3.15,
-  silk: 2.89,
-  tails: 3.01,
-}
 let targetHeight,
   viewFromBack = false,
   widthNeeded = 0
@@ -34,22 +17,7 @@ watchOutfit((look) => {
   hero.dress(look)
   widthNeeded = look.bag === 'wings' ? 3.2 : look.pet ? 2.8 : 0
   viewFromBack = isPack(shop.fitting?.id)
-  targetHeight =
-    look.hat === 'hat'
-      ? look.hair
-        ? 3.78
-        : 3.43
-      : Math.max(
-          look.hat ? 3.4 : look.audio && !look.onNeck ? 3.22 : 0,
-          look.ears ? (look.hat ? 3.54 : 3.16) : 0,
-          haircutHeight[look.hair] ?? 2.62,
-        )
-  if (look.ears === 'sparks')
-    targetHeight = Math.max(
-      targetHeight,
-      look.hat ? 4 : look.hair ? 3.73 : 3.39,
-    )
-  if (look.pet) targetHeight = Math.max(targetHeight, 3)
+  targetHeight = previewHeight(look)
 })
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const sun = toonSun()
@@ -147,9 +115,10 @@ lobby.onpointermove = (e) => {
 }
 const faceTab = document.querySelector('.categories [data-icon="face"]')
 let gaze = 0
+const mini = document.querySelector('#mini')
 function loop(now) {
   requestAnimationFrame(loop)
-  if (document.hidden || lobby.hidden || !panel.hidden) return
+  if (document.hidden || lobby.hidden || !panel.hidden || !mini.hidden) return
   const inWardrobe = lobby.classList.contains('dressing')
   // Idle breathing needs fewer redraws. Keep dragging, tracking and dancing fluid.
   const idle =
@@ -170,22 +139,9 @@ function loop(now) {
   }
   const faceFront = inWardrobe && faceTab.ariaPressed === 'true'
   const home = faceFront ? 0 : viewFromBack ? Math.PI - 0.42 : -0.21
-  if (!drag)
-    yaw = T.MathUtils.damp(
-      yaw,
-      Math.round((yaw - home) / (2 * Math.PI)) * 2 * Math.PI + home,
-      1.8,
-      dt,
-    )
+  if (!drag) yaw = returnYaw(yaw, home, dt)
   gaze = T.MathUtils.damp(gaze, inWardrobe ? 0 : look, 4, dt)
-  const lastYaw = hero.body.rotation.y
-  hero.body.rotation.y = T.MathUtils.damp(hero.body.rotation.y, yaw, 14, dt)
-  const turn = T.MathUtils.clamp(
-    (hero.body.rotation.y - lastYaw) / Math.max(0.001, dt * 8),
-    -1,
-    1,
-  )
-  hero.preview(time, dt, gaze, reduced.matches, turn, !inWardrobe)
+  posePreview(hero, yaw, time, dt, gaze, reduced.matches, !inWardrobe)
   renderer.render(scene, camera)
   if (!canvas.classList.contains('ready')) canvas.classList.add('ready')
 }

@@ -1,4 +1,5 @@
 const en = {
+  'Вы': 'You',
   'Недавно': 'Recently',
   'Повторить': 'Retry',
   'Не удалось загрузить': 'Could not load',

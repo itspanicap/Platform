@@ -34,10 +34,19 @@ export function setupSocial(account, avatar, refresh, updateSearch) {
     timer,
     previous,
     generation = 0
+  let hideTimer
   function close() {
-    if (mini.hidden) return
+    if (mini.hidden || mini.classList.contains('closing')) return
     ticket++
-    mini.hidden = true
+    mini.classList.add('closing')
+    mini.inert = true
+    hideTimer = setTimeout(
+      () => {
+        mini.hidden = true
+        mini.classList.remove('closing')
+      },
+      matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220,
+    )
     previous?.focus({ preventScroll: true })
   }
   $('#miniClose').onclick = close
@@ -79,6 +88,9 @@ export function setupSocial(account, avatar, refresh, updateSearch) {
     const current = ++ticket
     if (mini.hidden) previous = document.activeElement
     $('#miniSkin').style.opacity = '0'
+    clearTimeout(hideTimer)
+    mini.classList.remove('closing', 'loaded')
+    mini.inert = false
     mini.hidden = false
     $('#miniClose').focus({ preventScroll: true })
     $('#miniName').textContent = '…'
@@ -105,7 +117,9 @@ export function setupSocial(account, avatar, refresh, updateSearch) {
         data.textContent = value
         $('#miniStats').append(term, data)
       }
-      $('#miniAction').append(action(u))
+      if (id !== account.getState().account?.id)
+        $('#miniAction').append(action(u))
+      mini.classList.add('loaded')
       const { showSkin } = await import('./profile-skin.js')
       if (current === ticket) showSkin(u.outfit)
     } catch {
@@ -137,12 +151,24 @@ export function setupSocial(account, avatar, refresh, updateSearch) {
       ])
         for (const player of friends[key]) relations.set(player.id, rel)
       for (const u of players) u.relation = relations.get(u.id)
-      const next = JSON.stringify(players)
+      const self = account.getState().account?.id
+      const roster = players.filter((u) => u.id !== self)
+      if (self)
+        roster.unshift({
+          id: self,
+          nickname: $('#nick span').textContent,
+          avatarAt:
+            new URL($('#accountAvatar').src || location.href).searchParams.get(
+              'v',
+            ) || '0',
+          self: true,
+        })
+      const next = JSON.stringify(roster)
       if (signature === next) return
       signature = next
       const entering = !list.children.length
-      list.textContent = players.length ? '' : t('Здесь пока только вы')
-      for (const u of players) {
+      list.textContent = roster.length ? '' : t('Здесь пока только вы')
+      for (const u of roster) {
         const row = document.createElement('div'),
           card = document.createElement('button')
         const name = document.createElement('span')
@@ -151,9 +177,18 @@ export function setupSocial(account, avatar, refresh, updateSearch) {
         card.onclick = () => open(u.id)
         if (entering) {
           row.className = 'roomEnter'
-          row.style.setProperty('--delay', Math.min(list.children.length, 6) * 45 + 'ms')
+          row.style.setProperty(
+            '--delay',
+            Math.min(list.children.length, 6) * 45 + 'ms',
+          )
         }
-        row.append(card, action(u))
+        row.append(card)
+        if (u.self) {
+          const tag = document.createElement('strong')
+          tag.textContent = t('Вы')
+          row.append(tag)
+          row.classList.add('self')
+        } else row.append(action(u))
         list.append(row)
       }
     } catch {
