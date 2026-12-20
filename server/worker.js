@@ -7,7 +7,7 @@ import {
   verifyToken,
 } from './moderation.js'
 import { createAuthHandler, resolveSessionToken } from './auth.js'
-import { ensureDb } from './db.js'
+import { ensureDb, getPool, sweepAccounts } from './db.js'
 import { createFriendsHandler } from './friends.js'
 
 const PORT = parseInt(process.env.PORT || '4300', 10)
@@ -201,12 +201,19 @@ const handleFriends = createFriendsHandler({
   env: BOPIKO_ENV,
   readBody,
   touchPresence: touchLobbyPresence,
+  roomMembers(id) {
+    const room = accountPresence.get(id)?.room
+    return Array.from(rooms.get(room)?.values() || [])
+      .filter(p => p.accountId && p.accountId !== id)
+      .map(p => p.accountId)
+  },
   getPresence(accountId) {
     const p = accountPresence.get(accountId)
     if (p) {
       return {
         game: p.game,
         room: p.room,
+        elapsed: Math.max(0, Date.now() - p.since),
         canJoin: p.getCount() < ROOM_CAPACITY,
       }
     }
@@ -222,14 +229,44 @@ const handleFriends = createFriendsHandler({
     if (ws && ws.readyState === 1) sendJson(ws, payload)
   },
 })
-ensureDb().catch(() => {})
+async function sweep() {
+  if (await ensureDb()) await sweepAccounts(getPool())
+}
+const reportDbError = err => console.error('[activity]', err.message)
+sweep().catch(reportDbError)
+setInterval(() => sweep().catch(reportDbError), 15 * 60_000).unref()
+
+function recordPlay(id) {
+  const entry = accountPresence.get(id)
+  if (!entry) return
+  const now = Date.now()
+  const elapsed = Math.max(0, now - entry.since)
+  entry.since = now
+  getPool().query(
+    `UPDATE account_saves SET played_ms = played_ms + $3, last_seen_at = now()
+     WHERE account_id = $1 AND env = $2`, [id, BOPIKO_ENV, elapsed],
+  ).catch(err => {
+    if (accountPresence.get(id) === entry) entry.since -= elapsed
+    reportDbError(err)
+  })
+}
+setInterval(() => {
+  for (const id of accountPresence.keys()) recordPlay(id)
+}, 30000).unref()
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', `http://${HOST}:${PORT}`)
   const pathname = url.pathname
 
   if (await handleAuth(req, res, pathname)) return
-  if (await handleFriends(req, res, pathname, url)) return
+  try {
+    if (await handleFriends(req, res, pathname, url)) return
+  } catch (err) {
+    reportDbError(err)
+    if (!res.headersSent) res.writeHead(503, { 'Content-Type': 'application/json' })
+    res.end(JSON.stringify({ error: 'friends_unavailable' }))
+    return
+  }
 
   res.setHeader('Content-Type', 'application/json; charset=utf-8')
   res.setHeader('Cache-Control', 'no-store')
@@ -425,7 +462,9 @@ wss.on('connection', (ws) => {
 
       roomPlayers.set(id, player)
       if (accountId) {
+        recordPlay(accountId)
         accountPresence.set(accountId, {
+          since: Date.now(),
           game: 'Lake Park',
           room: roomId,
           getCount: () => roomPlayers.size,
@@ -507,6 +546,7 @@ wss.on('connection', (ws) => {
     clearTimeout(helloTimeout)
     if (player?.accountId && activeAccountSockets.get(player.accountId) === ws) {
       activeAccountSockets.delete(player.accountId)
+      recordPlay(player.accountId)
       accountPresence.delete(player.accountId)
     }
     if (!player || !roomPlayers) return

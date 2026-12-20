@@ -917,7 +917,8 @@ export function createAuthHandler({ env, readBody }) {
       if (req.method === 'POST' && pathname === '/auth/logout') {
         const bearer = getBearer(req)
         if (bearer) {
-          await getPool().query('DELETE FROM account_sessions WHERE token_hash = $1', [
+          await getPool().query(`WITH revoked AS (DELETE FROM account_sessions WHERE token_hash = $1 RETURNING account_id)
+             UPDATE accounts SET orphaned_at = NULL WHERE id IN (SELECT account_id FROM revoked)`, [
             sha256(bearer),
           ])
         }

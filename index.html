@@ -372,6 +372,10 @@
               <button id="stay">Отмена</button><button id="exit">Выйти</button>
             </div>
           </section>
+          <aside id="roomPanel" hidden>
+            <h2>Игроки</h2>
+            <div id="roomList"></div>
+          </aside>
           <section id="disconnected" hidden>
             <img draggable="false" src="./disconnect.png" width="110" alt="" />
             <h2>Соединение прервано</h2>
@@ -446,6 +450,18 @@
           />
           <button id="transferDockRedeem" type="submit">Применить</button>
         </form>
+      </div>
+      <div id="mini" hidden>
+        <section role="dialog" aria-modal="true" aria-labelledby="miniName">
+          <button id="miniClose" aria-label="Закрыть">×</button>
+          <div>
+            <h2 id="miniName"></h2>
+            <div id="miniStatus"></div>
+            <dl id="miniStats"></dl>
+            <div id="miniAction"></div>
+          </div>
+          <div id="miniAvatar"></div>
+        </section>
       </div>
       <div id="game" hidden>
         <main>

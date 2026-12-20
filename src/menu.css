@@ -2720,3 +2720,132 @@ nav,
 @media (prefers-reduced-motion: reduce) {
   .pending #grid article::after, #linkGate, #linkGate * { animation: none !important; transition: none; }
 }
+
+.friend-card { cursor: pointer; }
+.friend-card[data-online] .friend-avatar {
+  position: relative;
+  overflow: visible;
+}
+.friend-avatar img { border-radius: inherit; }
+.friend-card[data-online] .friend-avatar::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 25%;
+  height: 25%;
+  border: .14em solid #212124;
+  border-radius: 50%;
+  background: #fa7681;
+}
+.friend-card[data-online=true] .friend-avatar::after { background: #57e8ac; }
+
+#mini {
+  position: absolute;
+  inset: 0;
+  z-index: 61;
+  display: grid;
+  place-items: center;
+  background: #09090b99;
+  backdrop-filter: blur(15px);
+  animation: veilIn .23s both;
+}
+#mini section {
+  position: relative;
+  display: grid;
+  grid-template-columns: 16em 11em;
+  align-items: center;
+  gap: 2em;
+  padding: 2em;
+  font-size: min(2.3cqw, 4.5cqh);
+  border-radius: 2.25em;
+  background: #202024;
+  box-shadow: 0 1.5em 5em #0007;
+  animation: panelIn .31s var(--ease) both;
+}
+#mini h2, #roomList span {
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#miniStatus, #miniStats dt { color: #bbbcc4; }
+#miniStatus.here { color: #57e8ac; }
+#miniStats {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: .55em;
+  font-size: .94em;
+}
+#miniStats dd { text-align: right; margin: 0; }
+#miniAvatar .friend-avatar { width: 11em; height: 11em; }
+#mini button, #profile #roomList button {
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  color: white;
+  background: #9168f5;
+  border-radius: 5em;
+}
+#miniAction button { width: 100%; padding: .7em; }
+#mini #miniClose {
+  border: 0;
+  position: absolute;
+  top: .85em;
+  right: .85em;
+  background: #39393f;
+  font-size: 1.2em;
+  width: 2em;
+  height: 2em;
+  padding: 0;
+}
+#profile dialog:has(#roomPanel:not([hidden])) {
+  width: min(46em, 94cqw);
+  display: grid;
+  align-items: center;
+  grid-template-columns: 1.08fr 1fr;
+  gap: 1.5em;
+}
+#roomPanel {
+  min-width: 0;
+  border-left: 1px solid #ffffff17;
+  padding-left: 1.35em;
+}
+#roomPanel h2 { font-size: 1.25em; }
+#roomList {
+  height: 14.1em;
+  overflow: hidden;
+  color: #bbbcc4;
+  touch-action: none;
+}
+#roomList > div {
+  display: flex;
+  align-items: center;
+  padding: .35em;
+  gap: .35em;
+  margin-bottom: .4em;
+  background: #303035;
+  border-radius: 1.45em;
+}
+#profile #roomList button:first-child {
+  justify-content: flex-start;
+  display: flex;
+  align-items: center;
+  gap: .65em;
+  padding: 0;
+  background: transparent;
+  min-width: 0;
+}
+#roomList .friend-avatar { width: 2.5em; height: 2.5em; }
+#profile #roomList .socialAction {
+  padding: 0;
+  flex: none;
+  font-size: 1.3em;
+  width: 1.7em;
+  height: 1.7em;
+}
+#mini button:disabled, #profile #roomList button:disabled {
+  background: #44444c;
+  color: #ccccdb;
+  cursor: default;
+}

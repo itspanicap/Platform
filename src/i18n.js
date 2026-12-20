@@ -1,4 +1,11 @@
 const en = {
+  'Недавно': 'Recently',
+  'Повторить': 'Retry',
+  'Не удалось загрузить': 'Could not load',
+  'Здесь пока только вы': 'Just you for now',
+  'В игре с': 'Joined',
+  'Наиграно': 'Play time',
+  'Игроки': 'Players',
   'Подключение…': 'Connecting…',
   'Пока нет связи, изменения не сохраняются.': 'Changes won’t save while you’re offline.',
   'Друзья': 'Friends',

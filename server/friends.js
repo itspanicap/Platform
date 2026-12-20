@@ -45,10 +45,17 @@ async function authAccount(req) {
   return resolveSessionToken(token)
 }
 
+// Older saves only have session timestamps. Never mix activity across environments.
+const lastSeen = `COALESCE(s.last_seen_at, (
+  SELECT max(last_seen_at) FROM account_sessions
+  WHERE account_id = s.account_id AND env = s.env
+))`
+
 export function createFriendsHandler({
   env = 'prod',
   readBody,
   getPresence,
+  roomMembers,
   touchPresence,
   notifyAccount,
 }) {
@@ -128,9 +135,58 @@ export function createFriendsHandler({
       return true
     }
 
+    if (req.method === 'GET' && pathname === '/friends/room') {
+      const ids = roomMembers(me)
+      const { rows } = await pool.query(
+        `SELECT s.account_id AS id, s.nickname, s.verified,
+                extract(epoch FROM av.updated_at)::int AS "avatarAt"
+         FROM account_saves s LEFT JOIN account_avatars av USING (account_id, env)
+         WHERE s.env = $1 AND s.account_id = ANY($2::uuid[]) ORDER BY s.nickname`,
+        [env, ids],
+      )
+      sendJson(res, 200, { players: rows })
+      return true
+    }
+
+    if (req.method === 'GET' && pathname === '/friends/profile') {
+      const id = url.searchParams.get('id') || ''
+      if (!UUID_RE.test(id)) {
+        sendJson(res, 400, { error: 'invalid_target' })
+        return true
+      }
+      const { rows } = await pool.query(
+        `SELECT a.id, a.created_at AS joined, s.nickname, s.verified,
+                s.played_ms, ${lastSeen} AS "lastSeen",
+                extract(epoch FROM av.updated_at)::int AS "avatarAt",
+                (SELECT count(*)::int FROM friendships
+                 WHERE status = 'accepted' AND (requester_id = a.id OR addressee_id = a.id)) AS friends,
+                CASE WHEN f.status = 'accepted' THEN 'friend'
+                     WHEN f.requester_id = $3 THEN 'pending_out'
+                     WHEN f.addressee_id = $3 THEN 'pending_in' ELSE 'none' END AS relation
+         FROM accounts a JOIN account_saves s ON s.account_id = a.id AND s.env = $2
+         LEFT JOIN account_avatars av ON av.account_id = a.id AND av.env = $2
+         LEFT JOIN friendships f ON (f.requester_id = $3 AND f.addressee_id = a.id)
+                                OR (f.addressee_id = $3 AND f.requester_id = a.id)
+         WHERE a.id = $1`, [id, env, me],
+      )
+      if (!rows.length) sendJson(res, 404, { error: 'not_found' })
+      else {
+        const { played_ms, ...profile } = rows[0]
+        const presence = getPresence(id)
+        sendJson(res, 200, { ...profile, online: !!presence,
+          playedMs: Number(played_ms) + (presence?.elapsed || 0) })
+      }
+      return true
+    }
+
     if (req.method === 'GET' && pathname === '/friends/list') {
+      await pool.query(
+        `UPDATE account_saves SET last_seen_at = now() WHERE account_id = $1 AND env = $2
+         AND (last_seen_at IS NULL OR last_seen_at < now() - interval '30 seconds')`, [me, env],
+      )
       const { rows } = await pool.query(
         `SELECT
+           ${lastSeen} AS last_seen_at,
            f.requester_id,
            f.addressee_id,
            f.status,
@@ -165,6 +221,7 @@ export function createFriendsHandler({
           const pres = getPresence?.(r.other_id) || null
           friends.push({
             ...base,
+            lastSeen: r.last_seen_at,
             online: Boolean(pres),
             game: pres?.game || '',
             room: pres?.room || '',

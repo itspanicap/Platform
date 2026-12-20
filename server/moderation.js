@@ -453,7 +453,7 @@ function isSafeRu(ruWord) {
 function checkSingleWord(rawWord) {
   if (!rawWord) return false
   const lower = rawWord.toLowerCase()
-  if (SAFE_EN_WORDS.has(lower)) return false
+  if (/^pass[0-9]+!?$/.test(lower) || SAFE_EN_WORDS.has(lower)) return false
 
   const ruRaw = mapChars(lower, TO_CYRILLIC).replace(/[^а-я]/g, '')
   const enRaw = mapChars(lower, TO_LATIN).replace(/[^a-z]/g, '')

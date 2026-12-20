@@ -577,6 +577,8 @@ export function createAccountClient({ applySave, collectLocalSave }) {
     scheduleSave,
     pushSaveNow,
     uploadAvatar,
+    roomPlayers: () => reqJson('friends/room', { token: state.token }),
+    profile: id => reqJson('friends/profile?id=' + encodeURIComponent(id), { token: state.token }),
     friendsList,
     friendsSearch,
     friendsRequest,

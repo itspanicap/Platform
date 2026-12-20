@@ -94,6 +94,10 @@ CREATE TABLE IF NOT EXISTS account_saves (
   PRIMARY KEY (account_id, env)
 );
 
+ALTER TABLE accounts ADD COLUMN IF NOT EXISTS orphaned_at TIMESTAMPTZ;
+ALTER TABLE account_saves ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ;
+ALTER TABLE account_saves ADD COLUMN IF NOT EXISTS played_ms BIGINT NOT NULL DEFAULT 0;
+
 CREATE TABLE IF NOT EXISTS transfer_codes (
   code TEXT PRIMARY KEY,
   account_id UUID NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
@@ -178,18 +182,6 @@ export async function ensureDb() {
           )
           .catch(() => {}),
       )
-      .then(() =>
-        p
-          .query(
-            `DELETE FROM accounts a
-             USING account_saves s
-             WHERE s.account_id = a.id
-               AND s.nickname = 'Player_01'
-               AND NOT EXISTS (SELECT 1 FROM account_providers p WHERE p.account_id = a.id)
-               AND NOT EXISTS (SELECT 1 FROM friendships f WHERE f.requester_id = a.id OR f.addressee_id = a.id)`,
-          )
-          .catch(() => {}),
-      )
       .then(() => true)
       .catch((err) => {
         console.error('[DB] Schema init failed:', err.message)
@@ -229,4 +221,21 @@ export async function closeDb() {
     initPromise = null
     await p.end().catch(() => {})
   }
+}
+
+// Accounts span both environments. A session, linked login or usable transfer
+// code anywhere keeps the account alive. Friendships cascade on final deletion.
+const unreachable = `
+  NOT EXISTS (SELECT 1 FROM account_sessions s WHERE s.account_id = a.id)
+  AND NOT EXISTS (SELECT 1 FROM account_identities i WHERE i.account_id = a.id)
+  AND NOT EXISTS (SELECT 1 FROM transfer_codes t WHERE t.account_id = a.id
+                  AND t.used_at IS NULL AND t.expires_at > now())`
+
+export async function sweepAccounts(pool) {
+  await pool.query(`UPDATE accounts a SET orphaned_at = NULL
+    WHERE orphaned_at IS NOT NULL AND NOT (${unreachable})`)
+  await pool.query(`UPDATE accounts a SET orphaned_at = now()
+    WHERE orphaned_at IS NULL AND ${unreachable}`)
+  await pool.query(`DELETE FROM accounts a
+    WHERE orphaned_at <= now() - interval '72 hours' AND ${unreachable}`)
 }

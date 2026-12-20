@@ -118,3 +118,23 @@ test('RS256 JWT verification, save sanitization, and transfer code formatting wo
   assert.equal(normalizeTransferCode('k7m9-p2x4'), 'K7M9P2X4')
   assert.equal(formatTransferCode('k7m9p2x4'), 'K7M9-P2X4')
 })
+
+test('pass with digits is allowed without relaxing moderation of other words', () => {
+  assert.equal(validateChat('Pass42!').value, 'Pass42!')
+  assert.equal(validateNickname('Pass42').value, 'Pass42')
+  assert.equal(validateChat('pass42! asshole').error, 'language')
+})
+
+test('reserved name checks the configured secret before public nickname rules', async () => {
+  const original = process.env.NODEY_SECRET_HASH
+  const sample = 'pass' + crypto.randomInt(100000, 999999) + '!'
+  try {
+    process.env.NODEY_SECRET_HASH = crypto.createHash('sha256').update(sample).digest('hex')
+    const mod = await import('../server/moderation.js?reserved-test')
+    assert.deepEqual(mod.validateNickname('Nodey ' + sample), { value: 'Nodey', verified: true })
+    assert.equal(mod.validateNickname('Nodey ' + sample + 'x').error, 'reserved')
+  } finally {
+    if (original === undefined) delete process.env.NODEY_SECRET_HASH
+    else process.env.NODEY_SECRET_HASH = original
+  }
+})

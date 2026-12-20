@@ -1,3 +1,4 @@
+import { setupSocial, lastSeen } from './social.js'
 import { bindLanguage, language, t, number } from './i18n.js'
 import { initChat, closeChat } from './chat.js'
 import { menuSounds } from './menu-sound.js'
@@ -292,6 +293,7 @@ async function loadGameModule() {
   }
 }
 async function navigate(next) {
+  social.close()
   const ticket = ++transition
   const previous = route
   closeChat()
@@ -394,6 +396,7 @@ $('#friendsBtn').onclick = () => go('friends')
 $('#hanger').onclick = () => go('wardrobe')
 addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || e.defaultPrevented) return
+  if (!$('#mini').hidden) return social.close()
   if (!$('#profile').hidden && !$('#preferences').hidden && !languagePage.inert)
     expandLanguages(false)
   else if (
@@ -1032,6 +1035,7 @@ function showPanel(mode, switching = false) {
   const reward = mode === 'reward'
   const disconnected = mode === 'disconnected'
   $('#pauseSettings').hidden = !exit
+  social.room(exit)
   $('#leave').hidden = !exit
   $('#disconnected').hidden = !disconnected
   $('#reward').hidden = !reward
@@ -1126,6 +1130,7 @@ async function closeProfile(resume = true) {
   panel.classList.add('closing')
   input.blur()
   await delay(matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220)
+  social.room(false)
   panel.hidden = true
   panel.classList.remove('closing')
   closing = false
@@ -1407,6 +1412,7 @@ let linkTimer, hideGateTimer
 function renderLink() {
   const blocked = connection !== 'ready' && route !== 'play'
   if (blocked) {
+    social.close()
     clearTimeout(hideGateTimer)
     gate.hidden = false
     gate.classList.remove('closing')
@@ -1462,6 +1468,10 @@ retryLink.onclick = checkLink
 addEventListener('offline', () => setLink('lost'))
 addEventListener('online', checkLink)
 document.addEventListener('visibilitychange', checkLink)
+const social = setupSocial(account, avatarNode, refreshFriends, (id, relation) => {
+  const result = friendsSearchResults.find(u => u.id === id)
+  if (result) result.relation = relation
+})
 let friendsInitDone = false
 account.watch((st) => {
   if (st.syncState === 'error' || st.status === 'offline') setLink('lost')
@@ -1523,6 +1533,7 @@ shop.watch(() => {
 function avatarNode(id, avatarAt) {
   const wrap = document.createElement('div')
   wrap.className = 'friend-avatar'
+  wrap.dataset.player = id
   if (avatarAt) {
     const img = document.createElement('img')
     img.loading = 'lazy'
@@ -1663,6 +1674,7 @@ function renderFriendsView() {
         card.dataset.id = f.id
         if (withAnim) card.style.setProperty('--delay', Math.min(i, 10) * 32 + 'ms')
         card.append(avatarNode(f.id, f.avatarAt))
+        card.dataset.online = String(f.online)
         const info = document.createElement('div')
         info.className = 'friend-info'
         const name = document.createElement('div')
@@ -1675,7 +1687,7 @@ function renderFriendsView() {
           ? f.game
             ? `${t('Играет в')} ${f.game}`
             : t('В сети')
-          : t('Не в сети')
+          : lastSeen(f.lastSeen)
         info.append(name, status)
         card.append(info)
 
@@ -1717,13 +1729,14 @@ function renderFriendsView() {
         listEl.append(card)
       }
     }
-  } else if (nextFriendsSig !== lastFriendsSig) {
+  } else if (nextFriendsSig !== lastFriendsSig || sortedFriends.some(f => !f.online)) {
     lastFriendsSig = nextFriendsSig
     const orderChanged = nextFriendsIdsSig !== lastFriendsIdsSig
     lastFriendsIdsSig = nextFriendsIdsSig
     for (const f of sortedFriends) {
       const card = existingMap.get(f.id)
       if (!card) continue
+      card.dataset.online = String(f.online)
       const status = card.querySelector('.friend-status')
       if (status) {
         status.className = `friend-status ${f.online ? 'playing' : ''}`
@@ -1731,7 +1744,7 @@ function renderFriendsView() {
           ? f.game
             ? `${t('Играет в')} ${f.game}`
             : t('В сети')
-          : t('Не в сети')
+          : lastSeen(f.lastSeen)
       }
       const actions = card.querySelector('.friend-actions')
       if (!actions) continue
