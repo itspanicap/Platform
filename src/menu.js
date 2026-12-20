@@ -306,8 +306,10 @@ async function navigate(next) {
     else uiAudio.playExit()
     document.body.classList.add('loading')
     lobby.inert = game.inert = true
-    const syncBeforePlay =
-      next === 'play' ? account?.refreshSave({ force: true }) : null
+    // A direct #play URL starts before the first account session exists.
+    const syncBeforePlay = next !== 'play' ? null
+      : connection === 'pending' ? initialLink.then(() => connection === 'ready')
+      : account.refreshSave({ force: true })
     await delay(380)
     if (ticket !== transition) return
     try {
@@ -317,7 +319,7 @@ async function navigate(next) {
           syncBeforePlay,
         ])
         if (ticket !== transition) return
-        if (previous !== 'play' && connection !== 'pending' &&
+        if (previous !== 'play' &&
             (synced === false || connection === 'lost')) {
           route = previous
           history.replaceState(null, '', location.pathname + location.search + (previous ? '#' + previous : ''))
@@ -1485,7 +1487,7 @@ account.watch((st) => {
   }
 })
 renderLink()
-checkLink()
+const initialLink = checkLink()
 
 // Friends & 256px WebP Avatar System
 let friendsState = { friends: [], incoming: [], outgoing: [] }
