@@ -65,17 +65,8 @@ export function setUpMarket(scene, obstacles) {
     obstacles.push([p.x, p.z, radius * base.scale.x + 0.23])
   }
 
-  // Match working surfaces to the chibi shoulders (y ~1.05). Lower the
-  // furniture and its sockets together without flattening food or gadgets.
-  function lowerTop(base, factor) {
-    for (const child of base.children) {
-      if (child === base.children[0]) child.scale.y *= factor
-      else child.position.y *= factor
-    }
-  }
-
   // Open-air kitchen behind the café. Join the separate modular cabinets.
-  const kitchen = place('kitchen', 0.35, -7.6, 1)
+  const kitchen = place('kitchen', 0.72, -8.5, 1.23)
   const tile = new T.Mesh(new T.BoxGeometry(6.2, 2.94, 0.09), surface({ color: 0x78bdac }))
   tile.position.set(0, 1.47, -0.575)
   kitchen.add(tile, awning())
@@ -85,24 +76,23 @@ export function setUpMarket(scene, obstacles) {
   on(kitchen, 'toaster', 1.28, 1.064, 0.08, 0.83, 0.23)
   on(kitchen, 'timer', 1.62, 1.064, 0.28, 0.89)
   on(kitchen, 'dishes', 2.6, 1.066, 0.05, 0.74)
-  const fridge = place('fridge', -3.66, -7.6, 1.12, 0.09)
+  const fridge = place('fridge', -4.02, -8.5, 1.36, 0.09)
   solid(fridge, 0, 0, 0.68)
-  place('lamps', -3.4, -5.89, 1.15, 0.12)
+  place('lamps', -3.65, -6.19, 1.32, 0.12)
   // Keep the central lane from spawn to the kitchen clear.
-  const counter = place('bar', -2.38, -3.92, 1.13, 0.08)
+  const counter = place('bar', -2.65, -3.95, 1.31, 0.08)
   for (const x of [-0.91, 0, 0.91]) solid(counter, x, 0.12, 0.58)
   on(counter, 'blender', -1, 1.142, -0.06, 0.86)
   on(counter, 'iced', -0.49, 1.142, 0.19, 0.78)
   on(counter, 'milkshake', 0.02, 1.142, 0, 0.82)
   on(counter, 'espresso', 0.51, 1.142, 0.2, 0.78, 0.2)
   on(counter, 'fruits', 0.93, 1.142, -0.075, 0.73)
-  lowerTop(counter, 0.84)
-  const table = place('table', -3.62, -0.36, 1.1, 0.12)
+  const table = place('table', -3.47, -0.28, 1.34, 0.12)
   solid(table, 0, 0, 1.04)
   on(table, 'pizza', -0.4, 0.93, 0, 0.79, 0.24)
   on(table, 'caesar', 0.56, 0.93, 0.12, 0.76)
   on(table, 'chips', 0.5, 0.94, -0.35, 0.54)
-  const picnic = place('picnic', 2.13, -4.12, 1, -0.08)
+  const picnic = place('picnic', 2.41, -4.33, 1.19, -0.08)
   models.picnic.rotation.y = 0
   solid(picnic, 0, 0, 1.15)
   on(picnic, 'waffles', -0.42, 1.103, 0.035, 0.78)
@@ -110,45 +100,42 @@ export function setUpMarket(scene, obstacles) {
   on(picnic, 'croissant', 0.5, 1.103, 0.23, 0.89)
   on(picnic, 'gummy', 0.96, 1.103, 0.18, 0.68)
   on(picnic, 'chocolate', 0.1, 1.103, -0.3, 0.72)
-  lowerTop(picnic, 0.81)
-  place('cat', 1.62, -1.05, 1.27)
-  const pots = place('pots', -5.25, -3.96, 1.05, 0.19)
+  place('cat', 1.62, -1.05, 1.41)
+  const pots = place('pots', -5.68, -3.96, 1.22, 0.19)
   for (const x of [-0.58, 0.02, 0.58]) solid(pots, x, 0, 0.18)
-  place('bushes', 3.22, -2.31, 0.94, -0.4)
-  const palm = place('palm', 4.42, -4.12, 1.15)
+  place('bushes', 3.19, -2.16, 1.03, -0.4)
+  const palm = place('palm', 4.68, -4.47, 1.31)
   solid(palm, 0, 0, 0.35)
-  const orchard = place('trees', 6.66, -9.84, 1.12)
+  const orchard = place('trees', 6.94, -10.25, 1.24)
   solid(orchard, -1.18, 0.12, 0.42)
   solid(orchard, 1.28, -0.1, 0.41)
 
   // Street corner and delivery area, west of the path.
-  const bin = place('dumpster', -9.8, -7.96, 0.85, 0.34)
+  const bin = place('dumpster', -9.8, -7.96, 0.96, 0.34)
   solid(bin, 0, 0, 1.3)
-  solid(place('trashbag', -8.1, -6.3, 0.79), 0, 0, 0.4)
-  place('litter', -9.14, -6.25, 1.36)
-  solid(place('trashcan', -10.57, -5.64, 0.75), 0, 0, 0.69)
-  place('boxes', -8.95, -0.87, 0.83, 1.42)
+  solid(place('trashbag', -8.1, -6.3, 0.9), 0, 0, 0.4)
+  place('litter', -9.14, -6.25, 1.52)
+  solid(place('trashcan', -10.57, -5.64, 0.86), 0, 0, 0.69)
+  place('boxes', -8.95, -0.87, 0.91, 1.42)
   for (const z of [-2.2, -0.9, 0.5]) obstacles.push([-9, z, 1.06])
-  solid(place('tires', -10.1, 2.35, 0.93, 0.28), 0, 0, 0.66)
-  place('bricks', -7.66, 2.89, 0.86)
+  solid(place('tires', -10.1, 2.35, 1.04, 0.28), 0, 0, 0.66)
+  place('bricks', -7.66, 2.89, 0.96)
   place('concrete', -6, 3.34)
-  place('cone', -5.37, 2.34, 0.82)
+  place('cone', -5.37, 2.34, 0.94)
   solid(place('trafficlight', -4.45, 3.28, 1.05, 0.32), 0, 0, 0.25)
-  const signs = place('signs', -3.44, 6.64, 1, 0.16)
+  const signs = place('signs', -3.44, 6.64, 1.1, 0.16)
   for (const x of [-0.9, 0, 0.9]) solid(signs, x, 0, 0.11)
   solid(place('lamp', -3.2, 2.01, 1.12), 0, 0, 0.3)
 
   // Lakeside study table. Reuse the dining set geometry and material buffers.
   const desk = new T.Group()
   const deskSet = models.table.clone()
-  lowerTop(table, 0.85)
   desk.add(deskSet)
   desk.position.set(3.76, 0, 5.67)
-  desk.scale.setScalar(1.32)
+  desk.scale.setScalar(1.37)
   desk.rotation.y = -0.28
   market.add(desk)
-  on(desk, 'gadgets', 0, 0.938, 0, 0.92)
-  lowerTop(desk, 0.72)
+  on(desk, 'gadgets', 0, 0.938, 0, 0.97)
   solid(desk, 0, 0, 1.04)
 
   // All contact patches sit on stationary surfaces, including the tabletops.
