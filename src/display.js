@@ -21,9 +21,9 @@ export function setupDisplay() {
   const embedded =
     window.self !== window.top || import.meta.env.MODE === 'crazygames'
   let releaseTimer
-  function lockFrame() {
+  function lockFrame(view = viewport()) {
     if (editingFrame) return
-    editingFrame = viewport()
+    editingFrame = view
     const { width, height } = editingFrame
     root.style.setProperty('--game-w', width + 'px')
     root.style.setProperty('--game-h', height + 'px')
@@ -72,9 +72,17 @@ export function setupDisplay() {
         : editingFrame.width
       if (Math.abs(innerWidth - before) < 48) return
       // A real rotation changes the physical width, too.
+      const previous = editingFrame
+      const otherSide = previous.rotated ? previous.width : previous.height
       editingFrame = null
-      root.classList.toggle('sideways', innerHeight > innerWidth)
-      lockFrame()
+      if (Math.abs(innerWidth - otherSide) < 48) {
+        // The keyboard may already cover part of the new height.
+        root.classList.toggle('sideways', !previous.rotated)
+        lockFrame({ ...previous, rotated: !previous.rotated })
+      } else {
+        root.classList.toggle('sideways', innerHeight > innerWidth)
+        lockFrame()
+      }
       return
     }
     root.classList.toggle('sideways', innerHeight > innerWidth)
