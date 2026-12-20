@@ -13,10 +13,10 @@
   </head>
   <body>
     <div id="app">
-      <div id="lobby">
+      <div id="lobby" class="pending">
         <header>
           <div class="brand">
-            <img draggable="false" src="./logo.png" alt="" />Meowbo
+            <img draggable="false" src="./logo.png" alt="" />Meowbo<i id="linkDot"></i>
           </div>
           <nav>
             <i></i>
@@ -174,6 +174,9 @@
           data-icon="hanger"
           aria-label="Гардероб"
         ></button>
+      </div>
+      <div id="linkGate" role="status" aria-live="polite">
+        <div><i></i><span></span><button id="retryLink" hidden></button></div>
       </div>
       <div id="profile" hidden>
         <div id="transferVeil" hidden></div>

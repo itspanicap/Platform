@@ -88,6 +88,7 @@ export function createAccountClient({ applySave, collectLocalSave }) {
   }
   let suppressSave = false
   let saveTimer = null
+  let revision = 0
   let lastSaveSig = ''
   let googleTokenClient = null
   let googlePending = null
@@ -110,6 +111,7 @@ export function createAccountClient({ applySave, collectLocalSave }) {
   }
 
   function applyCloudPayload(payload, { forceReplace = false } = {}) {
+    if (!payload?.save || (!payload.account && !state.account)) throw new Error('invalid_profile')
     let changed = false
     if (payload.token) {
       state.token = payload.token
@@ -160,6 +162,7 @@ export function createAccountClient({ applySave, collectLocalSave }) {
     clearTimeout(saveTimer)
     saveTimer = null
     if (suppressSave || !state.token || !state.dbReady) return
+    revision++
     state.syncState = 'saving'
     emit()
     try {
@@ -168,7 +171,8 @@ export function createAccountClient({ applySave, collectLocalSave }) {
         token: state.token,
         body: buildSaveBody(),
       })
-      if (res?.save) lastSaveSig = saveSignature(res.save)
+      if (!res?.save) throw new Error('invalid_save')
+      lastSaveSig = saveSignature(res.save)
       state.syncState = 'saved'
       emit()
     } catch (err) {
@@ -176,7 +180,10 @@ export function createAccountClient({ applySave, collectLocalSave }) {
         // Session expired — re-provision guest cleanly
         state.token = ''
         writeStoredSession('', '')
-        await ensureGuest()
+        await ensureGuest().catch(() => {
+          state.status = 'offline'
+          emit()
+        })
         return
       }
       state.syncState = 'error'
@@ -479,18 +486,31 @@ export function createAccountClient({ applySave, collectLocalSave }) {
   })
 
   async function refreshSave({ force = false } = {}) {
-    if (!state.token || !state.dbReady || suppressSave) return false
-    if (!force && (saveTimer || shop.fitting)) return false
+    if (suppressSave || state.syncState === 'saving') return null
+    if (!state.token || !state.dbReady) return false
+    if (state.syncState === 'error' || (force && saveTimer)) {
+      await pushSaveNow()
+      return state.syncState === 'saved'
+    }
+    if (saveTimer) return null
+    const token = state.token
+    const start = revision
     try {
-      const me = await reqJson('auth/me', { token: state.token })
-      if (!force && (saveTimer || shop.fitting)) return false
+      const me = await reqJson('auth/me', { token })
+      if (start !== revision || token !== state.token || saveTimer) return null
+      if (!me.account || !me.save) throw new Error('invalid_profile')
+      if (!force && shop.fitting) return true
       applyCloudPayload(me, { forceReplace: true })
       return true
     } catch (err) {
+      if (start !== revision || token !== state.token) return false
       if (err?.status === 401) {
         state.token = ''
         writeStoredSession('', '')
-        await ensureGuest().catch(() => {})
+        try {
+          await ensureGuest()
+          return true
+        } catch { /* Retry from the lobby. */ }
       }
       return false
     }

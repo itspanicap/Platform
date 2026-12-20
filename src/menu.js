@@ -237,12 +237,7 @@ onlineTimer = setInterval(() => {
   if (!document.hidden && route !== 'play' && route !== 'wardrobe')
     refreshOnlineCounts()
 }, 15000)
-setInterval(() => {
-  if (!document.hidden && route !== 'play') account?.refreshSave()
-}, 20000)
-document.addEventListener('visibilitychange', () => {
-  if (!document.hidden && route !== 'play') account?.refreshSave()
-})
+
 const delay = (ms) => new Promise((r) => setTimeout(r, ms))
 let route = '',
   moduleGame,
@@ -301,6 +296,7 @@ async function navigate(next) {
   const previous = route
   closeChat()
   route = next
+  renderLink()
   shop.cancel()
   closeProfile(false)
   if (next === 'play' || previous === 'play') {
@@ -314,10 +310,20 @@ async function navigate(next) {
     if (ticket !== transition) return
     try {
       if (next === 'play') {
-        const [loaded] = await Promise.all([
+        const [loaded, synced] = await Promise.all([
           loadGameModule(),
           syncBeforePlay,
         ])
+        if (ticket !== transition) return
+        if (previous !== 'play' && connection !== 'pending' &&
+            (synced === false || connection === 'lost')) {
+          route = previous
+          history.replaceState(null, '', location.pathname + location.search + (previous ? '#' + previous : ''))
+          lobby.inert = game.inert = false
+          document.body.classList.remove('loading')
+          setLink('lost')
+          return
+        }
         moduleGame = loaded
         if (!moduleGame || ticket !== transition) return
         game.hidden = false
@@ -330,7 +336,7 @@ async function navigate(next) {
         lobby.hidden = false
         refreshSettings()
         refreshOnlineCounts()
-        account?.refreshSave()
+        checkLink()
         uiAudio.setLobbyMusic(true, { restart: true })
       }
     } catch (error) {
@@ -340,6 +346,7 @@ async function navigate(next) {
       uiAudio.setLobbyMusic(true)
       history.replaceState(null, '', location.pathname)
       next = route = ''
+      renderLink()
       alert(
         t(
           'Не удалось запустить игру. Проверьте подключение и поддержку WebGL 2.',
@@ -359,7 +366,7 @@ async function navigate(next) {
   $('#closet').hidden = !dressing
   $('#friendsView').hidden = !isFriends
   catalog.hidden = dressing || isFriends
-  $('#hanger').inert = dressing
+  $('#hanger').inert = dressing || connection !== 'ready'
   lobby.classList.toggle('dressing', dressing)
   $('#all').ariaPressed = !isFriends
   $('#friendsBtn').ariaPressed = isFriends
@@ -822,6 +829,7 @@ for (const [code, label, flag] of [
   locales.append(button)
   button.onclick = () => {
     setLanguage(button.dataset.lang)
+    renderLink()
     expandLanguages(false, true)
     refreshSettings(true, true)
     refreshSessionText()
@@ -1391,8 +1399,69 @@ account = createAccountClient({
   },
 })
 
+const gate = $('#linkGate')
+const retryLink = $('#retryLink')
+let connection = 'pending'
+let checking = false
+let linkTimer
+function renderLink() {
+  const blocked = connection !== 'ready' && route !== 'play'
+  gate.hidden = !blocked
+  lobby.classList.toggle('pending', connection === 'pending')
+  for (const child of lobby.children) {
+    if (child.id !== 'hanger') child.inert = blocked
+  }
+  $('#hanger').inert = blocked || route === 'wardrobe'
+  $('#profile').inert = blocked
+  $('#linkDot').title = connection === 'ready' ? t('В сети') : connection === 'lost' ? t('Нет связи') : t('Подключение…')
+  gate.classList.toggle('lost', connection === 'lost')
+  gate.querySelector('span').textContent = connection === 'pending'
+    ? t('Подключение…')
+    : t('Нет связи с сервером. Сохранение недоступно.')
+  retryLink.hidden = connection !== 'lost'
+  retryLink.disabled = checking
+  retryLink.textContent = checking ? t('Подключение…') : t('Повторить')
+}
+function setLink(next) {
+  connection = next
+  renderLink()
+  clearTimeout(linkTimer)
+  linkTimer = setTimeout(checkLink, next === 'ready' ? 10000 : 4000)
+}
+async function checkLink() {
+  if (checking || document.hidden || route === 'play') return
+  if (!navigator.onLine) return setLink('lost')
+  checking = true
+  retryLink.disabled = true
+  retryLink.textContent = t('Подключение…')
+  const initial = account.getState().status !== 'ready' || !account.getState().token
+  let ok = false
+  try {
+    if (initial) {
+      await account.init()
+      ok = account.getState().status === 'ready'
+    } else {
+      ok = await account.refreshSave()
+    }
+  } finally {
+    checking = false
+    const st = account.getState()
+    if (ok === null) setLink(connection)
+    else if (ok && navigator.onLine && st.syncState !== 'error') {
+      if (connection === 'lost') refreshOnlineCounts()
+      setLink('ready')
+    } else setLink('lost')
+  }
+}
+retryLink.onclick = checkLink
+addEventListener('offline', () => setLink('lost'))
+addEventListener('online', checkLink)
+document.addEventListener('visibilitychange', checkLink)
 let friendsInitDone = false
 account.watch((st) => {
+  if (st.syncState === 'error' || st.status === 'offline') setLink('lost')
+  else if (st.status === 'ready' && st.syncState === 'saved' && navigator.onLine && !checking)
+    setLink('ready')
   renderAccountUi()
   scheduleAvatarUpload()
   if (st.token && !friendsInitDone) {
@@ -1400,7 +1469,8 @@ account.watch((st) => {
     refreshFriends()
   }
 })
-account.init()
+renderLink()
+checkLink()
 
 // Friends & 256px WebP Avatar System
 let friendsState = { friends: [], incoming: [], outgoing: [] }

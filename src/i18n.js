@@ -1,4 +1,7 @@
 const en = {
+  'Подключение…': 'Connecting…',
+  'Нет связи с сервером. Сохранение недоступно.': 'Connection lost. Saving is unavailable.',
+  'Повторить': 'Retry',
   'Друзья': 'Friends',
   'Запросы': 'Requests',
   'Поиск игроков по нику…': 'Search players by nickname…',

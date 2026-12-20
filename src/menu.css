@@ -2604,3 +2604,78 @@ nav,
 .frame-editing #profile.editing.short dialog > form {
   height: 100%;
 }
+
+#linkDot {
+  width: .36em;
+  height: .36em;
+  border-radius: 50%;
+  background: #56edab;
+  box-shadow: 0 0 .5em #56edab55;
+}
+#lobby:has(+ #linkGate:not([hidden])) #linkDot {
+  background: #ffb763;
+  box-shadow: none;
+}
+#linkGate {
+  position: absolute;
+  inset: 0;
+  z-index: 65;
+  display: grid;
+  justify-items: center;
+  align-items: end;
+  padding-bottom: 5%;
+  background: #10101436;
+}
+#linkGate.lost {
+  background: #0a091168;
+}
+#linkGate > div {
+  display: flex;
+  align-items: center;
+  gap: .8em;
+  max-width: 92%;
+  padding: .85em 1.25em;
+  color: white;
+  border-radius: 1.6em;
+  background: #262432;
+  border: 1px solid #ffffff20;
+  box-shadow: 0 .6em 2em #0006;
+  font-weight: 750;
+}
+#linkGate i {
+  width: 1em;
+  height: 1em;
+  border: .16em solid #ffffff30;
+  border-top-color: #beabff;
+  border-radius: 50%;
+  animation: linkSpin .85s linear infinite;
+}
+#linkGate.lost i {
+  border: none;
+  background: #ffb763;
+  width: .65em;
+  height: .65em;
+  animation: none;
+}
+#retryLink {
+  font: inherit;
+  padding: .6em 1em;
+  border-radius: 2em;
+  background: #9364fa;
+  color: white;
+}
+#retryLink:disabled { opacity: .65; }
+.pending #grid article > *, .pending #wallet { visibility: hidden; }
+.pending #grid article::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 1.1em;
+  background: linear-gradient(105deg,#25252c 35%,#41414c 50%,#25252c 65%) 100% 0 / 300% 100%;
+  animation: linkShine 1.45s ease-in-out infinite;
+}
+@keyframes linkShine { to { background-position: 0 0; } }
+@keyframes linkSpin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) {
+  .pending #grid article::after, #linkGate i { animation: none; }
+}
