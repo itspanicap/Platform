@@ -271,14 +271,14 @@ export function createChibi() {
   }
   // The rib cage leads
   // the inhale; shoulders, head and sleeves follow on slightly later beats.
-  function preview(t, dt, look = 0, quiet = false, turn = 0) {
+  function preview(t, dt, look = 0, quiet = false, turn = 0, dance = true) {
     hero.animate(t, dt, 0, false, 0, 0, 0, 0)
     const phase = t * 1.84 + 0.12 * sin(t * 0.84)
     const inhale = sin(phase)
     const shoulder = sin(phase - 0.34)
     const sway = sin(t * 0.91)
     const clock = t % 23
-    const emote = quiet
+    const emote = quiet || !dance
       ? 0
       : smooth(14, 14.6, clock) * (1 - smooth(16.65, 17.45, clock))
     const beat = (clock - 14.5) * Math.PI * 1.88

@@ -991,3 +991,31 @@ test('only classic eyes are free and legacy face grants do not count as purchase
   assert.equal(shop.outfit.beard, 'stubble')
   assert.ok(shop.owns('dreamy'))
 })
+
+test('wardrobe preview keeps the feet planted through the lobby dance interval', () => {
+  const hero = createChibi()
+  hero.dress(readOutfit())
+  const hips = hero.body.getObjectByName('Hips')
+  for (let i = 0; i < 90; i++) {
+    hero.preview(13.8 + i / 20, 0.05, 0, false, 0, false)
+    assert.equal(Math.abs(hips.position.x), 0)
+    assert.equal(hero.body.getObjectByName('Thigh.L').position.y, 0)
+    assert.equal(hero.body.getObjectByName('Thigh.R').position.y, 0)
+  }
+})
+
+test('heart cushion is symmetric about the spine with a centred tip and notch', () => {
+  const hero = createChibi()
+  hero.dress(readOutfit({ bag: 'pillow' }))
+  const { position } = hero.body.getObjectByName('bag').geometry.attributes
+  const points = Array.from({ length: position.count }, (_, i) =>
+    new Vector3().fromBufferAttribute(position, i),
+  )
+  const key = (x, y, z) => [x, y, z].join(',')
+  const vertices = new Set(points.map(({ x, y, z }) => key(x, y, z)))
+  for (const { x, y, z } of points) assert.ok(vertices.has(key(-x, y, z)))
+  const centre = points.filter(p => Math.abs(p.x) < 1e-5)
+  const top = list => Math.max(...list.map(p => p.y))
+  assert.ok(top(points) - top(centre) > .10)
+  assert.equal(points.sort((a, b) => a.y - b.y)[0].x, 0)
+})

@@ -30,7 +30,7 @@ export function backwear(id) {
     guitar: [0.75, 0.31],
     cane: [-0.53, 0.318],
     pretzel: [-0.09, 0.343],
-    pillow: [0.12, 0.368],
+    pillow: [0, 0.387],
   }[id]
   const build = { board, guitar, cane, pretzel, pillow }
   build[id](g)
@@ -415,43 +415,36 @@ function cane(g) {
 }
 
 function pillow(g) {
-  // Slim, seamless plush heart cushion with strictly monotonic rings and soft organic folds.
-  const half = [
-    0.015, 0.14, 0.28, 0.42, 0.56, 0.69, 0.8, 0.89, 0.955, 0.992, 1.0,
-  ]
-  const sections = [
-    ...half.map((r) => [r, 0.092 * Math.sqrt(Math.max(0, 1 - r * r))]),
-    ...half
-      .slice(0, -1)
-      .reverse()
-      .map((r) => [r, -0.138 * Math.sqrt(Math.max(0, 1 - r * r))]),
-  ]
-  const centerY = -0.035
-  function point(i, a) {
-    const [r, zBase] = sections[i]
-    const xEdge = -0.465 * (0.56 * sin(a) ** 3 + 0.44 * sin(a))
-    const yEdge =
-      0.43 *
-      ((13 * cos(a) - 5 * cos(2 * a) - 2 * cos(3 * a) - cos(4 * a) + 2) / 16)
-    const blend = r * r
-    const x = r * (blend * xEdge + (1 - blend) * (-0.34 * sin(a)))
-    const y =
-      centerY +
-      r * (blend * (yEdge - centerY) + (1 - blend) * (0.28 * cos(a)))
-    // Soft plush dome unevenness & gentle organic pillow folds.
-    const edgeBand = Math.exp(-(((r - 0.8) / 0.19) ** 2))
-    const midBand = r * (1 - r * r)
-    const folds =
-      (0.008 * sin(9 * a + 0.4) + 0.0045 * cos(15 * a - 0.9)) * edgeBand +
-      (0.011 * sin(3 * a + 0.7) + 0.007 * cos(5 * a - 1.1)) * midBand
-    const softEdge = Math.sqrt(Math.max(0.02, 1 - r * r))
-    const z = zBase + (zBase >= 0 ? 0.5 : -1) * folds * (0.35 + 0.65 * softEdge)
-    return [x, y, z, folds]
+  // Mirror a pair of cubic curves from the centre notch to the tip.
+  const half = []
+  function arc(a, b, c, d) {
+    for (let i = 0; i < 20; i++) {
+      const t = i / 20, u = 1 - t
+      half.push(a.map((v, k) =>
+        u ** 3 * v + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t ** 3 * d[k]))
+    }
   }
-  g.surface(sections.length, 64, (i, a) => {
-    const [x, y, z, fold] = point(i, a)
-    return [x, y, z, tint(0xf82656, 0.97 + y * 0.4 + fold * 4.0)]
-  })
+  arc([0, .20], [.14, .43], [.46, .37], [.46, .105])
+  arc([.46, .105], [.46, -.085], [.16, -.30], [0, -.43])
+  const edge = [...half.map(([x,y]) => [-x,y]), [0,-.43], ...half.slice(1).reverse()]
+  const rings = [
+    [.024,.094], [.54,.08], [.86,.054], [.97,.028], [1,0],
+    [.98,-.050], [.9,-.093], [.72,-.123], [.45,-.148], [.024,-.155],
+  ]
+  g.surface(rings.length, edge.length, (i, a, j) => {
+    const [r,z] = rings[i]
+    const [x,y] = edge[j]
+    return [r*x, r*y, z, tint(0xff2859, .93 + .32*r*y)]
+  }, false)
+  // Fan caps handle the concave notch without crossing the outline.
+  for (const i of [0, rings.length - 1]) {
+    const center = g.point(0,0,rings[i][1],tint(0xff2859,.93))
+    for (let j=0; j<edge.length; j++) {
+      const a = i*edge.length+j, b = i*edge.length+(j+1)%edge.length
+      if (i) g.indices.push(center,b,a)
+      else g.indices.push(center,a,b)
+    }
+  }
 }
 
 function wings(g) {

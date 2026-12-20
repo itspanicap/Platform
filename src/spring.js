@@ -36,9 +36,10 @@ export function playerShadow(scene, body) {
       }
       void main() {
         float r2 = dot(p,p);
-        float shade = 1.-smoothstep(.25-.24*lift,.53+.44*lift,r2);
+        float aa = max(.001, .55*fwidth(r2));
+        float shade = 1.-smoothstep(.40-aa,.40+aa,r2);
         float stepShade = max(contact(leftFoot),contact(rightFoot));
-        float opacity = alpha*(.27*shade+.34*stepShade);
+        float opacity = alpha*shade*(.30+.30*stepShade);
         gl_FragColor = vec4(.063,.033,.14,opacity);
         #include <colorspace_fragment>
       }`,

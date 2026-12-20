@@ -63,8 +63,8 @@ const gradient = document.createElement('canvas')
 gradient.width = gradient.height = 128
 const ctx = gradient.getContext('2d'),
   g = ctx.createRadialGradient(64, 64, 1, 64, 64, 64)
-g.addColorStop(0, '#000e')
-g.addColorStop(0.46, '#0007')
+g.addColorStop(0, '#160e3077')
+g.addColorStop(0.96, '#160e3055')
 g.addColorStop(1, '#0000')
 ctx.fillStyle = g
 ctx.fillRect(0, 0, 128, 128)
@@ -150,8 +150,10 @@ let gaze = 0
 function loop(now) {
   requestAnimationFrame(loop)
   if (document.hidden || lobby.hidden || !panel.hidden) return
+  const inWardrobe = lobby.classList.contains('dressing')
   // Idle breathing needs fewer redraws. Keep dragging, tracking and dancing fluid.
   const idle =
+    !inWardrobe &&
     !drag &&
     Math.abs(gaze - look) < 0.01 &&
     Math.abs(hero.body.rotation.y - yaw) < 0.005 &&
@@ -166,7 +168,6 @@ function loop(now) {
     const snap = reduced.matches || Math.abs(frameHeight - goal) < 0.002
     frame(snap ? goal : T.MathUtils.damp(frameHeight, goal, 13, dt))
   }
-  const inWardrobe = lobby.classList.contains('dressing')
   const faceFront = inWardrobe && faceTab.ariaPressed === 'true'
   const home = faceFront ? 0 : viewFromBack ? Math.PI - 0.42 : -0.21
   if (!drag)
@@ -184,7 +185,7 @@ function loop(now) {
     -1,
     1,
   )
-  hero.preview(time, dt, gaze, reduced.matches, turn)
+  hero.preview(time, dt, gaze, reduced.matches, turn, !inWardrobe)
   renderer.render(scene, camera)
   if (!canvas.classList.contains('ready')) canvas.classList.add('ready')
 }
@@ -194,39 +195,41 @@ const avatarCam = new T.OrthographicCamera(-1.02, 1.02, 1.02, -1.02, 0.1, 40)
 avatarCam.position.set(0, 1.76, 8)
 avatarCam.lookAt(0, 1.76, 0)
 
-export function captureAvatarWebp(quality = 0.74) {
-  return new Promise((resolve) => {
-    const prevYaw = hero.body.rotation.y
-    const prevShadow = shadow.visible
-    const prevDpr = renderer.getPixelRatio()
-    const w = canvas.clientWidth || 256
-    const h = canvas.clientHeight || 256
-
-    hero.preview(0, 0, 0, true, 0)
-    hero.body.rotation.y = -0.14
-    shadow.visible = false
-    renderer.setPixelRatio(1)
-    renderer.setSize(256, 256, false)
-    renderer.render(scene, avatarCam)
-
-    canvas.toBlob(
-      (blob) => {
-        hero.body.rotation.y = prevYaw
-        hero.preview(
-          time,
-          0,
-          lobby.classList.contains('dressing') ? 0 : gaze,
-          reduced.matches,
-          0,
-        )
-        shadow.visible = prevShadow
-        renderer.setPixelRatio(prevDpr)
-        renderer.setSize(w, h, false)
-        renderer.render(scene, camera)
-        resolve(blob)
-      },
-      'image/webp',
-      quality,
-    )
-  })
+// Avatar export must never resize the visible canvas or reset its live pose.
+let portrait
+export async function captureAvatarWebp(quality = 0.74) {
+  if (!portrait) {
+    const model = createChibi()
+    const studio = new T.Scene()
+    studio.add(model.body, toonSun())
+    model.body.rotation.y = -0.14
+    const target = new T.WebGLRenderTarget(256, 256, {
+      samples: 4,
+      colorSpace: T.SRGBColorSpace,
+    })
+    portrait = { model, studio, target }
+  }
+  const { model, studio, target } = portrait
+  model.dress(shop.snapshot().outfit)
+  model.preview(0, 0, 0, true)
+  const previous = renderer.getRenderTarget()
+  const pixels = new Uint8Array(256 * 256 * 4)
+  let read
+  try {
+    renderer.setRenderTarget(target)
+    renderer.render(studio, avatarCam)
+    read = renderer.readRenderTargetPixelsAsync(target, 0, 0, 256, 256, pixels)
+  } finally {
+    renderer.setRenderTarget(previous)
+  }
+  await read
+  const output = document.createElement('canvas')
+  output.width = output.height = 256
+  const ctx = output.getContext('2d')
+  const image = ctx.createImageData(256, 256)
+  const stride = 256 * 4
+  for (let y = 0; y < 256; y++)
+    image.data.set(pixels.subarray(y * stride, (y + 1) * stride), (255 - y) * stride)
+  ctx.putImageData(image, 0, 0)
+  return new Promise(resolve => output.toBlob(resolve, 'image/webp', quality))
 }

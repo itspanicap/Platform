@@ -50,8 +50,6 @@ function fabric(print = false, torso = false) {
         .66*sunlight+.34*fill) + bounce;
       outgoingLight += .19*edge*fringe*(.35+backLight);
       ${torso ? `
-        float collar = pos.y-.13-.86*pos.x*pos.x-.11*pos.x;
-        outgoingLight *= mix(vec3(1.),vec3(.58,.62,.85),smoothstep(-.012,.012,collar));
         float hem = abs(pos.y+.151);
         outgoingLight += .07*(1.-smoothstep(.002,.009,hem))*albedo;
       ` : ''}
