@@ -1,3 +1,4 @@
+import { setUpMarket } from './collection/park.js'
 import { jumpMotion } from './jump.js'
 import { sound } from './sound.js'
 import { playerShadow, moveShadow, petals, landscape } from './spring.js'
@@ -79,6 +80,7 @@ const fx = effects(scene)
 const input = controls(canvas)
 const jump = jumpMotion()
 const obstacles = trees.map(([tx, tz, s]) => [tx, tz, 0.52 * s + 0.24])
+const updateMarket = setUpMarket(scene, obstacles)
 const updateDisks = batchDisks(scene, shadow)
 updateDisks()
 const { damp, clamp } = T.MathUtils
@@ -613,6 +615,7 @@ function render(dt = 0) {
   )
   camera.lookAt(pivot)
   skybox.position.copy(camera.position)
+  updateMarket(t, camera)
   renderer.render(scene, camera)
   peers.projectLabels(dt)
   if (!speech.hidden) {

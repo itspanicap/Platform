@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meowbo • Коллекция Lake Park</title>
+<style>
+@font-face{font-family:Nunito;src:url(data:font/woff2;base64,LATINFONT);font-weight:200 1000}
+@font-face{font-family:Nunito;src:url(data:font/woff2;base64,RUFONT);font-weight:200 1000;unicode-range:U+0400-052F}
+*{box-sizing:border-box}
+:root{--ink:#282337;--accent:#7252dc;--sky:#ffcb96;--glow:#fff5de;--size:clamp(80px,min(8.1vw,13vh),132px)}
+body{margin:0;height:100vh;height:100dvh;overflow:hidden;font:800 16px/1.3 Nunito,system-ui;color:var(--ink);background:radial-gradient(ellipse 60% 86% at 68% 46%,var(--glow),transparent 78%),linear-gradient(120deg,#fff6e6 -12%,var(--sky) 120%);display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr auto;user-select:none}
+button{font:inherit;cursor:pointer;border:0;color:inherit;background:#fff9;border-radius:40px;padding:0;display:inline-flex;justify-content:center;align-items:center;gap:9px;transition:background .2s,transform .24s}
+button:hover{background:white;transform:translateY(-2px)}
+button:active{transform:scale(.94)}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+header,.brand,.tools,footer,.row,.meta{display:flex;align-items:center}
+header{justify-content:space-between;padding:clamp(14px,3.8vh,45px) 4vw 0;position:relative;z-index:1}
+.brand{gap:10px;font-size:28px;font-weight:1000;letter-spacing:-1px}
+.brand img{width:37px;filter:brightness(.18)}
+.brand small{border-left:2px solid #36213c26;padding-left:18px;margin-left:8px;font-size:15px;letter-spacing:0}
+.tools{gap:7px}
+.tools button,.circle{width:44px;height:44px}
+button[aria-pressed=true],.main{background:var(--ink);color:white}
+button[aria-pressed=true]:hover,.main:hover{background:#4c3863}
+main{position:relative;min-height:0}
+#scene{position:absolute;inset:0 1% 0 33%;display:grid;place-items:center;isolation:isolate}
+canvas{position:absolute;width:100%;height:100%;top:0;left:0;touch-action:none;cursor:grab;outline:none}
+canvas:active{cursor:grabbing}
+#scene:before{content:'';width:min(54vw,63vh);height:min(54vw,63vh);position:absolute;z-index:-2;border-radius:50%;background:linear-gradient(#ffffff55,transparent 85%)}
+#scene:after{content:'';height:65%;width:100%;position:absolute;z-index:-3;background:radial-gradient(circle,#fffc 1.35px,transparent 1.7px) 0 0/16px 16px;mask-image:radial-gradient(ellipse,black,transparent 72%)}
+.spark{position:absolute;pointer-events:none;color:white;font-size:clamp(26px,4vw,72px);text-shadow:0 4px 12px #e2853630;transform:rotate(12deg)}
+.s1{left:19%;top:23%}.s2{right:19%;top:50%;font-size:2.2em}.s3{right:22%;top:19%;font-size:1.3em}
+.note{position:absolute;bottom:1.4%;font-size:13px;display:flex;align-items:center;gap:8px;opacity:.68;pointer-events:none}
+article{position:absolute;left:8%;width:32%;top:49%;transform:translateY(-50%);pointer-events:none}
+.meta{gap:13px;font-size:14px}
+.meta span{background:#fffb;padding:7px 15px;border-radius:24px}
+.meta b{letter-spacing:1px;color:#584559}
+h1{font-weight:1000;font-size:clamp(37px,5.8vw,105px);line-height:1;margin:22px 0 16px;letter-spacing:-.052em}
+p{max-width:22em;min-height:3em;line-height:1.45;margin:0 0 28px;font-weight:700;font-size:clamp(16px,1.53vw,23px);color:#514458}
+.main{padding:14px 23px;pointer-events:auto;box-shadow:0 7px 15px #56342716}
+footer{background:#fffc;margin:2.3vh 3.4vw 3.4vh;padding:12px;gap:10px;border-radius:32px;box-shadow:0 10px 25px #55382711}
+footer .circle{flex:none;background:#2617400c}
+#strip{display:flex;gap:9px;overflow:auto;scrollbar-width:none;padding:4px;flex:1;scroll-snap-type:x proximity}
+#strip::-webkit-scrollbar{display:none}
+.tile{border-radius:19px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1px;scroll-snap-align:center;flex:none;background:var(--card);width:calc(var(--size) * 1.2);padding:5px 3px 9px;position:relative;font-size:clamp(11px,1vw,16px)}
+.tile img{height:calc(var(--size) * .78);width:100%;object-fit:contain;pointer-events:none}
+.tile span{max-width:98%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tile.current{box-shadow:inset 0 0 0 3px var(--accent);color:#5036ba}
+.tile:hover{background:var(--card);transform:translateY(-3px)}
+dialog{width:min(94vw,990px);max-height:90dvh;background:#fffaf5;color:inherit;border:none;border-radius:30px;padding:0;overflow:auto;overscroll-behavior:contain}
+dialog::backdrop{background:#20163570;backdrop-filter:blur(12px)}
+.inside{position:sticky;top:0;z-index:2;padding:20px 24px 12px;background:#fffaf5}
+.row{justify-content:space-between}
+.row strong{font-size:25px;letter-spacing:-.04em}
+#filters{display:flex;gap:6px;overflow:auto;padding:10px 0;scrollbar-width:none}
+#filters button{font-size:14px;padding:9px 15px;white-space:nowrap}
+#filters button:not([aria-pressed=true]),dialog .circle{background:#eee8ec}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;padding:4px 24px 24px}
+#grid .tile{width:100%;font-size:13px}
+#grid img{height:105px}
+@media(max-aspect-ratio:1/1){
+header{padding:16px 5vw 0}.brand{font-size:22px;gap:6px}.brand img{width:28px}.brand small{display:none}
+.tools button,.circle{height:36px;width:36px}.tools{gap:4px}svg{width:19px;height:19px}
+#scene{inset:0 0 25%}#scene:before{width:min(76vw,46vh);height:min(76vw,46vh)}
+article{left:6%;width:88%;top:77%;transform:none}.note{font-size:11px;bottom:0}
+.meta{font-size:12px}.meta span{padding:4px 11px}
+h1{font-size:clamp(28px,8vw,53px);margin:9px 0}
+p{font-size:clamp(13px,2.15vh,18px);max-width:100%;margin:0}
+.main{position:absolute;right:0;top:0;padding:8px 14px;font-size:12px}
+footer{margin:1.5vh 3vw 2vh;padding:6px;gap:0;border-radius:22px}
+footer .circle{display:none}.s1{left:8%}.s2{right:9%}
+#grid{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));padding:2px 15px 15px}.inside{padding:15px 15px 5px}
+}
+@media(max-height:690px) and (max-aspect-ratio:1/1){p{display:none}#scene{bottom:22%}article{top:80%}}
+@media(max-height:560px) and (min-aspect-ratio:1/1){
+header{padding-top:7px}.brand{font-size:20px}.brand img{width:27px}.tools button{height:33px;width:33px}
+.note,p{display:none}h1{font-size:5vw;margin:10px 0 15px}.main{padding:8px 14px;font-size:13px}
+footer{margin:0 2vw 1.5vh;padding:4px}.tile{padding:2px 4px 5px}.meta{font-size:11px}
+:root{--size:60px}.tile{width:85px}
+}
+</style>
+<header>
+<div class="brand"><img src="data:image/png;base64,LOGOFILE" alt="">Meowbo <small>Lake Park</small></div>
+<div class="tools">
+<button id="theme" title="Сменить фон"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c4 0 0-5 4-5h2c6 0 3-13-6-13Z"/><path d="M7 12h.1M10 8h.1M15 8h.1" stroke-width="3"/></svg></button>
+<button id="spin" aria-pressed="false" title="Автовращение"><svg viewBox="0 0 24 24"><path d="M10 18C0 17 0 9 10 8s17 6 6 9m-3 0 4-4m-4 4 4 3M12 10V4"/></svg></button>
+<button id="play" aria-pressed="true" title="Анимация"><svg viewBox="0 0 24 24"><path d="M9 6v12m6-12v12" stroke-width="3"/></svg></button>
+<button id="reset" title="Сбросить ракурс"><svg viewBox="0 0 24 24"><path d="M4 5v6h6m-6 0a8 8 0 1 1 1.6 6"/></svg></button>
+</div>
+</header>
+<main>
+<div id="scene"><span class="spark s1">✦</span><span class="spark s2">✦</span><span class="spark s3">✦</span><canvas></canvas><div class="note"><svg viewBox="0 0 24 24"><path d="M7 15c-9-4-4-8 5-8s15 6 1 9m2-3-3 3 3 3"/></svg>Потяните для вращения</div></div>
+<article><div class="meta"><span id="tag"></span><b id="counter"></b></div><h1></h1><p></p>
+<button class="main" id="browse"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Все модели</button></article>
+</main>
+<footer><button class="circle" id="prev" title="Назад"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div id="strip"></div><button class="circle" id="next" title="Дальше"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button></footer>
+<dialog><div class="inside"><div class="row"><strong>Все модели · 42</strong><button class="circle" id="close" title="Закрыть">✕</button></div><div id="filters"></div></div><div id="grid"></div></dialog>
+<script>const thumbs=THUMBNAILS;</script>
+<script>VIEWERJS</script>
+</html>
