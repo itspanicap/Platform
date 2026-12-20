@@ -9309,7 +9309,8 @@ export function makeModels() {
   kbTex.anisotropy = 4
 
   const closedMacGroup = new THREE.Group()
-  closedMacGroup.position.set(-1.06, 0, 0.02)
+  closedMacGroup.scale.setScalar(1.42)
+  closedMacGroup.position.set(-0.76, 0, -0.1)
   closedMacGroup.rotation.y = 0.14
   gadgetsGroup.add(closedMacGroup)
 
@@ -9349,7 +9350,8 @@ export function makeModels() {
   closedMacGroup.add(thumbNotch)
 
   const phoneGroup = new THREE.Group()
-  phoneGroup.position.set(-0.34, 0, 0.08)
+  phoneGroup.scale.setScalar(1.55)
+  phoneGroup.position.set(-0.28, 0, 0.24)
   phoneGroup.rotation.y = -0.24
   gadgetsGroup.add(phoneGroup)
 
@@ -9370,7 +9372,8 @@ export function makeModels() {
   phoneGroup.add(phoneBtn)
 
   const openMacGroup = new THREE.Group()
-  openMacGroup.position.set(0.4, 0, -0.02)
+  openMacGroup.scale.setScalar(1.49)
+  openMacGroup.position.set(0.21, 0, -0.08)
   openMacGroup.rotation.y = -0.15
   gadgetsGroup.add(openMacGroup)
 
@@ -9443,7 +9446,8 @@ export function makeModels() {
   openLidPivot.add(openBackLogo)
 
   const hpGroup = new THREE.Group()
-  hpGroup.position.set(1.14, 0.088, 0.04)
+  hpGroup.scale.setScalar(1.87)
+  hpGroup.position.set(0.84, 0.165, 0.09)
   hpGroup.rotation.set(0.2, -0.35, 0.05)
   gadgetsGroup.add(hpGroup)
 
