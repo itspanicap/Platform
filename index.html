@@ -372,10 +372,6 @@
               <button id="stay">Отмена</button><button id="exit">Выйти</button>
             </div>
           </section>
-          <aside id="roomPanel" hidden>
-            <h2>Игроки</h2>
-            <div id="roomList"></div>
-          </aside>
           <section id="disconnected" hidden>
             <img draggable="false" src="./disconnect.png" width="110" alt="" />
             <h2>Соединение прервано</h2>
@@ -438,6 +434,10 @@
             </div>
           </section>
         </dialog>
+          <aside id="roomPanel" hidden>
+            <h2>Игроки</h2>
+            <div id="roomList"></div>
+          </aside>
         <form id="transferDock" class="kb-dock" hidden>
           <input
             id="transferDockInput"
@@ -455,12 +455,14 @@
         <section role="dialog" aria-modal="true" aria-labelledby="miniName">
           <button id="miniClose" aria-label="Закрыть">×</button>
           <div>
-            <h2 id="miniName"></h2>
-            <div id="miniStatus"></div>
+            <div class="miniHead">
+              <div id="miniAvatar"></div>
+              <div><h2 id="miniName"></h2><div id="miniStatus"></div></div>
+            </div>
             <dl id="miniStats"></dl>
             <div id="miniAction"></div>
           </div>
-          <div id="miniAvatar"></div>
+          <canvas id="miniSkin"></canvas>
         </section>
       </div>
       <div id="game" hidden>

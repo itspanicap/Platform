@@ -45,7 +45,7 @@ export function setupSocial(account, avatar, refresh, updateSearch) {
     if (e.target === mini) close()
   }
 
-  function action(user, compact = false) {
+  function action(user) {
     const button = document.createElement('button')
     button.className = 'socialAction'
     function label(relation) {
@@ -54,9 +54,7 @@ export function setupSocial(account, avatar, refresh, updateSearch) {
           relation
         ] || 'Добавить'
       button.disabled = relation === 'friend' || relation === 'pending_out'
-      button.textContent = compact
-        ? { friend: '✓', pending_out: '…', pending_in: '✓+' }[relation] || '+'
-        : t(key)
+      button.textContent = t(key)
       button.title = t(key)
       button.setAttribute('aria-label', t(key) + ' · ' + user.nickname)
     }
@@ -71,7 +69,7 @@ export function setupSocial(account, avatar, refresh, updateSearch) {
         if (!panel.hidden) loadRoom()
       } catch {
         button.disabled = false
-        button.textContent = compact ? '↻' : t('Повторить')
+        button.textContent = t('Повторить')
       }
     }
     return button
@@ -80,6 +78,7 @@ export function setupSocial(account, avatar, refresh, updateSearch) {
   async function open(id) {
     const current = ++ticket
     if (mini.hidden) previous = document.activeElement
+    $('#miniSkin').style.opacity = '0'
     mini.hidden = false
     $('#miniClose').focus({ preventScroll: true })
     $('#miniName').textContent = '…'
@@ -107,6 +106,8 @@ export function setupSocial(account, avatar, refresh, updateSearch) {
         $('#miniStats').append(term, data)
       }
       $('#miniAction').append(action(u))
+      const { showSkin } = await import('./profile-skin.js')
+      if (current === ticket) showSkin(u.outfit)
     } catch {
       if (current === ticket)
         $('#miniName').textContent = t('Не удалось загрузить')
@@ -139,6 +140,7 @@ export function setupSocial(account, avatar, refresh, updateSearch) {
       const next = JSON.stringify(players)
       if (signature === next) return
       signature = next
+      const entering = !list.children.length
       list.textContent = players.length ? '' : t('Здесь пока только вы')
       for (const u of players) {
         const row = document.createElement('div'),
@@ -147,7 +149,11 @@ export function setupSocial(account, avatar, refresh, updateSearch) {
         name.textContent = u.nickname
         card.append(avatar(u.id, u.avatarAt), name)
         card.onclick = () => open(u.id)
-        row.append(card, action(u, true))
+        if (entering) {
+          row.className = 'roomEnter'
+          row.style.setProperty('--delay', Math.min(list.children.length, 6) * 45 + 'ms')
+        }
+        row.append(card, action(u))
         list.append(row)
       }
     } catch {

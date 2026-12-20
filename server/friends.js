@@ -156,7 +156,7 @@ export function createFriendsHandler({
       }
       const { rows } = await pool.query(
         `SELECT a.id, a.created_at AS joined, s.nickname, s.verified,
-                s.played_ms, ${lastSeen} AS "lastSeen",
+                s.outfit, s.played_ms, ${lastSeen} AS "lastSeen",
                 extract(epoch FROM av.updated_at)::int AS "avatarAt",
                 (SELECT count(*)::int FROM friendships
                  WHERE status = 'accepted' AND (requester_id = a.id OR addressee_id = a.id)) AS friends,
