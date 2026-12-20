@@ -1,6 +1,6 @@
 import { jumpMotion } from './jump.js'
 import { sound } from './sound.js'
-import { sunTracker } from './shadows.js'
+import { toonSun } from './shadows.js'
 import * as T from 'three'
 import { batchDisks, clock, vec, disk, cos, sin, smooth } from './mesh.js'
 import { ground, pond, swimmer } from './ground.js'
@@ -29,8 +29,7 @@ const renderer = new T.WebGLRenderer({
   antialias: true,
   powerPreference: 'high-performance',
 })
-const SHADOWS_ENABLED = false
-renderer.shadowMap.enabled = SHADOWS_ENABLED
+renderer.shadowMap.enabled = true
 renderer.shadowMap.autoUpdate = false
 renderer.shadowMap.type = T.PCFShadowMap
 
@@ -67,20 +66,24 @@ scene.add(skybox)
 
 const baseFov = 38
 const camera = new T.PerspectiveCamera(baseFov, 1, 0.18, 140)
-const sun = new T.DirectionalLight(0xffedbd, 2.46)
-sun.position.set(-6, 10, 4)
+const sun = toonSun()
 sun.castShadow = true
-sun.shadow.mapSize.set(512, 512)
+// The camera can tilt past the horizon. Fit the whole island once so
+// shadows stay anchored as the player zooms or walks.
+sun.position.multiplyScalar(32)
+Object.assign(sun.shadow.camera, {
+  left: -19, right: 19, top: 19, bottom: -19, near: 1, far: 60,
+})
+sun.shadow.camera.updateProjectionMatrix()
+sun.shadow.mapSize.set(1024, 1024)
+sun.shadow.intensity = 0.65
 sun.shadow.normalBias = 0.021
 sun.shadow.bias = -0.00022
 sun.shadow.radius = 1.1
-const trackSun = sunTracker(sun, camera)
 
 scene.add(
   sun,
   sun.target,
-  new T.HemisphereLight(0xffedf9, 0xff94be, 1.92),
-  new T.DirectionalLight(0xeac5ff, 0.59),
   ground(),
 )
 
@@ -643,11 +646,7 @@ function render(dt = 0) {
   )
   camera.lookAt(pivot)
   skybox.position.copy(camera.position)
-  if (
-    SHADOWS_ENABLED &&
-    (resized || Math.hypot(vx, vz) > 0.05 || t - lastShadow >= 0.032)
-  ) {
-    trackSun(resized)
+  if (resized || t - lastShadow >= 0.032) {
     renderer.shadowMap.needsUpdate = true
     lastShadow = t
   }

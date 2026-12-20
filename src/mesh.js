@@ -164,21 +164,50 @@ export function paint({
       common +
       declarations +
       '\n' +
-      s.fragmentShader.replace(
-        '#include <opaque_fragment>',
-        `
-      vec3 eye=normalize(vViewPosition);
-      float edge=pow(1.-max(0.,dot(normal,eye)), 2.4);
-      float shine=pow(max(0.,dot(normal,normalize(eye+vec3(-.49,.8,.4)))),24.);
-      outgoingLight+=${rim.toFixed(4)}*edge*(diffuseColor.rgb+.28)*vec3(1.,.86,.69)
-                    +${gloss.toFixed(4)}*shine*vec3(1.,.95,.8);
+      s.fragmentShader
+        .replace('#include <shadowmap_pars_fragment>', `#include <shadowmap_pars_fragment>
+          #include <shadowmask_pars_fragment>`)
+        .replace('#include <lights_fragment_begin>', '')
+        .replace('#include <lights_fragment_maps>', '')
+        .replace('#include <lights_fragment_end>', '')
+        .replace(
+          '#include <opaque_fragment>',
+          `
+      vec3 eye = isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition);
+      vec3 keyDir = directionalLights[0].direction;
+      float facing = clamp(abs(dot(normal,eye)),0.,1.);
+      float sunDot = dot(normal,keyDir);
+      // Widen transitions on tiny details to avoid flickering in motion.
+      float aaBand = max(.02,.5*fwidth(sunDot));
+      float visibleSun = getShadowMask();
+      float midBand = smoothstep(-.04-aaBand,-.04+aaBand,sunDot)*visibleSun;
+      float highBand = smoothstep(.48-aaBand,.48+aaBand,sunDot)*visibleSun;
+      vec3 shade = mix(vec3(.61,.25,.215),vec3(.83,.64,.53),midBand);
+      shade = mix(shade,vec3(1.,.94,.87),highBand);
+      outgoingLight = diffuseColor.rgb*shade + vec3(.065,.022,.048)*(1.-midBand)
+                    + totalEmissiveRadiance;
+
+      float lineAA = min(.12,max(.012,.55*fwidth(facing)));
+      float edge = (1.-smoothstep(.32-lineAA,.32+lineAA,facing))
+                 * smoothstep(-.1,.25,sunDot)*visibleSun;
+      float spec = pow(max(0.,dot(normal,normalize(eye+keyDir))),28.);
+      float shine = smoothstep(.46,.50,spec)*visibleSun;
+      outgoingLight = mix(outgoingLight,vec3(1.,.90,.84),${rim.toFixed(4)}*edge);
+      outgoingLight = mix(outgoingLight,vec3(1.),${gloss.toFixed(4)}*shine);
       ${fragment}
+      #ifndef NO_CONTOUR
+      // Inner contour follows skinning and wind without duplicating meshes.
+      float inkWidth = min(.30,.165+lineAA);
+      float ink = 1.-smoothstep(inkWidth-lineAA,inkWidth+lineAA,facing);
+      vec3 stroke = diffuseColor.rgb*vec3(.245,.12,.16)+vec3(.014,.005,.012);
+      outgoingLight = mix(outgoingLight,stroke,ink);
+      #endif
       #include <opaque_fragment>`,
-      )
+        )
   }
   return m
 }
-// Keep pure white neutral even under the pink sky and golden key light.
+// Keep pure white neutral even under the warm cel lighting.
 export const snow = (base = 'diffuse') => `
   if (min(${base}.r,min(${base}.g,${base}.b)) > .999) {
     float light = dot(outgoingLight,vec3(.25,.6,.15));

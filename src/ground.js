@@ -62,7 +62,7 @@ export function ground() {
     float seamW=max(.016,mip*.9);
     float seam=1.-smoothstep(.5-seamW,.5+seamW*.2,max(q.x,q.y));
     float check=mod(tile.x+tile.y,2.);
-    vec3 paveA=vec3(.102,.104,.128), paveB=vec3(.154,.157,.19);
+    vec3 paveA=vec3(.15,.151,.224), paveB=vec3(.211,.218,.297);
     vec3 pavement=mix((paveA+paveB)*.5,mix(paveA,paveB,check),checkFade);
     pavement*=mix(1.,.93+.07*hash(tile),checkFade);
     pavement*=mix(1.,.77+.23*seam,seamFade);
@@ -109,6 +109,8 @@ export function ground() {
     outgoingLight*=mix(1.,.98+.04*hash(floor(120.*p)),grainFade);
   `,
   })
+  // A low camera angle would turn the horizon into a solid ink band.
+  mat.defines = { NO_CONTOUR: 1 }
   const mesh = new T.Mesh(new T.PlaneGeometry(240, 240).rotateX(-TAU / 4), mat)
   mesh.receiveShadow = true
   return mesh

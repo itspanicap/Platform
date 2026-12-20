@@ -2,7 +2,7 @@ import { jumpMotion } from './jump.js'
 import { hud, greeting } from './hud.js'
 import { neighbor, neighborSite } from './neighbor.js'
 import { sound } from './sound.js'
-import { sunTracker } from './shadows.js'
+import { sunTracker, toonSun } from './shadows.js'
 import { crates } from './crates.js'
 import * as T from 'three'
 import { batchDisks, clock, vec, disk, cos, sin, smooth } from './mesh.js'
@@ -33,8 +33,7 @@ const scene = new T.Scene()
 scene.background = new T.Color(0xadd771)
 const baseFov = 38
 const camera = new T.PerspectiveCamera(baseFov, 1, 0.18, 84)
-const sun = new T.DirectionalLight(0xffedbd, 2.46)
-sun.position.set(-6, 10, 4)
+const sun = toonSun()
 sun.castShadow = true
 sun.shadow.mapSize.set(512, 512)
 const trackSun = sunTracker(sun, camera)
@@ -46,8 +45,6 @@ sun.shadow.radius = 1.1
 scene.add(
   sun,
   sun.target,
-  new T.HemisphereLight(0xffedf9, 0xff94be, 1.92),
-  new T.DirectionalLight(0xeac5ff, 0.59),
   ground(),
 )
 const fadeTrees = decorate(scene)

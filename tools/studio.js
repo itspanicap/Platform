@@ -1,3 +1,4 @@
+import { toonSun } from '../src/shadows.js'
 import { clock } from '../src/mesh.js'
 import { isPack } from '../src/extras.js'
 import * as T from 'three'
@@ -10,7 +11,7 @@ import {
   readOutfit,
 } from '../src/wardrobe.js'
 
-// All items use the same projection, neutral pose and soft studio lights.
+// All items use the same projection, neutral pose and game lighting.
 // Fit the visible vertices in camera space, including skinned clothing,
 // nested hat parts and both ears. Only zoom and centring vary by item.
 function frame(camera, body) {
@@ -66,17 +67,8 @@ export async function renderCards(ids) {
   camera.position.set(0, 1.85, 8)
   camera.lookAt(0, 0, 0)
   camera.updateMatrixWorld()
-  const key = new T.DirectionalLight(0xfff4eb, 1.58)
-  key.position.set(-5, 8, 4)
-  const rim = new T.DirectionalLight(0xededff, 1.79)
-  rim.position.set(4, 4, -5)
   const hero = createChibi()
-  scene.add(
-    hero.body,
-    key,
-    rim,
-    new T.HemisphereLight(0xfff8ff, 0xe3ccec, 1.43),
-  )
+  scene.add(hero.body, toonSun())
   const cards = []
   for (const id of ids) {
     const options = variants[id]?.options ?? []

@@ -1,10 +1,17 @@
-import { Vector3, Box3 } from 'three'
+import { Vector3, Box3, DirectionalLight } from 'three'
+
+const axis = new Vector3(.48, .72, .65).normalize()
+
+export function toonSun() {
+  const sun = new DirectionalLight()
+  sun.position.copy(axis)
+  return sun
+}
 
 // Fit the light to the trapezoid on the ground AND to all visible points above
 // it. The game camera only translates, so the fit is constant between resizes.
 export function sunTracker(sun, camera) {
   const light = sun.shadow.camera
-  const axis = new Vector3(-7, 11, 4).normalize()
   const right = new Vector3().crossVectors(camera.up, axis).normalize()
   const up = new Vector3().crossVectors(axis, right)
   const bounds = new Box3(),

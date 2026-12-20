@@ -1,3 +1,4 @@
+import { toonSun } from './shadows.js'
 import { clock } from './mesh.js'
 import { isPack } from './extras.js'
 import * as T from 'three'
@@ -51,13 +52,10 @@ watchOutfit((look) => {
   if (look.pet) targetHeight = Math.max(targetHeight, 3)
 })
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
-const sun = new T.DirectionalLight(0xffedbd, 2.46)
-sun.position.set(-6, 10, 4)
+const sun = toonSun()
 scene.add(
   hero.body,
   sun,
-  new T.HemisphereLight(0xffedf9, 0xff94be, 1.92),
-  new T.DirectionalLight(0xeac5ff, 0.59),
 )
 camera.position.set(0, 1.1, 8)
 camera.lookAt(0, 0, 0)
