@@ -2,10 +2,11 @@ import { jumpMotion } from './jump.js'
 import { hud, greeting } from './hud.js'
 import { neighbor, neighborSite } from './neighbor.js'
 import { sound } from './sound.js'
-import { sunTracker, toonSun } from './shadows.js'
+import { playerShadow, moveShadow, orchardShadows, petals } from './spring.js'
+import { toonSun } from './shadows.js'
 import { crates } from './crates.js'
 import * as T from 'three'
-import { batchDisks, clock, vec, disk, cos, sin, smooth } from './mesh.js'
+import { batchDisks, clock, vec, cos, sin, smooth } from './mesh.js'
 import { ground, pond, swimmer, lawn } from './ground.js'
 import { watchOutfit } from './wardrobe.js'
 import { createChibi } from './chibi.js'
@@ -26,27 +27,14 @@ const renderer = new T.WebGLRenderer({
   antialias: true,
   powerPreference: 'high-performance',
 })
-renderer.shadowMap.enabled = true
-renderer.shadowMap.autoUpdate = false
-renderer.shadowMap.type = T.PCFShadowMap
 const scene = new T.Scene()
 scene.background = new T.Color(0xadd771)
 const baseFov = 38
 const camera = new T.PerspectiveCamera(baseFov, 1, 0.18, 84)
-const sun = toonSun()
-sun.castShadow = true
-sun.shadow.mapSize.set(512, 512)
-const trackSun = sunTracker(sun, camera)
-let resized = true,
-  lastShadow = -Infinity
-sun.shadow.normalBias = 0.021
-sun.shadow.bias = -0.00022
-sun.shadow.radius = 1.1
-scene.add(
-  sun,
-  sun.target,
-  ground(),
-)
+let resized = true
+scene.add(toonSun(), ground())
+orchardShadows(scene, trees)
+petals(scene)
 const fadeTrees = decorate(scene)
 const speech = document.querySelector('#speech')
 const anchor = vec()
@@ -56,7 +44,7 @@ const carriedScale = 0.78
 const capacity = 5
 const ui = hud(capacity)
 scene.add(hero.body)
-const shadow = disk(scene, 0, 0.011, 0, 0.69, 0.482, 0.55)
+const shadow = playerShadow(scene)
 const gifts = packages(scene),
   stack = [],
   fx = effects(scene),
@@ -146,10 +134,7 @@ function frame(dt) {
   const y = flight.height - 0.23 * (1 - smooth(0.77, 1, wet)) - 0.76 * swim
   hero.body.position.set(x, y, z)
   hero.body.rotation.y = yaw
-  shadow.position.set(x, 0.014, z)
-  const size = 1 - 0.27 * flight.height
-  shadow.scale.set(0.69 * size, 1, 0.55 * size)
-  shadow.visible = wet >= 0.98
+  moveShadow(shadow, x, z, flight.height, wet)
   const pose = hero.animate(
     t,
     dt,
@@ -301,12 +286,6 @@ function render() {
   pivot.set(camX, 0.72, camZ)
   camera.position.set(camX, 0.72 + distance * 0.74, camZ + distance * 0.673)
   camera.lookAt(pivot)
-  // Reuse the depth map and its light matrix together between idle updates.
-  if (resized || Math.hypot(vx, vz) > 0.05 || t - lastShadow >= 0.032) {
-    trackSun(resized)
-    renderer.shadowMap.needsUpdate = true
-    lastShadow = t
-  }
   resized = false
   renderer.render(scene, camera)
   greeting(friend.project(camera), t, greetingProgress)

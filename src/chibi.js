@@ -144,8 +144,11 @@ export function createChibiRig() {
     gloss: 0,
     fragment: `
       float vinylLight = smoothstep(.005,.36,dot(diffuse,vec3(.25,.6,.15)));
-      outgoingLight = mix(outgoingLight,vec3(1.,.9,.84),edge*mix(.04,.18,vinylLight));
-      outgoingLight = mix(outgoingLight,vec3(1.),shine*mix(.035,.14,vinylLight));
+      // Skin scatters the key light, especially around the cheeks.
+      float wrap = smoothstep(-.62,.49,sunDot);
+      vec3 peach = mix(vec3(.83,.47,.52),vec3(1.1,1.04,.98),wrap);
+      outgoingLight = albedo*peach + vec3(.045,.013,.025)*(1.-wrap);
+      outgoingLight += edge*mix(.024,.105,vinylLight)*fringe;
       ${snow()}
     `,
   }

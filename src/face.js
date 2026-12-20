@@ -36,8 +36,14 @@ export function faceMaterial(skin) {
       if (pos.z > .125 && pos.y < .32) {
         vec2 cheek = vec2(abs(pos.x),pos.y);
         vec3 ink = hairTint * .53 + .004;
-        float blush = 1.-smoothstep(.012,.074,length((cheek-vec2(.25,.042))*vec2(1.,1.92)));
-        outgoingLight = mix(outgoingLight, vec3(1.,.23,.28), blush*mix(.075,.27,vinylLight));
+        vec2 spot = (cheek-vec2(.25,.045))*vec2(1.,1.83);
+        float blush = 1.-smoothstep(.012,.098,length(spot));
+        float strokes = abs(fract((spot.x-.23*spot.y)*43.+.5)-.5);
+        blush += .55*(1.-smoothstep(.08,.23,strokes))*(1.-smoothstep(.02,.046,length(spot)));
+        float smile = length(vec2(max(0.,cheek.x-.031),pos.y-.026-6.*cheek.x*cheek.x));
+        if(features.x!=4. && features.w==0.)
+          outgoingLight = mix(outgoingLight,vec3(.18,.044,.066),inkMask(smile-.006,aa));
+        outgoingLight = mix(outgoingLight, vec3(1.,.13,.21), blush*mix(.13,.42,vinylLight));
 
         if (features.z == 1. && pos.x > 0.) {
           vec2 cut = cheek - vec2(.22,.14);
@@ -73,14 +79,25 @@ export function faceMaterial(skin) {
           bool sleepy = features.x == 1.;
           bool cat = features.x == 2.;
           bool star = features.x == 3.;
-          float h = mix(sleepy ? .052 : .081,.011,blink);
-          float w = star ? .07 : (sleepy || cat ? .064 : .056);
+          float h = mix(sleepy ? .052 : .089,.011,blink);
+          float w = star ? .07 : (sleepy || cat ? .064 : .063);
           vec2 q = vec2(p.x*.056/w, (p.y-arch)*.056/h);
           float eyeDist = length(q)-.056;
           if (sleepy) eyeDist = max(eyeDist,q.y-mix(.009,.056,blink));
           if (cat) eyeDist = max(eyeDist,q.y-.038-.43*q.x*sign(pos.x)-.05*blink);
           float shade = 1.-smoothstep(-.06,.014,q.y);
           vec3 iris = mix(vec3(.009,.006,.021),eyeTint,shade);
+          if (features.x == 0.) {
+            // A dark upper lash, luminous crescent and two crisp catchlights.
+            vec3 pupil = vec3(.023,.011,.043);
+            float crescent = smoothstep(.032,.045,length(q-vec2(0.,.008)))*shade;
+            iris = mix(pupil,eyeTint*1.36+vec3(.10,.045,.055),shade);
+            iris += crescent*vec3(.39,.24,.09);
+            iris = mix(iris,pupil,1.-smoothstep(.023,.031,length(q-vec2(0.,.01))));
+            iris = mix(iris,pupil,smoothstep(-.011,-.005,eyeDist));
+            float lash = length(q-vec2(0.,-.004))-.059;
+            outgoingLight = mix(outgoingLight,pupil,inkMask(lash,aa)*smoothstep(0.,.02,q.y));
+          }
           if (cat) {
             iris = eyeTint*(.38+.65*shade);
             iris = mix(iris,vec3(.008),inkMask(abs(q.x)+.22*abs(q.y)-.013,aa));

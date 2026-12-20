@@ -55,17 +55,27 @@ export function ground() {
     vec2 uv=p/1.42+vec2(.48,.5);
     vec2 fwUv=fwidth(uv);
     float mip=max(fwUv.x,fwUv.y);
-    float checkFade=1.-smoothstep(.16,.55,mip);
-    float seamFade=1.-smoothstep(.04,.22,mip);
-    vec2 tile=floor(uv);
-    vec2 q=abs(fract(uv)-.5);
-    float seamW=max(.016,mip*.9);
-    float seam=1.-smoothstep(.5-seamW,.5+seamW*.2,max(q.x,q.y));
-    float check=mod(tile.x+tile.y,2.);
-    vec3 paveA=vec3(.15,.151,.224), paveB=vec3(.211,.218,.297);
-    vec3 pavement=mix((paveA+paveB)*.5,mix(paveA,paveB,check),checkFade);
-    pavement*=mix(1.,.93+.07*hash(tile),checkFade);
-    pavement*=mix(1.,.77+.23*seam,seamFade);
+    // Sun-washed sandstone, fine bevels and occasional inlaid diamonds.
+    float seamFade = 1.-smoothstep(.036,.15,mip);
+    vec2 tile = floor(uv);
+    vec2 local = fract(uv)-.5;
+    vec2 q = abs(local);
+    float bevel = max(max(q.x,q.y),q.x+q.y-.431);
+    float aaTile = max(.001,.55*mip);
+    float grout = smoothstep(.492-aaTile,.492+aaTile,bevel);
+    float bright = smoothstep(.475-aaTile,.475+aaTile,bevel);
+    vec3 pavement = mix(vec3(.79,.62,.51),vec3(.98,.865,.685),hash(tile)*.64);
+    pavement *= 1.+.042*(noise(.76*p)-.5);
+    pavement += .10*bright*seamFade;
+    pavement = mix(pavement,vec3(.59,.413,.378),grout*seamFade);
+    float diamond = abs(fract(uv.x+.5)-.5)+abs(fract(uv.y+.5)-.5);
+    pavement = mix(pavement,vec3(.93,.57,.32),seamFade*(1.-smoothstep(.046-aaTile,.046+aaTile,diamond)));
+    float verge = smoothstep(11.5,14.,max(abs(x)*.9,abs(z))+.68*noise(p));
+    pavement = mix(pavement,vec3(.36,.74,.27),verge);
+    // Broad cloud shade, with small islands of light near the orchard.
+    float clouds = noise(p*.22+vec2(.037*time,3.7))+.21*noise(p*.71);
+    float cool = .28*(1.-smoothstep(.3,.85,clouds))+.48*(1.-smoothstep(.418,.43,clouds));
+    pavement *= mix(vec3(1.),vec3(.59,.69,1.02),cool);
     vec2 vGarden;
     float l=-100.;
     ${borders}
@@ -75,7 +85,7 @@ export function ground() {
     float grassMip=max(fwidth(p*16.).x,fwidth(p*16.).y);
     float grassSpeck=(hash(floor(p*16.))-.5)*.06*(1.-smoothstep(.25,.9,grassMip));
     float grassNoise=noise(p*2.1)*.34+noise(p*.64)*.46+grassSpeck+.10;
-    vec3 lawn=mix(vec3(.13,.55,.079),vec3(.418,.786,.081),smoothstep(.17,.89,grassNoise));
+    vec3 lawn=mix(vec3(.052,.49,.196),vec3(.36,.81,.166),smoothstep(.17,.89,grassNoise));
     lawn=mix(lawn,vec3(.69,.93,.169),.62*(1.-smoothstep(.02,.12,l)));
     pavement*=.75+.25*smoothstep(-.015,.24,abs(l));
     pavement=mix(pavement,vec3(.043,.226,.096),smoothstep(-.082-fwL,-.055+fwL,l));
@@ -88,7 +98,7 @@ export function ground() {
     pavement=mix(pavement,vec3(.56,.392,.305),1.-smoothstep(1.083-fwR,1.09+fwR,r));
     pavement=mix(pavement,vec3(.98,.809,.567),1.-smoothstep(1.06-fwR,1.075+fwR,r));
     pavement=mix(pavement,vec3(.8,.574,.359),1.-smoothstep(1.006-fwR,1.035+fwR,r));
-    vec3 light=outgoingLight;
+    vec3 light=outgoingLight*vec3(.84,.92,1.08);
     outgoingLight=light*pavement;
     if(r<1.01){
       float t=time*.55;
@@ -96,12 +106,18 @@ export function ground() {
       float a=noise(w+vec2(t,.44*t)), b=noise(w*1.24-vec2(.46*t,t));
       float caustic=abs(a+b-1.);
       float foam=r+.014*sin(w.x*4.+t*2.)+.017*sin(w.y*3.-t)+.02*(a-b);
-      vec3 blue=mix(vec3(.006,.29,.705),vec3(.005,.738,.896),smoothstep(.13,.86,r+.064*a));
+      vec3 blue=mix(vec3(.017,.29,.74),vec3(.021,.803,.866),smoothstep(.13,.86,r+.064*a));
       blue=mix(blue,vec3(.179,.949,.856),smoothstep(.77,.99,foam));
       blue+=.049*(a+b-.85)+vec3(.028,.083,.062)*(1.-smoothstep(.016,.062,caustic));
       float white=smoothstep(.953,.966,foam)+.56*(1.-smoothstep(.004,.012,abs(foam-.878)))*smoothstep(.32,.69,b);
       white+=.47*smoothstep(1.52,1.66,a+b)+.76*smoothstep(.855,.922,noise(p*vec2(2.3,12.)+t));
-      blue=mix(blue,vec3(.87,1.,.99),min(white,1.));
+      // Short glints break up the broad colour patches on the pond.
+      vec2 grid = p*vec2(1.75,3.6);
+      float seed = hash(floor(grid));
+      vec2 star = abs(fract(grid)-.5);
+      float flash = smoothstep(.84,1.,sin(t*3.+seed*85.));
+      float gleam = 1.-smoothstep(.02,.055,star.x*star.y*5.+dot(star,vec2(.22,.11)));
+      blue=mix(blue,vec3(1.),min(white+gleam*flash,1.));
       outgoingLight=mix(outgoingLight,blue*(.49+.56*light),1.-smoothstep(.995-fwR,1.006+fwR,r));
     }
     float grainMip=max(fwidth(120.*p).x,fwidth(120.*p).y);
@@ -109,8 +125,6 @@ export function ground() {
     outgoingLight*=mix(1.,.98+.04*hash(floor(120.*p)),grainFade);
   `,
   })
-  // A low camera angle would turn the horizon into a solid ink band.
-  mat.defines = { NO_CONTOUR: 1 }
   const mesh = new T.Mesh(new T.PlaneGeometry(240, 240).rotateX(-TAU / 4), mat)
   mesh.receiveShadow = true
   return mesh

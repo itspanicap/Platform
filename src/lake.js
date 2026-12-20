@@ -1,8 +1,9 @@
 import { jumpMotion } from './jump.js'
 import { sound } from './sound.js'
+import { playerShadow, moveShadow, orchardShadows, petals, landscape } from './spring.js'
 import { toonSun } from './shadows.js'
 import * as T from 'three'
-import { batchDisks, clock, vec, disk, cos, sin, smooth } from './mesh.js'
+import { batchDisks, clock, vec, cos, sin, smooth } from './mesh.js'
 import { ground, pond, swimmer } from './ground.js'
 import { readOutfit, watchOutfit } from './wardrobe.js'
 import { createChibi } from './chibi.js'
@@ -29,10 +30,6 @@ const renderer = new T.WebGLRenderer({
   antialias: true,
   powerPreference: 'high-performance',
 })
-renderer.shadowMap.enabled = true
-renderer.shadowMap.autoUpdate = false
-renderer.shadowMap.type = T.PCFShadowMap
-
 const scene = new T.Scene()
 scene.background = new T.Color(0xadd771)
 const skyLoader = new T.TextureLoader().setPath('./skybox/')
@@ -66,39 +63,19 @@ scene.add(skybox)
 
 const baseFov = 38
 const camera = new T.PerspectiveCamera(baseFov, 1, 0.18, 140)
-const sun = toonSun()
-sun.castShadow = true
-// The camera can tilt past the horizon. Fit the whole island once so
-// shadows stay anchored as the player zooms or walks.
-sun.position.multiplyScalar(32)
-Object.assign(sun.shadow.camera, {
-  left: -19, right: 19, top: 19, bottom: -19, near: 1, far: 60,
-})
-sun.shadow.camera.updateProjectionMatrix()
-sun.shadow.mapSize.set(1024, 1024)
-sun.shadow.intensity = 0.65
-sun.shadow.normalBias = 0.021
-sun.shadow.bias = -0.00022
-sun.shadow.radius = 1.1
-
-scene.add(
-  sun,
-  sun.target,
-  ground(),
-)
+scene.add(toonSun(), ground())
+scene.fog = new T.Fog(0xc9ecff, 14, 34)
+orchardShadows(scene, trees)
 
 const fadeTrees = decorate(scene)
+landscape(scene)
+petals(scene)
 const anchor = vec()
 const hero = createChibi()
 watchOutfit(hero.dress)
 scene.add(hero.body)
 
-const shadow = disk(scene, 0, 0.011, 0, 0.69, 0.482, 0.55)
-shadow.material = shadow.material.clone()
-const BASE_SHADOW_ALPHA = 0.55
-const shadowAlpha = (height, fade = 1) =>
-  BASE_SHADOW_ALPHA * Math.max(0.12, 1 - 0.72 * height) * fade
-
+const shadow = playerShadow(scene)
 const fx = effects(scene)
 const input = controls(canvas)
 const jump = jumpMotion()
@@ -205,8 +182,7 @@ function createPeers() {
       bubble.setAttribute('aria-hidden', 'true')
       world.append(bubble)
 
-      const pShadow = disk(scene, 0, 0.014, 0, 0.69, 0.55, BASE_SHADOW_ALPHA)
-      pShadow.material = pShadow.material.clone()
+      const pShadow = playerShadow(scene)
       pShadow.material.uniforms.alpha.value = 0
       pShadow.visible = false
       peers.set(id, {
@@ -404,9 +380,7 @@ function createPeers() {
       const animHeight = sm.height > 0.015 ? sm.height : 0
       const yawDelta = sm.yaw - body.rotation.y
       const wet = pond(sm.x, sm.z)
-      pShadow.visible = wet >= 0.98
-      pShadow.position.set(sm.x, 0.014, sm.z)
-      pShadow.material.uniforms.alpha.value = shadowAlpha(animHeight, peer.fade)
+      moveShadow(pShadow, sm.x, sm.z, animHeight, wet, peer.fade)
       if (!peer.leaving && !animHeight && wet < 0.97 && time >= peer.rippleAt) {
         fx.ripple(sm.x, sm.z)
         peer.rippleAt = time + 1.01
@@ -482,14 +456,11 @@ function createPeers() {
 
 const peers = createPeers()
 
-let resized = true
-let lastShadow = -Infinity
 let distance = 13.3
 let running = false
 const pixelBudget = 2450000
 
 function resize() {
-  resized = true
   const { width: w, height: h } = viewport()
   camera.aspect = w / h
   distance =
@@ -566,9 +537,7 @@ function frame(dt) {
   const y = flight.height - 0.23 * (1 - smooth(0.77, 1, wet)) - 0.76 * swim
   hero.body.position.set(x, y, z)
   hero.body.rotation.y = yaw
-  shadow.position.set(x, 0.014, z)
-  shadow.material.uniforms.alpha.value = shadowAlpha(flight.height)
-  shadow.visible = wet >= 0.98
+  moveShadow(shadow, x, z, flight.height, wet)
   const pose = hero.animate(
     t,
     dt,
@@ -646,11 +615,6 @@ function render(dt = 0) {
   )
   camera.lookAt(pivot)
   skybox.position.copy(camera.position)
-  if (resized || t - lastShadow >= 0.032) {
-    renderer.shadowMap.needsUpdate = true
-    lastShadow = t
-  }
-  resized = false
   renderer.render(scene, camera)
   peers.projectLabels(dt)
   if (!speech.hidden) {

@@ -35,7 +35,7 @@ export function decorate(scene) {
         (0.35 + rand() * 0.72) * size,
         (0.26 + rand() * 0.74) * size,
         0.2 * size,
-        [0x2da440, 0x8fdb20, 0x57c734, 0xb6e92f][i % 4],
+        [0x229e81, 0x87db61, 0x46c781, 0xc5eb67][i % 4],
       )
     }
   }
@@ -46,8 +46,7 @@ export function decorate(scene) {
   function tree(x, z, s, index) {
     const shrub = new Sculpt(),
       wood = shrub
-    const bark = 0xbb613c
-    disk(scene, x, 0.007, z, 1.96 * s, 1.41 * s, 0.37)
+    const bark = 0xa36458
     disk(scene, x, 0.01, z, 0.79 * s, 0.62 * s, 0.51)
     const branch = (p) =>
       wood.sweep(
@@ -76,10 +75,10 @@ export function decorate(scene) {
       ])
       leaves(shrub, x + cos(a) * 0.7 * s, 0, z + sin(a) * 0.7 * s, 0.55 * s)
     }
-    const warm = index % 3 === 1
+    const warm = index % 3 !== 2
     const palette = warm
-      ? [0xf79229, 0xffb226, 0xff7334, 0xf4a022, 0xffc640]
-      : [0x51b735, 0x80cd23, 0x30a54b, 0x5cc732, 0xa5de2c]
+      ? [0xff819f, 0xffb5c0, 0xf56891, 0xff90ae, 0xffdbd3]
+      : [0x42bd84, 0x8fd85d, 0x28aea0, 0x5bcb73, 0xc9ee76]
     // Staggered crowns with scalloped edges, toasted undersides and paired leaf sprouts.
     for (let i = 0; i < 9; i++) {
       const a = i * 2.399 + 0.38 * index,
@@ -222,7 +221,7 @@ export function decorate(scene) {
       const x = cx + w * 0.66 * cos(a),
         z = cz + h * 0.66 * sin(a)
       const undergrowth = cell(cx, cz)
-      undergrowth.organic(x, 0.162, z, 0.41, 0.423, 0.464, 0x41af35, 9, 6, 0.147)
+      undergrowth.organic(x, 0.162, z, 0.41, 0.423, 0.464, 0x26ac78, 9, 6, 0.147)
       for (let k = 0; k < 6; k++) {
         const a = (k * TAU) / 6
         leaves(undergrowth, x + 0.31 * cos(a), 0.14, z + 0.31 * sin(a), 0.52, 4)

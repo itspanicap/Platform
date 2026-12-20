@@ -40,12 +40,22 @@ const earFit = {
 
 // All cloth details live in rest coordinates so they bend with the player.
 // Fade the weave before its repeat drops below a pixel.
-function fabric(print = false) {
+function fabric(print = false, torso = false) {
   const fabricMaterial = paint({
     rim: 0.26,
     gloss: 0.047,
     fragment: `
-      outgoingLight += diffuseColor.rgb*vec3(.06,.095,.16);
+      // Matte folds retain blue skylight and a thin sunlit hem.
+      outgoingLight = albedo*mix(vec3(.39,.34,.75),vec3(1.08,1.12,1.13),
+        .66*sunlight+.34*fill) + bounce;
+      outgoingLight += .19*edge*fringe*(.35+backLight);
+      ${torso ? `
+        float collar = pos.y-.13-.86*pos.x*pos.x-.11*pos.x;
+        outgoingLight *= mix(vec3(1.),vec3(.58,.62,.85),smoothstep(-.012,.012,collar));
+        float hem = abs(pos.y+.151);
+        outgoingLight += .07*(1.-smoothstep(.002,.009,hem))*albedo;
+      ` : ''}
+      outgoingLight *= .72+.28*smoothstep(.03,.19,facing);
     `,
   })
   // A transparent print sits over the vertex-coloured fabric, without
@@ -393,7 +403,7 @@ const tieColors = { tieBlack: 0x20202a, tieWhite: 0xf7fbff, tieRed: 0xef1a38 }
 export function createOutfit({ spine, head, sides, parts, bend }) {
   const hat = head.getObjectByName('SantaHat')
   const cotton = fabric()
-  const chest = fabric(true)
+  const chest = fabric(true, true)
   const legs = fabric(true)
   const jeans = fabric()
   const pieces = {}
@@ -814,11 +824,23 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
             rim: 0,
             gloss: 0,
             fragment: `float hairLight = smoothstep(.004, .065, dot(diffuse, vec3(.25, .6, .15)));
-              float hairRim = mix(.28, 1., hairLight);
-              float hairGloss = mix(.22, 1., hairLight);
-              outgoingLight += .09*diffuseColor.rgb
-                + hairRim * (.22*edge*(diffuseColor.rgb+.28)*vec3(1.,.86,.69) + edge*vec3(.042,.028,.056))
-                + hairGloss * .074*shine*vec3(1.,.95,.8);
+              // Follow the crown across adjacent locks. Break the ribbon into
+              // tapered strokes with the local normal, independent of skin tone.
+              float crown = pos.y + .39*pos.x*pos.x + .16*pos.z*pos.z;
+              float wave = crown + .034*normal.x + .017*sin(pos.x*26.+pos.z*13.);
+              float aaHair = max(.005, fwidth(wave)*.66);
+              float brush = smoothstep(.03,.67,normal.y+.24*normal.z);
+              float ribbon = 1.-smoothstep(.023-aaHair,.023+aaHair,abs(wave-.65));
+              float fleck = 1.-smoothstep(.008-aaHair,.008+aaHair,abs(wave-.58));
+              float gaps = smoothstep(-.56,.38,cos(pos.x*31.+pos.z*14.+normal.x*1.5));
+              float glossBand = (ribbon+.46*fleck)*(.18+.82*gaps)*brush*smoothstep(-.27,.65,sunDot);
+              vec3 roots = albedo*vec3(.53,.40,.65) + vec3(.018,.006,.027);
+              vec3 honey = albedo*vec3(1.49,1.18,1.12) + vec3(.023,.008,.005);
+              outgoingLight = mix(roots,honey,.54*sunlight+.46*fill);
+              outgoingLight += mix(.26,1.,hairLight)*(
+                (vec3(.30,.148,.081)+.32*albedo)*glossBand
+                + .19*edge*fringe*(.34+backLight) + .042*shine);
+              outgoingLight *= 1.-.39*(1.-smoothstep(.035,.16,facing));
               ${snow()}
               if (cuffs && pos.y < -.21 && abs(pos.x)>.36) {
                 float band = abs(pos.y + .336 + .062*sign(pos.x));

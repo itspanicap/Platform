@@ -1,6 +1,6 @@
 import { Vector3, Box3, DirectionalLight } from 'three'
 
-const axis = new Vector3(.48, .72, .65).normalize()
+const axis = new Vector3(-0.62, 1, 0.36).normalize()
 
 export function toonSun() {
   const sun = new DirectionalLight()
