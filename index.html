@@ -176,7 +176,13 @@
         ></button>
       </div>
       <div id="linkGate" role="status" aria-live="polite">
-        <div><i></i><span></span><button id="retryLink" hidden></button></div>
+        <div class="link-wait"><i></i><span>Подключение…</span></div>
+        <section>
+          <img draggable="false" src="./disconnect.png" alt="" />
+          <h2>Соединение прервано</h2>
+          <p>Пока нет связи, изменения не сохраняются.</p>
+          <button id="retryLink">Переподключиться</button>
+        </section>
       </div>
       <div id="profile" hidden>
         <div id="transferVeil" hidden></div>

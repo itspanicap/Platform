@@ -1403,10 +1403,20 @@ const gate = $('#linkGate')
 const retryLink = $('#retryLink')
 let connection = 'pending'
 let checking = false
-let linkTimer
+let linkTimer, hideGateTimer
 function renderLink() {
   const blocked = connection !== 'ready' && route !== 'play'
-  gate.hidden = !blocked
+  if (blocked) {
+    clearTimeout(hideGateTimer)
+    gate.hidden = false
+    gate.classList.remove('closing')
+    gate.classList.toggle('lost', connection === 'lost')
+  } else if (!gate.hidden && !gate.classList.contains('closing')) {
+    gate.classList.add('closing')
+    const delay = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220
+    hideGateTimer = setTimeout(() => { gate.hidden = true }, delay)
+  }
+  gate.inert = !blocked
   lobby.classList.toggle('pending', connection === 'pending')
   for (const child of lobby.children) {
     if (child.id !== 'hanger') child.inert = blocked
@@ -1414,13 +1424,8 @@ function renderLink() {
   $('#hanger').inert = blocked || route === 'wardrobe'
   $('#profile').inert = blocked
   $('#linkDot').title = connection === 'ready' ? t('В сети') : connection === 'lost' ? t('Нет связи') : t('Подключение…')
-  gate.classList.toggle('lost', connection === 'lost')
-  gate.querySelector('span').textContent = connection === 'pending'
-    ? t('Подключение…')
-    : t('Нет связи с сервером. Сохранение недоступно.')
-  retryLink.hidden = connection !== 'lost'
   retryLink.disabled = checking
-  retryLink.textContent = checking ? t('Подключение…') : t('Повторить')
+  retryLink.textContent = checking ? t('Подключение…') : t('Переподключиться')
 }
 function setLink(next) {
   connection = next

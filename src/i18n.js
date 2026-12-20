@@ -1,7 +1,6 @@
 const en = {
   'Подключение…': 'Connecting…',
-  'Нет связи с сервером. Сохранение недоступно.': 'Connection lost. Saving is unavailable.',
-  'Повторить': 'Retry',
+  'Пока нет связи, изменения не сохраняются.': 'Changes won’t save while you’re offline.',
   'Друзья': 'Friends',
   'Запросы': 'Requests',
   'Поиск игроков по нику…': 'Search players by nickname…',
