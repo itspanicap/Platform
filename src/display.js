@@ -1,4 +1,9 @@
+// Some mobile hosts resize only the iframe, others cover it without
+// updating visualViewport. Keep the game at its pre-keyboard dimensions.
+let editingFrame = null
+
 export function viewport() {
+  if (editingFrame) return editingFrame
   const rotated = document.documentElement.classList.contains('sideways')
   return rotated
     ? { width: innerHeight, height: innerWidth, rotated }
@@ -13,7 +18,65 @@ export function gamePoint(event, view) {
 
 export function setupDisplay() {
   const root = document.documentElement
+  const embedded =
+    window.self !== window.top || import.meta.env.MODE === 'crazygames'
+  let releaseTimer
+  function lockFrame() {
+    if (editingFrame) return
+    editingFrame = viewport()
+    const { width, height } = editingFrame
+    root.style.setProperty('--game-w', width + 'px')
+    root.style.setProperty('--game-h', height + 'px')
+    root.style.setProperty(
+      '--game-font',
+      Math.min(0.019 * width, 0.04 * height) + 'px',
+    )
+    root.classList.add('frame-editing')
+  }
+  function releaseFrame() {
+    editingFrame = null
+    root.classList.remove('frame-editing')
+    for (const key of ['--game-w', '--game-h', '--game-font'])
+      root.style.removeProperty(key)
+    window.dispatchEvent(new Event('resize'))
+  }
+  if (embedded) {
+    document.addEventListener(
+      'focus',
+      (e) => {
+        if (
+          e.target instanceof HTMLInputElement &&
+          (navigator.maxTouchPoints || matchMedia('(pointer: coarse)').matches)
+        ) {
+          clearTimeout(releaseTimer)
+          lockFrame()
+        }
+      },
+      true,
+    )
+    document.addEventListener(
+      'blur',
+      (e) => {
+        if (!editingFrame || !(e.target instanceof HTMLInputElement)) return
+        // Let the WebView finish restoring its height, including input handoffs.
+        clearTimeout(releaseTimer)
+        releaseTimer = setTimeout(releaseFrame, 350)
+      },
+      true,
+    )
+  }
   function orient() {
+    if (editingFrame) {
+      const before = editingFrame.rotated
+        ? editingFrame.height
+        : editingFrame.width
+      if (Math.abs(innerWidth - before) < 48) return
+      // A real rotation changes the physical width, too.
+      editingFrame = null
+      root.classList.toggle('sideways', innerHeight > innerWidth)
+      lockFrame()
+      return
+    }
     root.classList.toggle('sideways', innerHeight > innerWidth)
   }
   orient()
@@ -57,6 +120,16 @@ export function watchEditor(element, update) {
       element.classList.contains('closing')
     )
       return
+    if (editingFrame && element.contains(document.activeElement)) {
+      // Use physical coordinates even in the CSS-rotated portrait layout.
+      const width = Math.min(innerWidth, vv?.width ?? innerWidth)
+      element.style.setProperty('--vw', width + 'px')
+      element.style.setProperty('--vh', '80px')
+      element.style.setProperty('--x', '0px')
+      element.style.setProperty('--y', '0px')
+      update(width, 80)
+      return
+    }
     const { width, height, rotated } = viewport()
     const w = vv ? (rotated ? vv.height : vv.width) : width
     const h = vv ? (rotated ? vv.width : vv.height) : height
@@ -79,5 +152,11 @@ export function watchEditor(element, update) {
   for (const target of [window, vv])
     target?.addEventListener('resize', schedule)
   vv?.addEventListener('scroll', schedule)
+  element.addEventListener('focusin', () => {
+    if (editingFrame) fit()
+  })
+  element.addEventListener('focusout', () => {
+    if (editingFrame) schedule()
+  })
   return fit
 }
