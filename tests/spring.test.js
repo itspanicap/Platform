@@ -1,22 +1,38 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Matrix4, Scene, Vector3 } from 'three'
+import { Scene } from 'three'
+import { createChibi } from '../src/chibi.js'
 import { toonSun } from '../src/shadows.js'
-import { moveShadow, orchardShadows, playerShadow } from '../src/spring.js'
-import { gardens } from '../src/ground.js'
+import { moveShadow, playerShadow } from '../src/spring.js'
+import { batchDisks } from '../src/mesh.js'
+import { decorate, trees } from '../src/scenery.js'
 
-test('jump projects away from the key light without moving another player’s shadow', () => {
+test('shadow follows the feet and fades under a jump without changing other players', () => {
   const scene = new Scene()
-  const local = playerShadow(scene)
-  const peer = playerShadow(scene)
+  const { body } = createChibi()
+  scene.add(body)
+  const local = playerShadow(scene, body)
+  const peer = playerShadow(scene, createChibi().body)
   assert.equal(local.geometry, peer.geometry)
-  const sun = toonSun()
-  assert.equal(sun.castShadow, false)
-  const { x, y, z } = sun.position
+  assert.equal(local.geometry.index.count, 6)
+  assert.equal(toonSun().castShadow, false)
+  body.position.set(2, 0, 3)
+  moveShadow(local, 2, 3, 0, 2)
+  moveShadow(peer, 5, 3, 0, 2)
+  scene.updateMatrixWorld()
+  local.onBeforeRender()
+  const { leftFoot, rightFoot, alpha } = local.material.uniforms
+  assert.ok(leftFoot.value.x > 0 && rightFoot.value.x < 0)
+  const y = leftFoot.value.y
+  body.getObjectByName('Foot.L').position.y += .2
+  scene.updateMatrixWorld()
+  local.onBeforeRender()
+  assert.ok(leftFoot.value.y > y + .19)
   moveShadow(local, 2, 3, 1, 2)
-  assert.ok(Math.abs(local.position.x - (2 - x / y)) < 1e-6)
-  assert.ok(Math.abs(local.position.z - (3 - z / y)) < 1e-6)
-  assert.ok(local.material.uniforms.alpha.value < peer.material.uniforms.alpha.value)
+  assert.equal(local.position.x, 2)
+  assert.equal(local.position.z, 3)
+  assert.ok(alpha.value < peer.material.uniforms.alpha.value)
+  assert.ok(local.scale.x < peer.scale.x)
   moveShadow(peer, 1, 1, 0, .5)
   assert.equal(peer.visible, false)
   assert.equal(local.visible, true)
@@ -26,18 +42,19 @@ test('jump projects away from the key light without moving another player’s sh
   assert.equal(peer.visible, true)
 })
 
-test('the orchard uses a single instanced quad batch on the ground', () => {
+test('canopy shadows use geometry bounds and batch with the other ground decals', () => {
   const scene = new Scene()
-  const batch = orchardShadows(scene, gardens)
-  assert.equal(scene.children.length, 1)
-  assert.ok(batch.isInstancedMesh)
-  assert.equal(batch.count, gardens.length)
-  assert.equal(batch.geometry.index.count, 6)
-  const matrix = new Matrix4()
-  gardens.forEach(([x, z], i) => {
-    batch.getMatrixAt(i, matrix)
-    const center = new Vector3().setFromMatrixPosition(matrix)
-    assert.ok(center.x > x && center.z < z)
-    assert.ok(center.y > 0 && center.y < .01)
+  decorate(scene)
+  const shadows = scene.children.filter(m => m.position.y === .006)
+  assert.equal(shadows.length, trees.length)
+  shadows.forEach((shadow, i) => {
+    const tree = scene.getObjectByName('Orchard tree ' + i)
+    assert.equal(shadow.position.x, tree.position.x)
+    assert.equal(shadow.position.z, tree.position.z)
+    const { min, max } = tree.geometry.boundingBox
+    assert.ok(shadow.scale.x > (max.x - min.x) / 2)
   })
+  batchDisks(scene)()
+  const batch = scene.children.find(m => m.material === shadows[0].material)
+  assert.ok(batch.isInstancedMesh && batch.count >= trees.length)
 })

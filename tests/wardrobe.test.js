@@ -688,6 +688,7 @@ test('choosing colours never equips removed hair, eyes or facial hair', () => {
     (data) => (saved = data),
   )
   shop.select({ id: 'blank' })
+  shop.buy()
   shop.recolor('eyeColor', '9c60ea')
   shop.recolor('beardColor', 'e6b977')
   shop.recolor('hairColor', '101016')
@@ -952,4 +953,41 @@ test('skateboard ends turn away from the wheels and pillow has padded depth', ()
   bag.geometry.computeBoundingBox()
   const pillowDepth = bag.geometry.boundingBox.getSize(point).z
   assert.ok(pillowDepth > 0.22 && pillowDepth < 0.36)
+})
+
+test('only classic eyes are free and legacy face grants do not count as purchases', () => {
+  const face = items.filter(item => ['eyeStyle', 'beard'].includes(item.slot))
+  assert.deepEqual(face.filter(item => !item.price).map(item => item.id), ['classic'])
+  const legacy = {
+    balance: 30, eyeStyle: 'dreamy', beard: 'stubble',
+    owned: ['dreamy', 'blank', 'stubble', 'starry', 'lumber'],
+  }
+  let saved
+  const shop = createWardrobe(legacy, data => { saved = data })
+  const check = () => {
+    assert.equal(shop.outfit.eyeStyle, 'classic')
+    assert.equal(shop.outfit.beard, null)
+    assert.ok(shop.owns('lumber') && shop.owns('starry'))
+    for (const id of ['dreamy', 'blank', 'stubble']) assert.ok(!shop.owns(id))
+  }
+  check()
+  shop.restore(legacy)
+  check()
+  shop.replace({ ...legacy, outfit: legacy })
+  check()
+  for (const id of ['dreamy', 'blank', 'stubble']) {
+    shop.select({ id })
+    assert.equal(shop.fitting.price, 10)
+    shop.buy()
+  }
+  assert.equal(shop.balance, 0)
+  const cloud = shop.snapshot()
+  const copy = createWardrobe(saved, () => {})
+  for (const id of ['dreamy', 'blank', 'stubble']) assert.ok(copy.owns(id))
+  shop.replace(legacy)
+  check()
+  shop.replace(cloud)
+  assert.equal(shop.outfit.eyeStyle, 'blank')
+  assert.equal(shop.outfit.beard, 'stubble')
+  assert.ok(shop.owns('dreamy'))
 })

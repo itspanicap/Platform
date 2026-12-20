@@ -57,16 +57,16 @@ export const items = [
   { id: 'jetpack', slot: 'bag', name: 'Реактивный ранец', price: 85 },
   { id: 'pixel', slot: 'eyes', name: 'Очки «Пиксель»', price: 50 },
   { id: 'classic', slot: 'eyeStyle', name: 'Классические глаза', price: 0 },
-  { id: 'dreamy', slot: 'eyeStyle', name: 'Сонный взгляд', price: 0 },
+  { id: 'dreamy', slot: 'eyeStyle', name: 'Сонный взгляд', price: 10 },
   { id: 'feline', slot: 'eyeStyle', name: 'Кошачий взгляд', price: 10 },
   { id: 'starry', slot: 'eyeStyle', name: 'Звёздный взгляд', price: 25 },
-  { id: 'blank', slot: 'eyeStyle', name: 'Без глаз', price: 0 },
+  { id: 'blank', slot: 'eyeStyle', name: 'Без глаз', price: 10 },
   { id: 'soft', slot: 'brows', name: 'Мягкие брови', price: 0 },
   { id: 'bold', slot: 'brows', name: 'Брови с изломом', price: 10 },
   { id: 'scar', slot: 'mark', name: 'Шрам', price: 10 },
   { id: 'freckles', slot: 'mark', name: 'Веснушки', price: 0 },
   { id: 'curl', slot: 'moustache', name: 'Закрученные усы', price: 15 },
-  { id: 'stubble', slot: 'beard', name: 'Щетина', price: 0 },
+  { id: 'stubble', slot: 'beard', name: 'Щетина', price: 10 },
   { id: 'trim', slot: 'beard', name: 'Короткая борода', price: 15 },
   { id: 'lumber', slot: 'beard', name: 'Пышная борода', price: 30 },
   { id: 'santaBeard', slot: 'beard', name: 'Борода Санты', price: 40 },
@@ -176,6 +176,11 @@ export function readOutfit(saved) {
 export const adCoins = 10
 export const adCooldown = 4 * 60 * 1000
 
+// Legacy saves listed all free items as owned. Use distinct purchase keys
+// for these three, keeping the outfit IDs compatible with other clients.
+const formerGifts = new Set(['dreamy', 'blank', 'stubble'])
+const purchaseKey = (id) => formerGifts.has(id) ? id + 'Paid' : id
+
 // A fitting is temporary. Only confirmed purchases and owned pieces
 // enter the saved outfit. Old saves keep the items being worn.
 export function createWardrobe(saved, persist, now = Date.now) {
@@ -184,15 +189,21 @@ export function createWardrobe(saved, persist, now = Date.now) {
     Number.isSafeInteger(saved?.balance) && saved.balance >= 0
       ? saved.balance
       : 10
-  let outfit = readOutfit(saved)
+  let outfit
   const owned = new Set()
-  for (const { id, slot, price } of items)
-    if (
-      !price ||
-      outfit[slot] === id ||
-      (Array.isArray(saved?.owned) && saved.owned.includes(id))
-    )
-      owned.add(id)
+  function loadPieces(data) {
+    outfit = readOutfit(data?.outfit ?? data)
+    const unlocked = new Set(Array.isArray(data?.owned) ? data.owned : [])
+    for (const { id, slot, price } of items) {
+      const wearing = outfit[slot] === id
+      if (!price || unlocked.has(purchaseKey(id)) || (wearing && !formerGifts.has(id)))
+        owned.add(id)
+      if (wearing && !owned.has(id)) {
+        outfit[slot] = slot === 'eyeStyle' ? 'classic' : null
+      }
+    }
+  }
+  loadPieces(saved)
   const listeners = new Set()
   let fitting = null,
     fittingVariant = {}
@@ -218,7 +229,7 @@ export function createWardrobe(saved, persist, now = Date.now) {
     }
   }
   function update(save = false) {
-    if (save) persist({ ...outfit, balance, nextAd, owned: [...owned] })
+    if (save) persist({ ...outfit, balance, nextAd, owned: [...owned].map(purchaseKey) })
     const look = current()
     for (const apply of listeners) apply(look)
   }
@@ -252,29 +263,19 @@ export function createWardrobe(saved, persist, now = Date.now) {
       if (Number.isSafeInteger(data.nextAd))
         nextAd = Math.max(nextAd, data.nextAd)
       balance = data.balance
-      outfit = readOutfit(data)
-      if (Array.isArray(data.owned)) {
-        for (const { id } of items) if (data.owned.includes(id)) owned.add(id)
-      }
+      loadPieces(data)
       if (fitting && owned.has(fitting.id)) fitting = null
       update()
     },
     replace(data) {
       owned.clear()
-      for (const { id, price } of items) if (!price) owned.add(id)
       const next = data && typeof data === 'object' ? data : {}
       balance =
         Number.isSafeInteger(next.balance) && next.balance >= 0
           ? next.balance
           : 10
       nextAd = Number.isSafeInteger(next.nextAd) && next.nextAd >= 0 ? next.nextAd : 0
-      outfit = readOutfit(next.outfit ? { ...next.outfit } : next)
-      for (const { id, slot } of items) {
-        if (outfit[slot] === id) owned.add(id)
-      }
-      if (Array.isArray(next.owned)) {
-        for (const { id } of items) if (next.owned.includes(id)) owned.add(id)
-      }
+      loadPieces(next)
       fitting = null
       fittingVariant = {}
       update(true)
@@ -283,7 +284,7 @@ export function createWardrobe(saved, persist, now = Date.now) {
       return {
         balance,
         nextAd,
-        owned: [...owned],
+        owned: [...owned].map(purchaseKey),
         outfit: { ...outfit },
       }
     },

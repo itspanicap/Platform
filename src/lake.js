@@ -1,6 +1,6 @@
 import { jumpMotion } from './jump.js'
 import { sound } from './sound.js'
-import { playerShadow, moveShadow, orchardShadows, petals, landscape } from './spring.js'
+import { playerShadow, moveShadow, petals, landscape } from './spring.js'
 import { toonSun } from './shadows.js'
 import * as T from 'three'
 import { batchDisks, clock, vec, cos, sin, smooth } from './mesh.js'
@@ -65,7 +65,6 @@ const baseFov = 38
 const camera = new T.PerspectiveCamera(baseFov, 1, 0.18, 140)
 scene.add(toonSun(), ground())
 scene.fog = new T.Fog(0xc9ecff, 14, 34)
-orchardShadows(scene, trees)
 
 const fadeTrees = decorate(scene)
 landscape(scene)
@@ -75,7 +74,7 @@ const hero = createChibi()
 watchOutfit(hero.dress)
 scene.add(hero.body)
 
-const shadow = playerShadow(scene)
+const shadow = playerShadow(scene, hero.body)
 const fx = effects(scene)
 const input = controls(canvas)
 const jump = jumpMotion()
@@ -182,8 +181,7 @@ function createPeers() {
       bubble.setAttribute('aria-hidden', 'true')
       world.append(bubble)
 
-      const pShadow = playerShadow(scene)
-      pShadow.material.uniforms.alpha.value = 0
+      const pShadow = playerShadow(scene, chibi.body)
       pShadow.visible = false
       peers.set(id, {
         hero: chibi,

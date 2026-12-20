@@ -144,6 +144,10 @@ export function decorate(scene) {
     mesh.name = 'Orchard tree ' + index
     mesh.geometry.translate(-x, 0, -z)
     mesh.position.set(x, 0, z)
+    // Derive the footprint once from the canopy, then batch with pond disks.
+    mesh.geometry.computeBoundingBox()
+    const { min, max } = mesh.geometry.boundingBox
+    disk(scene, x, .006, z, (max.x - min.x) * .57, (max.z - min.z) * .57, .38)
     // A depth pass keeps overlapping foliage from building opacity during the fade.
     const nearest = shrubDepth(mesh)
     scene.add(mesh, nearest)

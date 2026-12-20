@@ -2,7 +2,7 @@ import { jumpMotion } from './jump.js'
 import { hud, greeting } from './hud.js'
 import { neighbor, neighborSite } from './neighbor.js'
 import { sound } from './sound.js'
-import { playerShadow, moveShadow, orchardShadows, petals } from './spring.js'
+import { playerShadow, moveShadow, petals } from './spring.js'
 import { toonSun } from './shadows.js'
 import { crates } from './crates.js'
 import * as T from 'three'
@@ -33,7 +33,6 @@ const baseFov = 38
 const camera = new T.PerspectiveCamera(baseFov, 1, 0.18, 84)
 let resized = true
 scene.add(toonSun(), ground())
-orchardShadows(scene, trees)
 petals(scene)
 const fadeTrees = decorate(scene)
 const speech = document.querySelector('#speech')
@@ -44,7 +43,7 @@ const carriedScale = 0.78
 const capacity = 5
 const ui = hud(capacity)
 scene.add(hero.body)
-const shadow = playerShadow(scene)
+const shadow = playerShadow(scene, hero.body)
 const gifts = packages(scene),
   stack = [],
   fx = effects(scene),

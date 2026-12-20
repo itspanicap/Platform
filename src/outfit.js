@@ -823,23 +823,10 @@ export function createOutfit({ spine, head, sides, parts, bend }) {
             declarations: 'uniform bool dipDye,cuffs;',
             rim: 0,
             gloss: 0,
-            fragment: `float hairLight = smoothstep(.004, .065, dot(diffuse, vec3(.25, .6, .15)));
-              // Follow the crown across adjacent locks. Break the ribbon into
-              // tapered strokes with the local normal, independent of skin tone.
-              float crown = pos.y + .39*pos.x*pos.x + .16*pos.z*pos.z;
-              float wave = crown + .034*normal.x + .017*sin(pos.x*26.+pos.z*13.);
-              float aaHair = max(.005, fwidth(wave)*.66);
-              float brush = smoothstep(.03,.67,normal.y+.24*normal.z);
-              float ribbon = 1.-smoothstep(.023-aaHair,.023+aaHair,abs(wave-.65));
-              float fleck = 1.-smoothstep(.008-aaHair,.008+aaHair,abs(wave-.58));
-              float gaps = smoothstep(-.56,.38,cos(pos.x*31.+pos.z*14.+normal.x*1.5));
-              float glossBand = (ribbon+.46*fleck)*(.18+.82*gaps)*brush*smoothstep(-.27,.65,sunDot);
+            fragment: `
               vec3 roots = albedo*vec3(.53,.40,.65) + vec3(.018,.006,.027);
               vec3 honey = albedo*vec3(1.49,1.18,1.12) + vec3(.023,.008,.005);
               outgoingLight = mix(roots,honey,.54*sunlight+.46*fill);
-              outgoingLight += mix(.26,1.,hairLight)*(
-                (vec3(.30,.148,.081)+.32*albedo)*glossBand
-                + .19*edge*fringe*(.34+backLight) + .042*shine);
               outgoingLight *= 1.-.39*(1.-smoothstep(.035,.16,facing));
               ${snow()}
               if (cuffs && pos.y < -.21 && abs(pos.x)>.36) {

@@ -1,88 +1,69 @@
 import * as T from 'three'
 import { clock, Sculpt, sin, cos, TAU } from './mesh.js'
 
-// Flat receivers only. Union the projected shapes before blending, so
-// overlapping lobes never darken each other. One quad replaces each blob.
+// A single ground quad per avatar. Read the pose after Three updates
+// matrixWorld so the two contact points cost no extra skeleton traversal.
 const plane = new T.PlaneGeometry(2, 2).rotateX(-Math.PI / 2)
-function silhouette(fragment, opacity) {
-  return new T.ShaderMaterial({
+
+export function playerShadow(scene, body) {
+  const left = body.getObjectByName('Foot.L')
+  const right = body.getObjectByName('Foot.R')
+  const uniforms = {
+    leftFoot: { value: new T.Vector3() },
+    rightFoot: { value: new T.Vector3() },
+    alpha: { value: 0 },
+    lift: { value: 0 },
+  }
+  const material = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
-    uniforms: { alpha: { value: opacity } },
+    uniforms,
     vertexShader: `
       varying vec2 p;
       void main() {
         p = position.xz;
-        vec4 v = vec4(position, 1.);
-        #ifdef USE_INSTANCING
-          v = instanceMatrix*v;
-        #endif
-        gl_Position = projectionMatrix*modelViewMatrix*v;
+        gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
     fragmentShader: `
       varying vec2 p;
-      uniform float alpha;
-      float oval(vec2 v, vec2 radius) {
-        return (length(v/radius)-1.)*min(radius.x,radius.y);
+      uniform vec3 leftFoot, rightFoot;
+      uniform float alpha, lift;
+      float contact(vec3 foot) {
+        vec2 delta = p-foot.xz;
+        float weight = 1.-smoothstep(.12,.32,foot.y);
+        float core = max(0.,1.-dot(delta,delta)*6.25);
+        return weight*core*core;
       }
       void main() {
-        ${fragment}
-        float aa = max(.001,.64*fwidth(d));
-        float coverage = 1.-smoothstep(-aa,aa,d);
-        gl_FragColor = vec4(.087,.065,.223,alpha*coverage);
+        float r2 = dot(p,p);
+        float shade = 1.-smoothstep(.25-.24*lift,.53+.44*lift,r2);
+        float stepShade = max(contact(leftFoot),contact(rightFoot));
+        float opacity = alpha*(.27*shade+.34*stepShade);
+        gl_FragColor = vec4(.063,.033,.14,opacity);
         #include <colorspace_fragment>
       }`,
   })
-}
-
-const playerPlane = plane.clone().translate(0.63 / 1.33, 0, -0.36 / 1.08)
-
-export function playerShadow(scene) {
-  const material = silhouette(
-    `
-    vec2 v = p*vec2(1.33,1.08);
-    float d = oval(v-vec2(1.04,-.605),vec2(.79,.665));
-    d = min(d,oval(v-vec2(.49,-.29),vec2(.56,.415)));
-    d = min(d,oval(v-vec2(.08,-.05),vec2(.38,.21)));
-    d = min(d,oval(v-vec2(.86,.034),vec2(.28,.195)));
-    d = min(d,length(v-vec2(1.56,-.82))-.25);
-  `,
-    0.39,
-  )
-  const mesh = new T.Mesh(playerPlane, material)
-  mesh.scale.set(1.33, 1, 1.08)
+  const mesh = new T.Mesh(plane, material)
+  mesh.onBeforeRender = () => {
+    // Coordinates relative to the ground quad, keeping absolute foot height.
+    uniforms.leftFoot.value.setFromMatrixPosition(left.matrixWorld)
+      .sub(mesh.position).divide(mesh.scale)
+    uniforms.rightFoot.value.setFromMatrixPosition(right.matrixWorld)
+      .sub(mesh.position).divide(mesh.scale)
+  }
   scene.add(mesh)
   return mesh
 }
 
 export function moveShadow(mesh, x, z, height, shore, fade = 1) {
   mesh.visible = shore >= 0.98 && fade > 0
-  mesh.position.set(x + 0.62 * height, 0.014, z - 0.36 * height)
-  mesh.material.uniforms.alpha.value = 0.39 * Math.max(0.12, 1 - 0.72 * height) * fade
-}
-
-export function orchardShadows(scene, trees) {
-  const material = silhouette(
-    `
-    vec2 v = p*vec2(2.35,2.12);
-    float d = oval(v,vec2(1.65,1.41));
-    d = min(d,length(v-vec2(1.21,-.52))-.79);
-    d = min(d,length(v-vec2(.21,-1.03))-.81);
-    d = min(d,length(v-vec2(-.96,-.66))-.82);
-    d = min(d,length(v-vec2(-1.16,.36))-.66);
-    d = min(d,length(v-vec2(.89,.54))-.86);
-    d = min(d,length(v-vec2(-.46,.86))-.72);
-  `,
-    0.31,
-  )
-  const shadows = new T.InstancedMesh(plane, material, trees.length)
-  const m = new T.Matrix4()
-  trees.forEach(([x, z, s], i) => {
-    m.makeScale(2.35 * s, 1, 2.12 * s).setPosition(x + 1.44 * s, 0.006, z - 0.83 * s)
-    shadows.setMatrixAt(i, m)
-  })
-  scene.add(shadows)
-  return shadows
+  if (!mesh.visible) return
+  const lift = T.MathUtils.smoothstep(height, 0, 1.25)
+  const radius = (.86 - .14 * lift) * (.55 + .45 * fade)
+  mesh.position.set(x, .012, z)
+  mesh.scale.set(radius, 1, radius)
+  mesh.material.uniforms.lift.value = lift
+  mesh.material.uniforms.alpha.value = (1 - .64 * lift) * fade
 }
 
 // Layered silhouettes at the edge of the map. Only two vertices per
