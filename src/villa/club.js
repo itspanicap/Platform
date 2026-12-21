@@ -26,15 +26,75 @@ export function equip(body) {
     elbow = body.getObjectByName('Elbow.R')
   const bat = club()
   elbow.add(bat)
-  bat.position.set(-0.14, -0.21, 0.04)
-  return (age) => {
-    const wind = Math.sin(Math.PI * Math.min(1, age / 0.21))
-    const swing = Math.sin(Math.PI * Math.min(1, Math.max(0, age - 0.16) / 0.42))
-    arm.rotation.x = 0.44 + wind * 1.6 + swing * 0.46
-    arm.rotation.z = -0.66 - 0.57 * wind + 0.95 * swing
-    elbow.rotation.x = 0.18
-    bat.rotation.set(0.16 + 1.94 * swing, -0.1, 1.42 - 0.83 * swing)
+  bat.position.set(-0.132, -0.163, 0)
+  const chest = body.getObjectByName('Chest')
+  const tip = group(bat)
+  tip.position.y = 1.46
+  const axis = new T.Vector3(0, 1, 0),
+    direction = new T.Vector3(),
+    inverse = new T.Quaternion(),
+    rotation = new T.Quaternion()
+  // Sample the bat's path in body space so fast swings still draw a continuous ribbon.
+  const trails = [0xff9226, 0xfff7ad, 0xffffff].map((color, i) => {
+    const geometry = new T.BufferGeometry()
+    const coords = new T.BufferAttribute(new Float32Array(26 * 3), 3)
+    geometry.setAttribute('position', coords)
+    const indices = []
+    for (let j = 0; j < 24; j += 2) indices.push(j, j + 1, j + 2, j + 2, j + 1, j + 3)
+    geometry.setIndex(indices)
+    const trail = new T.Mesh(
+      geometry,
+      new T.MeshBasicMaterial({ color, side: T.DoubleSide, transparent: true, depthWrite: false }),
+    )
+    trail.frustumCulled = false
+    trail.renderOrder = 3 + i
+    body.add(trail)
+    return trail
+  })
+  const smooth = T.MathUtils.smoothstep
+  function update(age) {
+    const load = smooth(age, 0, 0.135),
+      swing = smooth(age, 0.125, 0.345),
+      recover = smooth(age, 0.34, 0.62)
+    const pull = load - swing,
+      follow = swing - recover
+    chest.rotation.y += 0.62 * pull - 0.83 * follow
+    chest.rotation.x += 0.24 * follow - 0.13 * pull
+    arm.rotation.set(
+      -0.72 + 0.72 * pull - 0.89 * follow,
+      0.15 * pull,
+      -0.17 - 0.65 * pull + 0.76 * follow,
+    )
+    elbow.rotation.x = -0.42 - 0.24 * pull
+    // Aim the club in the avatar frame, compensating for shoulder and elbow motion.
+    const theta = -0.99 - 1.04 * pull + 2.07 * follow
+    direction
+      .set(Math.sin(theta), 0.93 + 0.5 * pull - 0.99 * (load - recover), Math.cos(theta))
+      .normalize()
+    body.getWorldQuaternion(rotation)
+    elbow.getWorldQuaternion(inverse).invert()
+    direction.applyQuaternion(rotation).applyQuaternion(inverse)
+    bat.quaternion.setFromUnitVectors(axis, direction)
+    for (const [i, trail] of trails.entries()) {
+      trail.visible = age > 0.15 && age < 0.455
+      if (!trail.visible) continue
+      const fade = 1 - smooth(age, 0.32, 0.455)
+      trail.material.opacity = fade * [0.64, 0.95, 0.97][i]
+      const pos = trail.geometry.attributes.position
+      for (let j = 0; j <= 12; j++) {
+        const t = j / 12,
+          a = theta - (1 - t) * 2.48 * smooth(age, 0.15, 0.27)
+        const width = [0.47, 0.18, 0.055][i] * Math.sin(Math.PI * t) ** 0.65
+        for (let k = 0; k < 2; k++) {
+          const r = 1.84 + i * 0.13 + (k - 0.5) * width
+          pos.setXYZ(2 * j + k, r * Math.sin(a), 0.91 + 0.54 * (1 - t) + i * 0.035, r * Math.cos(a))
+        }
+      }
+      pos.needsUpdate = true
+    }
   }
+  update.tip = tip
+  return update
 }
 
 export function particles(scene) {

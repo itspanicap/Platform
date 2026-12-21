@@ -1,4 +1,3 @@
-import { huntMatch, CAPACITY } from './hunt.js'
 import http from 'node:http'
 import { WebSocketServer } from 'ws'
 import {
@@ -18,6 +17,7 @@ const BUILD_ID = process.env.BUILD_ID || 'dev'
 let currentBuild = process.env.CURRENT_BUILD || BUILD_ID
 
 const ROOM_CAPACITY = 20
+const CAPACITY = 8
 const TICK_MS = Math.round(1000 / 20)
 const MSG_POSE = 2
 const MSG_PEERS_POSE = 3
@@ -117,10 +117,10 @@ function totalOnline() {
 
 function pickRoom(requestedRoom, hunt) {
   const capacity = hunt ? CAPACITY : ROOM_CAPACITY
-  const accepts = players => Boolean(players.match) === hunt && players.size < capacity
+  const accepts = players => Boolean(players.hunt) === hunt && players.size < capacity
   function create(roomId) {
     const players = new Map()
-    if (hunt) players.match = huntMatch()
+    if (hunt) players.hunt = true
     rooms.set(roomId, players)
     return { roomId, players }
   }
@@ -273,7 +273,7 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && pathname === '/games') {
     let hunt = 0
-    for (const room of rooms.values()) if (room.match) hunt += room.size
+    for (const room of rooms.values()) if (room.hunt) hunt += room.size
     res.end(JSON.stringify({ hunt, lake: totalOnline() - hunt, build: currentBuild }))
     return
   }
@@ -384,7 +384,7 @@ wss.on('connection', (ws) => {
   ws.on('message', async (data, isBinary) => {
     ws.isAlive = true
     if (isBinary) {
-      if (!player || roomPlayers.match) return
+      if (!player || roomPlayers.hunt) return
       const buf = Buffer.isBuffer(data) ? data : Buffer.from(data)
       if (buf.length === POSE_BYTES + 1 && buf[0] === MSG_POSE) {
         player.rawPose = new Uint8Array(
@@ -460,6 +460,7 @@ wss.on('connection', (ws) => {
       for (const peer of roomPlayers.values()) {
         peers.push({
           id: peer.id,
+          away: peer.away,
           name: peer.name,
           verified: !!peer.verified,
           outfit: peer.outfit,
@@ -468,19 +469,18 @@ wss.on('connection', (ws) => {
       }
 
       roomPlayers.set(id, player)
-      roomPlayers.match?.add(id)
       if (accountId) {
         recordPlay(accountId)
         accountPresence.set(accountId, {
           since: Date.now(),
-          game: roomPlayers.match ? 'Prop Hunt' : 'Lake Park',
+          game: roomPlayers.hunt ? 'Prop Hunt' : 'Lake Park',
           room: roomId,
           getCount: () => roomPlayers.size,
         })
       }
       sendJson(ws, {
         type: 'welcome',
-        hunt: roomPlayers.match?.state(id),
+        hunt: roomPlayers.hunt ? { relay: 1 } : undefined,
         id,
         room: roomId,
         build: BUILD_ID,
@@ -498,7 +498,19 @@ wss.on('connection', (ws) => {
     }
 
     if (msg.type === 'hunt') {
-      roomPlayers.match?.input(player.id, msg)
+      // Transport only. Never accept a claimed sender or forward arbitrary event types.
+      if (!roomPlayers.hunt || !msg.packet || typeof msg.packet !== 'object') return
+      const now = Date.now()
+      player.credit = Math.min(40, (player.credit ?? 40) + (now - (player.sentAt ?? now)) * 0.032)
+      player.sentAt = now
+      if (player.credit < 1) return
+      player.credit--
+      if (typeof msg.packet.away === 'boolean') player.away = msg.packet.away
+      const packet = JSON.stringify({ type: 'hunt', from: player.id, packet: msg.packet })
+      for (const peer of roomPlayers.values()) {
+        if (peer !== player && peer.ws.readyState === 1 && peer.ws.bufferedAmount < 16384)
+          peer.ws.send(packet)
+      }
       return
     }
 
@@ -565,7 +577,6 @@ wss.on('connection', (ws) => {
     }
     if (!player || !roomPlayers) return
     roomPlayers.delete(player.id)
-    roomPlayers.match?.remove(player.id)
     if (roomPlayers.size === 0) {
       rooms.delete(roomId)
     } else {
@@ -574,16 +585,10 @@ wss.on('connection', (ws) => {
   })
 })
 
-// 20 Hz simulation and pose broadcast loop
+// 20 Hz Lake Park pose broadcast loop
 const poseTick = setInterval(() => {
   for (const players of rooms.values()) {
-    if (players.match) {
-      players.match.step()
-      for (const peer of players.values()) {
-        if (peer.ws.bufferedAmount < 8192) sendJson(peer.ws, players.match.state(peer.id))
-      }
-      continue
-    }
+    if (players.hunt) continue
     if (players.size < 2) {
       for (const peer of players.values()) peer.dirty = false
       continue

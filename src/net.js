@@ -225,7 +225,7 @@ function sendJson(payload) {
 }
 
 export function sendHunt(input) {
-  if (isConnected() && socket.bufferedAmount < 4096) sendJson({ ...input, type: 'hunt' })
+  if (isConnected() && socket.bufferedAmount < 4096) sendJson({ packet: input, type: 'hunt' })
 }
 
 export function sendChat(text) {
@@ -334,6 +334,7 @@ export function connectLake(handlers, { silent = false } = {}) {
         outfit: shop.outfit,
         build: BUILD_ID,
       })
+      if (handlers.hunt) sendJson({ type: 'ping', t: Date.now() })
       heartbeat = setInterval(() => {
         if (socket === ws && ws.readyState === WebSocket.OPEN) {
           sendJson({ type: 'ping', t: Date.now() })
@@ -359,6 +360,9 @@ export function connectLake(handlers, { silent = false } = {}) {
         return
       }
       switch (msg.type) {
+        case 'pong':
+          activeHandlers?.latency?.(Date.now() - msg.t)
+          break
         case 'hunt':
           activeHandlers?.hunt?.(msg)
           break

@@ -1,3 +1,4 @@
+import { moveAvatar, pushPose, interpolatePose } from './movement.js'
 import { setUpMarket } from './collection/park.js'
 import { jumpMotion } from './jump.js'
 import { canvas, world, speech, audio, sdk, renderer, input } from './game-runtime.js'
@@ -203,34 +204,8 @@ function createPeers() {
     pose(id, state) {
       const peer = peers.get(id)
       if (!peer || peer.leaving) return
-      const now = performance.now()
-      const prev = peer.samples.at(-1)
-      if (prev) {
-        const gap = now - prev.time
-        if (gap > 220) {
-          peer.samples.push({ ...prev, time: now - 1000 / TICK_HZ })
-        } else if (gap > 10) {
-          const desired = clamp(gap * 1.9 + 28, 95, 175)
-          peer.delayMs += (desired - peer.delayMs) * 0.14
-        }
-      }
-      peer.samples.push({ ...state, time: now })
-      if (peer.samples.length > 14) peer.samples.shift()
+      pushPose(peer, state, TICK_HZ)
     },
-  }
-
-  function catmull(p0, p1, p2, p3, t) {
-    const t2 = t * t
-    const t3 = t2 * t
-    const v =
-      0.5 *
-      (2 * p1 +
-        (-p0 + p2) * t +
-        (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 +
-        (-p0 + 3 * p1 - 3 * p2 + p3) * t3)
-    const lo = Math.min(p1, p2) - 0.12
-    const hi = Math.max(p1, p2) + 0.12
-    return clamp(v, lo, hi)
   }
 
   function update(time, dt, ...localArgs) {
@@ -258,103 +233,13 @@ function createPeers() {
         peer.fade = Math.min(1, peer.fade + dt / 0.28)
       }
 
-      if (samples.length) {
-        const targetTime = now - peer.delayMs
-        while (samples.length > 2 && samples[2].time <= targetTime)
-          samples.shift()
-        let idx = 0
-        while (idx + 1 < samples.length && samples[idx + 1].time <= targetTime)
-          idx++
-        const s0 = samples[idx]
-        const s1 = samples[idx + 1] || s0
-        const sPrev = samples[Math.max(0, idx - 1)]
-        const sNext = samples[Math.min(samples.length - 1, idx + 2)]
-
-        let tx, ty, tz, tyaw, tspeed, tswim, theight, tvel, tcomp
-        if (s1 !== s0) {
-          const alpha = clamp(
-            (targetTime - s0.time) / Math.max(1, s1.time - s0.time),
-            0,
-            1,
-          )
-          const lerp = (k) => s0[k] + (s1[k] - s0[k]) * alpha
-          tx = catmull(sPrev.x, s0.x, s1.x, sNext.x, alpha)
-          tz = catmull(sPrev.z, s0.z, s1.z, sNext.z, alpha)
-          ty = lerp('y')
-          const dYaw = s1.yaw - s0.yaw
-          tyaw = s0.yaw + Math.atan2(Math.sin(dYaw), Math.cos(dYaw)) * alpha
-          tspeed = lerp('speed')
-          tswim = lerp('swim')
-          theight = lerp('height')
-          tvel = lerp('velocity')
-          tcomp = lerp('compression')
-        } else {
-          // Gentle short extrapolation when a packet is slightly late to prevent micro-freezes
-          const lateSec = clamp((targetTime - s0.time) / 1000, 0, 0.12)
-          const decay = Math.exp(-lateSec * 7)
-          let vxEst = 0,
-            vzEst = 0
-          if (idx > 0) {
-            const dtPrev = (s0.time - sPrev.time) / 1000
-            if (dtPrev > 0.01 && dtPrev < 0.25) {
-              vxEst = clamp((s0.x - sPrev.x) / dtPrev, -6, 6)
-              vzEst = clamp((s0.z - sPrev.z) / dtPrev, -6, 6)
-            }
-          }
-          tx = clamp(s0.x + vxEst * lateSec * decay, -11, 11)
-          tz = clamp(s0.z + vzEst * lateSec * decay, -10, 10)
-          ty = s0.y
-          tyaw = s0.yaw
-          tspeed = targetTime - s0.time > 260 ? 0 : s0.speed * decay
-          tswim = s0.swim
-          theight = s0.height
-          tvel = s0.velocity
-          tcomp = s0.compression
-        }
-
-        if (!peer.smoothed) {
-          peer.smoothed = {
-            x: tx,
-            y: ty,
-            z: tz,
-            yaw: tyaw,
-            speed: tspeed,
-            swim: tswim,
-            height: theight,
-            velocity: tvel,
-            compression: tcomp,
-          }
-          if (!peer.spawned) {
-            peer.spawned = true
-            fx.footstep(tx, tz, pond(tx, tz) < 1)
-          }
-        } else {
-          const sm = peer.smoothed
-          const jumpDist = Math.hypot(tx - sm.x, tz - sm.z)
-          if (jumpDist > 3.5) {
-            sm.x = tx
-            sm.y = ty
-            sm.z = tz
-            sm.yaw = tyaw
-          } else {
-            sm.x = damp(sm.x, tx, 24, dt)
-            sm.y = damp(sm.y, ty, 28, dt)
-            sm.z = damp(sm.z, tz, 24, dt)
-            const yd = tyaw - sm.yaw
-            sm.yaw += Math.atan2(Math.sin(yd), Math.cos(yd)) * (1 - Math.exp(-dt * 22))
-          }
-          sm.speed = damp(sm.speed, tspeed, 16, dt)
-          sm.swim = damp(sm.swim, tswim, 16, dt)
-          sm.height = damp(sm.height, theight, 28, dt)
-          if (sm.height < 0.015 && theight < 0.015) sm.height = 0
-          sm.velocity = damp(sm.velocity, tvel, 22, dt)
-          sm.compression = damp(sm.compression, tcomp, 22, dt)
-          if (sm.compression < 0.005 && tcomp < 0.005) sm.compression = 0
-        }
-      }
-
+      interpolatePose(peer, now, dt)
       const sm = peer.smoothed
       if (!sm) continue
+      if (!peer.spawned) {
+        peer.spawned = true
+        fx.footstep(sm.x, sm.z, pond(sm.x, sm.z) < 1)
+      }
       const body = chibi.body
       const pos = body.position
       const invDt = body.visible && dt ? 1 / dt : 0
@@ -481,6 +366,22 @@ let x = 0,
   rippleTimer = 0
 const pivot = vec()
 
+function lakeGround(p, vx, vz, dt) {
+  let x = p.x + vx * dt, z = p.z + vz * dt
+  x = clamp(x, -11, 11)
+  z = clamp(z, -10, 10)
+  for (const [tx, tz, radius] of obstacles) {
+    const d = Math.hypot(tx - x, tz - z)
+    if (d < radius) {
+      const k = radius / Math.max(0.001, d)
+      x = tx + (x - tx) * k
+      z = tz + (z - tz) * k
+    }
+  }
+  p.x = x
+  p.z = z
+}
+
 function frame(dt) {
   t += dt
   clock.value = t
@@ -490,30 +391,11 @@ function frame(dt) {
   camTilt = dt > 0 ? damp(camTilt, camTiltTarget, 11, dt) : camTiltTarget
   const depth = swimmer(x, z)
   if (dx || dz || jumpNow) sdk.playing()
-  const maxSpeed = (4.56 - depth * 1.93) * 1.3
-  vx = damp(vx, maxSpeed * dx, 16, dt)
-  vz = damp(vz, maxSpeed * dz, 16, dt)
-  const beforeX = x,
-    beforeZ = z
-  x = clamp(x + vx * dt, -11, 11)
-  z = clamp(z + vz * dt, -10, 10)
-  for (const [tx, tz, radius] of obstacles) {
-    const d = Math.hypot(tx - x, tz - z)
-    if (d < radius) {
-      const k = radius / Math.max(0.001, d)
-      x = tx + (x - tx) * k
-      z = tz + (z - tz) * k
-    }
-  }
-  const speed =
-    dt > 0
-      ? Math.min(1, Math.hypot(x - beforeX, z - beforeZ) / (dt * maxSpeed))
-      : Math.min(1, Math.hypot(vx, vz) / maxSpeed)
-  const oldYaw = yaw
-  if (speed > 0.08) {
-    const diff = Math.atan2(vx, vz) - yaw
-    yaw += Math.atan2(sin(diff), cos(diff)) * (1 - Math.exp(-dt * 17))
-  }
+  const beforeX = x, beforeZ = z, oldYaw = yaw
+  const motion = { x, z, vx, vz, yaw }
+  moveAvatar(motion, dx, dz, dt, lakeGround, (4.56 - depth * 1.93) * 1.3)
+  const { speed } = motion
+  ;({ x, z, vx, vz, yaw } = motion)
   const wet = pond(x, z)
   const water = swimmer(x, z)
   const flight = jump.step(dt, jumpNow, depth > 0.3)

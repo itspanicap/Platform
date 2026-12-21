@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { huntMatch, CAPACITY, STEP } from '../server/hunt.js'
+import { huntMatch, CAPACITY, STEP } from '../src/villa/match.js'
 import {
   furniture,
   walls,
@@ -12,7 +12,7 @@ import {
   inReach,
   distance,
   props,
-} from '../server/villa.js'
+} from '../src/villa/villa.js'
 
 function tick(match, seconds) {
   for (let i = 0; i < Math.round(seconds / STEP); i++) match.step()

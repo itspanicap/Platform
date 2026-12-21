@@ -1,17 +1,19 @@
 import * as T from 'three'
 import { audio, canvas, input, renderer, sdk, speech } from './game-runtime.js'
-import { connectLake, disconnectLake, gameCounts, sendHunt } from './net.js'
+import { connectLake, disconnectLake, sendHunt } from './net.js'
 import { viewport } from './display.js'
 import { createChibi } from './chibi.js'
 import { readOutfit, shop } from './wardrobe.js'
 import { clock } from './mesh.js'
 import { jumpMotion } from './jump.js'
 import { playerShadow, moveShadow } from './spring.js'
+import { addContactShadow } from './collection/finish.js'
 import { buildVilla } from './villa/scene.js'
 import { huntHud } from './villa/hud.js'
-import { huntMatch, RANGE, STEP } from '../server/hunt.js'
+import { huntMatch, RANGE, STEP } from './villa/match.js'
+import { clientRoom } from './villa/room.js'
 import { equip, particles } from './villa/club.js'
-import { stairs, slope, onStairs, elevation, props, inReach, distance } from '../server/villa.js'
+import { stairs, slope, onStairs, elevation, props, inReach, distance } from './villa/villa.js'
 
 const game = document.querySelector('#game')
 const scene = new T.Scene()
@@ -35,7 +37,7 @@ let state,
   elapsed,
   accumulated
 let cameraX, cameraZ, zoom, targetZoom, lastRound, previousNote, previousPhase
-let queuedAction, jumpPressed, previousX, previousZ, packetAge
+let queuedAction
 
 function ring(color, r, thickness) {
   const mesh = new T.Mesh(
@@ -48,7 +50,8 @@ function ring(color, r, thickness) {
 const marker = ring(0xffffff, 0.87, 0.065)
 const pulse = ring(0x64ffe6, 1, 0.055)
 const focus = ring(0xffda58, 0.75, 0.07)
-let ripple = 0
+let ripple = 0,
+  previousSignals = 0
 function action(key) {
   if (!running || game.inert || sdk.suspended || !state) return
   if (key === 'swap') audio.huntCue('pickup')
@@ -58,9 +61,11 @@ function action(key) {
 addEventListener('keydown', (e) => {
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.target.closest('input')) return
   if (e.code === 'KeyG' && running && !game.inert && !sdk.suspended) hud.toggleMap()
+  if (e.code === 'KeyF') action('signal')
   if (e.code === 'KeyE') action('use')
   if (e.code === 'KeyQ') action('power')
 })
+let room
 let press
 canvas.addEventListener('pointerdown', (e) => {
   if (e.button === 0) press = [e.clientX, e.clientY, e.pointerId]
@@ -77,8 +82,8 @@ function release(id) {
   const actor = actors.get(id)
   if (!actor) return
   actor.object.removeFromParent()
+  scene.remove(actor.shadow)
   if (actor.chibi) {
-    scene.remove(actor.shadow)
     pool.push(actor)
   }
   actors.delete(id)
@@ -86,7 +91,14 @@ function release(id) {
 function spawn(p) {
   let actor
   if (p.kind) {
-    actor = { object: copies[p.kind].clone(), kind: p.kind }
+    const object = copies[p.kind].clone()
+    object.getObjectByName('contact')?.removeFromParent()
+    if (p.kind === 'cat') object.getObjectByName('catModel').rotation.y = 0
+    const shadow = new T.Group()
+    addContactShadow(shadow, 0.91, 0.76)
+    scene.add(shadow)
+    object.rotation.y = p.yaw
+    actor = { object, shadow, kind: p.kind, jump: jumpMotion() }
   } else {
     actor = pool.pop()
     if (!actor) {
@@ -127,18 +139,19 @@ function animate(p, me, dt, reset) {
   const { object, chibi } = a,
     pos = object.position
   object.visible = true
-  const factor = p === me ? 26 : 15
+  const factor = 15
   const snap = reset || distance(p, pos) > 2.6
-  const x = snap ? p.x : damp(pos.x, p.x, factor, dt),
-    z = snap ? p.z : damp(pos.z, p.z, factor, dt)
+  const x = snap || p === me || room ? p.x : damp(pos.x, p.x, factor, dt),
+    z = snap || p === me || room ? p.z : damp(pos.z, p.z, factor, dt)
   const oldYaw = object.rotation.y
-  let height
+  let height,
+    impact = false
+  const diff = p.yaw - oldYaw
+  const turn = Math.atan2(Math.sin(diff), Math.cos(diff))
+  object.rotation.y += turn
+  const flight = a.jump.step(dt, p.jump > 0 && (!a.wasJumping || p.jump > a.wasJumping), false)
+  a.wasJumping = p.jump
   if (chibi) {
-    const diff = p.yaw - oldYaw
-    const turn = Math.atan2(Math.sin(diff), Math.cos(diff)) * (1 - Math.exp(-dt * 17))
-    object.rotation.y += turn
-    const flight = a.jump.step(dt, p.jump > 0 && (!a.wasJumping || p.jump > a.wasJumping), false)
-    a.wasJumping = p.jump
     const inv = dt && !snap ? 1 / dt : 0
     chibi.animate(
       elapsed,
@@ -152,6 +165,11 @@ function animate(p, me, dt, reset) {
       flight,
     )
     a.head.rotation.x -= 0.33 * (1 - p.speed)
+    if (reset) {
+      a.strike = p.strike
+      a.swing = 1
+      a.jump.reset()
+    }
     if (a.strike !== p.strike) {
       a.strike = p.strike
       a.swing = 0
@@ -159,19 +177,14 @@ function animate(p, me, dt, reset) {
     const before = a.swing
     a.swing += dt
     a.club(a.swing)
-    if (before < 0.28 && a.swing >= 0.28) {
-      const hit = new T.Vector3(
-        x + Math.sin(p.yaw) * 1.12,
-        elevation(x, z) + 0.64,
-        z + Math.cos(p.yaw) * 1.12,
-      )
-      fx.burst(hit, [0xffd323, 0xff9637, 0xffffff], 19, 3.8)
-    }
+    impact = before < 0.245 && a.swing >= 0.245
     if (flight.landed) fx.burst(pos, [0xfff1ce, 0xffffff], 8, 1.9)
     height = flight.height
     moveShadow(a.shadow, x, z, height, 1)
   } else {
-    height = Math.max(0, p.jump * (7 - 10.5 * p.jump))
+    height = flight.height
+    a.shadow.position.set(x, 0.007, z)
+    a.shadow.scale.setScalar(1 - 0.21 * height)
     object.rotation.z = p.speed * 0.08 * Math.sin(elapsed * 13)
   }
   a.floor = p.f
@@ -185,31 +198,41 @@ function animate(p, me, dt, reset) {
     lift = Math.min(stairs.height, (edge + blend) * rise)
   }
   pos.set(x, height + lift, z)
-  if (chibi) {
-    a.shadow.position.y += lift
-    a.shadow.rotation.x = onStairs(x, z) ? Math.atan(slope) : 0
+  a.shadow.position.y += lift
+  a.shadow.rotation.x = onStairs(x, z) ? Math.atan(slope) : 0
+  if (impact) {
+    const hit = a.club.tip.getWorldPosition(new T.Vector3())
+    fx.burst(hit, [0xffac20, 0xffee89, 0xffffff], 20, 3.95)
+    if (p === me) audio.huntCue('wood')
   }
-}
-function receive(next) {
-  state = next
 }
 const handlers = {
   ready(msg) {
     self = msg.id
-    receive(msg.hunt)
+    if (msg.hunt?.relay === 1) {
+      room = clientRoom(self, msg.peers, sendHunt)
+      state = room.update(0, { x: 0, z: 0 })
+    }
   },
-  hunt: receive,
+  hunt({ from, packet }) {
+    room?.receive(from, packet)
+  },
+  latency(ms) {
+    room?.latency(ms)
+  },
   clear() {
     looks.clear()
   },
   enter(id, name, outfit) {
     looks.set(id, outfit)
+    room?.join(id)
   },
   outfit(id, outfit) {
     looks.set(id, outfit)
     actors.get(id)?.chibi?.dress(readOutfit(outfit))
   },
   leave(id) {
+    room?.leave(id)
     looks.delete(id)
     release(id)
   },
@@ -217,30 +240,23 @@ const handlers = {
 function simulate(dt) {
   const [x, z, jump] = input()
   if (x || z || jump) sdk.playing()
-  jumpPressed ||= jump
   targetZoom = clamp(targetZoom + input.tiltDelta(), 0, 1)
   zoom = damp(zoom, targetZoom, 11, dt)
-  packetAge += dt
-  if (x !== previousX || z !== previousZ || jumpPressed || queuedAction || packetAge >= 0.15) {
-    const packet = { x, z, jump: jumpPressed, action: queuedAction }
-    if (local) local.input(self, packet)
-    else sendHunt(packet)
-    previousX = x
-    previousZ = z
-    jumpPressed = false
-    queuedAction = null
-    packetAge = 0
+  const packet = { x, z, jump, action: queuedAction }
+  queuedAction = null
+  if (room) {
+    state = room.update(dt, packet) || state
+    return
   }
-  if (local) {
-    accumulated += dt
-    while (accumulated >= STEP) {
-      local.step()
-      accumulated -= STEP
-    }
-    receive(local.state(self))
+  local.input(self, packet)
+  accumulated += dt
+  while (accumulated >= STEP) {
+    local.step()
+    accumulated -= STEP
   }
+  local.frame(self, dt)
+  state = local.state(self)
 }
-
 function render(dt) {
   const me = state?.actors.find((a) => a.id === self)
   if (!me) return
@@ -263,6 +279,9 @@ function render(dt) {
       .sort((a, b) => distance(a, me) - distance(b, me))[0]
   focus.visible = !!near
   if (near) focus.position.set(near.x, elevation(near.x, near.z) + 0.039, near.z)
+  const signals = state.signals?.length || 0
+  if (signals > previousSignals) audio.huntCue('chime')
+  previousSignals = signals
   if (state.note && state.note !== previousNote) {
     if (state.note !== 'miss')
       fx.burst(
@@ -271,12 +290,11 @@ function render(dt) {
         state.note === 'found' ? 68 : 24,
         4,
       )
-    ripple = 0.56
+    ripple = ['miss', 'found'].includes(state.note) ? 0 : 0.56
     pulse.position.set(me.x, elevation(me.x, me.z) + 0.052, me.z)
-    pulse.material.color.setHex(state.note === 'miss' ? 0xff8d7b : 0x5effee)
-    audio.huntCue(
-      ['found', 'copy'].includes(state.note) ? 'pickup' : state.note === 'miss' ? 'wood' : 'send',
-    )
+    pulse.material.color.setHex(0x5effee)
+    if (state.note !== 'miss')
+      audio.huntCue(['found', 'copy'].includes(state.note) ? 'pickup' : 'send')
   }
   if (previousPhase !== state.phase && ['hunters', 'props'].includes(state.phase))
     audio.huntCue('chime')
@@ -328,19 +346,23 @@ function loop(now) {
   }
   loopId = requestAnimationFrame(loop)
 }
+document.addEventListener('visibilitychange', () => room?.away(document.hidden || game.inert))
 export function refreshSound() {
   audio.restorePreference()
 }
 export function confirmExit() {
   canvas.dispatchEvent(new Event('suspendinput'))
-  if (!local) sendHunt({ x: 0, z: 0 })
+  room?.away(true)
   sdk.pause(true)
 }
 export async function setPlaying(active, { solo = false } = {}) {
   canvas.dispatchEvent(new Event('suspendinput'))
   refreshSound()
   sdk.pause(!active)
-  if (running === active) return true
+  if (running === active) {
+    if (active) room?.away(false)
+    return true
+  }
   const ticket = ++session
   running = active
   if (!active) {
@@ -348,7 +370,7 @@ export async function setPlaying(active, { solo = false } = {}) {
     audio.stopAll()
     if (!local) disconnectLake()
     for (const id of actors.keys()) release(id)
-    local = state = null
+    room = local = state = null
     hud.collapseMap()
     hud.root.hidden = true
     game.classList.remove('solo')
@@ -360,25 +382,21 @@ export async function setPlaying(active, { solo = false } = {}) {
   input.configure('jump')
   resize()
   if (!solo) {
-    const games = await gameCounts().catch(() => null)
-    if (ticket !== session) return false
-    if (games?.hunt != null) {
-      const connected = await connectLake(handlers, { silent: true })
-      if (ticket !== session || !connected) return false
-      if (!state) disconnectLake()
-    }
+    // The welcome packet negotiates relay support without a separate HTTP probe.
+    const connected = await connectLake(handlers, { silent: true })
+    if (ticket !== session || !connected) return false
+    if (!room) disconnectLake()
   }
-  if (!state) {
+  if (!room) {
     self = 1
-    local = huntMatch()
+    local = huntMatch({ frameDriven: true })
     local.add(self)
-    receive(local.state(self))
+    state = local.state(self)
     game.classList.add('solo')
   }
   lastRound = previousPhase = previousNote = queuedAction = null
   zoom = targetZoom = 1
-  previousX = previousZ = elapsed = accumulated = packetAge = ripple = 0
-  jumpPressed = false
+  elapsed = accumulated = ripple = previousSignals = 0
   hud.root.hidden = false
   render(0)
   sdk.ready()

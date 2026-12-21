@@ -14,32 +14,53 @@
     display: block;
     flex: none;
     background-repeat: no-repeat;
-    background-image: url('./icons.webp');
-    filter: drop-shadow(0 0.07em 0 #161129) drop-shadow(0 -0.04em 0 #161129);
-    background-size: 200.78%;
-    background-position: 5.64% 5.25%;
+    background-image: url('./actions.webp');
+    background-size: 300% 200%;
+    background-position: 0 0;
   }
   .parcel {
-    background-size: 219.04%;
-    background-position: 89.35% 7.77%;
+    background-position: 50% 0;
   }
   .radar {
-    background-size: 191.4%;
-    background-position: 3.78% 98.67%;
+    background-position: 100% 0;
   }
   .wand {
-    background-size: 190.51%;
-    background-position: 102.42% 99.13%;
-  }
-  .dash {
-    background-image: url('./dash.webp');
-    background-size: 93.66%;
-    background-position: 88.46% 34.62%;
+    background-position: 0 100%;
   }
   .club {
-    background-image: url('./club.webp');
-    background-size: 95.7%;
-    background-position: 67.39% -2.17%;
+    background-position: 50% 100%;
+  }
+  .dash {
+    background-position: 100% 100%;
+  }
+  .huntSignal {
+    position: absolute;
+    left: 50%;
+    translate: -50% 0;
+    top: calc(var(--top) + 3.45em);
+    background: linear-gradient(#36caff, #226be3);
+    color: white;
+    border: 0.16em solid #110e1a;
+    border-radius: 1em;
+    padding: 0.34em 0.9em;
+    font-weight: 1000;
+    white-space: nowrap;
+    paint-order: stroke fill;
+    -webkit-text-stroke: 0.18em #110e1a;
+    font-variant-numeric: tabular-nums;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .huntMap {
+      transform-origin: top right;
+      animation: huntPop 0.24s ease-out;
+    }
+    .huntMap[aria-expanded='true'] {
+      animation-name: huntExpand;
+    }
+    .huntActions button:enabled i,
+    .huntSwap:active i {
+      animation: huntReady 0.32s ease-out;
+    }
   }
   &,
   .huntActions button,
@@ -95,7 +116,7 @@
     position: absolute;
     top: var(--top);
     right: var(--right);
-    width: 8.8em;
+    width: 7em;
     padding: 0.19em;
     background: #192337;
     border: 0.17em solid #110e1a;
@@ -263,5 +284,32 @@
   }
   #game #huntHud .huntPrompt {
     bottom: 0.6em;
+  }
+}
+
+@keyframes huntPop {
+  from {
+    scale: 0.84;
+  }
+  70% {
+    scale: 1.04;
+  }
+}
+@keyframes huntExpand {
+  from {
+    scale: 0.68;
+  }
+  70% {
+    scale: 1.03;
+  }
+}
+@keyframes huntReady {
+  from {
+    scale: 0.8;
+    rotate: -10deg;
+  }
+  65% {
+    scale: 1.09;
+    rotate: 5deg;
   }
 }

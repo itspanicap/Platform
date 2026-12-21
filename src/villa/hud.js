@@ -1,6 +1,6 @@
 import { t } from '../i18n.js'
 import { minimap } from './minimap.js'
-import { onStairs } from '../../server/villa.js'
+import { onStairs } from './villa.js'
 import './hud.css'
 
 const notes = {
@@ -31,11 +31,13 @@ export function huntHud(action) {
       <button><i></i><span></span><kbd>Q</kbd><b></b></button>
       <button><i></i><span></span><kbd>E</kbd><b></b></button>
     </div>
-    <button class="huntSwap"><i></i><span></span></button>`
+    <button class="huntSwap"><i></i><span></span></button><button hidden class="huntSignal" aria-keyshortcuts="F"></button>`
   document.querySelector('#hud').append(root)
-  const [bar, map, hint, result, buttons, swap] = root.children
+  const [bar, map, hint, result, buttons, swap, signal] = root.children
   const [icon, role, timer, , count] = bar.children
   const [power, use] = buttons.children
+  signal.title = 'F'
+  signal.onclick = () => action('signal')
   swap.onclick = () => action('swap')
   power.onclick = () => action('power')
   use.onclick = () => action('use')
@@ -63,10 +65,18 @@ export function huntHud(action) {
       map.lastChild,
       t(me.z > 16 ? 'Двор' : onStairs(me.x, me.z) ? 'Лестница' : me.f ? '2 этаж' : '1 этаж'),
     )
-    plan.draw(me, s.scan, tick)
+    const pins = s.signals || []
+    plan.draw(me, s.scan, tick, pins)
+    signal.hidden = !hide || s.phase !== 'seek' || s.silence == null
+    signal.disabled = !!pins.length
+    text(
+      signal,
+      pins.length ? t('Сигнал отправлен') : t('Сигнал') + ' · ' + pad(Math.ceil(s.silence)),
+    )
+
     button(use, hide ? 'Копировать' : 'Удар', hide ? 'wand' : 'club', s.cool, wait || end)
     button(power, hide ? 'Рывок' : 'Радар', hide ? 'dash' : 'radar', s.power, wait || end)
-    let msg = notes[s.note]
+    let msg = notes[s.note] || (!hide && pins.length ? 'Сигнал на карте' : '')
     if (s.scan && s.scan.f !== me.f)
       msg = s.scan.f ? 'Цель наверху · Иди к лестнице' : 'Цель внизу · Иди к лестнице'
     if (!msg)
@@ -77,7 +87,7 @@ export function huntHud(action) {
           : 'Ищи предметы и бей дубиной'
     text(hint, t(msg))
     hint.classList.toggle('notice', !!s.note)
-    hint.hidden = !s.note && !wait && s.phase !== 'hide' && s.time < 68
+    hint.hidden = (!pins.length || hide) && !s.note && !wait && s.phase !== 'hide' && s.time < 68
     result.hidden = !end
     if (end)
       text(

@@ -1,9 +1,11 @@
+import { moveAvatar } from '../movement.js'
 import { props, clear, inReach, distance, walk } from './villa.js'
 
 export const STEP = 0.05
 export const RANGE = 2.25
 export const CAPACITY = 8
 const SEEK = 75
+const SILENCE = 60
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)]
 const round2 = (n) => Math.round(n * 100) / 100
 const active = (p) => !p.hunter && !p.caught
@@ -65,7 +67,7 @@ function route(bot, goal) {
   return path
 }
 
-export function huntMatch() {
+export function huntMatch({ frameDriven = false, capacity = 4 } = {}) {
   const players = new Map()
   let phase,
     time,
@@ -90,6 +92,7 @@ export function huntMatch() {
       hunter,
       caught: false,
       kind: hunter ? '' : pick(kinds),
+      speed: 0,
       vx: 0,
       vz: 0,
       dx: 0,
@@ -104,6 +107,8 @@ export function huntMatch() {
       scan: null,
       age: 0,
       shield: 0,
+      silence: SILENCE,
+      signal: null,
       wiggle: 3 + Math.random() * 6,
     })
   }
@@ -114,7 +119,7 @@ export function huntMatch() {
     const solo = people.length === 1
     round++
     const seeker = solo && round % 2 === 0 ? -1 : people[nextHunter++ % people.length].id
-    const bots = solo && seeker < 0 ? 1 : Math.max(0, 4 - people.length)
+    const bots = solo && seeker < 0 ? 1 : Math.max(0, capacity - people.length)
     for (let i = 1; i <= bots; i++) players.set(-i, { id: -i })
     let slot = 0
     for (const p of list()) setup(p, p.id === seeker, p.id === seeker ? 0 : slot++)
@@ -133,12 +138,28 @@ export function huntMatch() {
       if (substitute) {
         players.delete(substitute.id)
         Object.assign(p, substitute, { id })
-      } else setup(p, false, hiding().length)
+      } else {
+        // A late arrival may take a slot previously occupied by a caught bot.
+        const spare = list().find((q) => q.id < 0 && q.caught)
+        if (spare) players.delete(spare.id)
+        else if (players.size > capacity && list().some((q) => q.id < 0 && q.hunter)) {
+          begin()
+          return
+        }
+        setup(p, false, hiding().length)
+      }
+      p.dx = p.dz = p.vx = p.vz = p.speed = 0
       if (phase === 'seek') p.shield = 3
     }
   }
   function remove(id) {
+    const former = players.get(id)
     players.delete(id)
+    if (capacity === CAPACITY && former && active(former) && human().length) {
+      let bot = -1
+      while (players.has(bot)) bot--
+      players.set(bot, { ...former, id: bot, vx: 0, vz: 0, dx: 0, dz: 0 })
+    }
     if (human().length && (!list().some((p) => p.hunter) || !hiding().length)) begin()
   }
   function notify(p, note, duration = 1.45) {
@@ -160,7 +181,12 @@ export function huntMatch() {
       time = 5
     }
   }
+  function signal(p) {
+    p.signal = { x: round2(p.x), z: round2(p.z), f: p.f }
+    p.silence = SILENCE
+  }
   function action(p, key) {
+    if (key === 'signal' && active(p) && phase === 'seek' && !p.signal) signal(p)
     if (p.hunter || p.caught) {
       if (key === 'use' && !p.cool) inspect(p)
       if (key === 'power' && !p.power && hiding().length) {
@@ -227,8 +253,12 @@ export function huntMatch() {
     )
       inspect(p)
   }
-  function step() {
+  function step(owns = () => true, coordinator = true) {
     time = round2(time - STEP)
+    if (time <= 0 && !coordinator) {
+      time = 0
+      return
+    }
     if (time <= 0) {
       if (phase === 'hide') {
         phase = 'seek'
@@ -243,20 +273,41 @@ export function huntMatch() {
       if (p.hunter && phase === 'hide') continue
       for (const k of ['cool', 'power', 'notice', 'jump', 'shield'])
         p[k] = Math.max(0, round2((p[k] || 0) - STEP))
+      if (phase === 'seek' && active(p)) {
+        p.silence = round2(p.silence - STEP)
+        if (p.silence <= 0) signal(p)
+        else if (p.silence <= SILENCE - 3) p.signal = null
+      }
       if (p.id < 0) {
+        if (!owns(p.id)) continue
         if (p.hunter) think(p)
-        else if (active(p) && (p.wiggle -= STEP) <= 0) {
-          p.jump = 0.48
-          p.wiggle = 5 + Math.random() * 7
+        else if (active(p)) {
+          if ((p.wiggle -= STEP) <= 0) {
+            p.jump = 0.48
+            p.wiggle = 5 + Math.random() * 7
+          }
+          // In full network rooms, break cover for a short sprint if approached.
+          if (capacity === CAPACITY) {
+            const threat = list().find((q) => !active(q) && inReach(p, q, 3.4))
+            if (threat && !p.power && phase === 'seek') {
+              p.power = 9
+              const length = distance(p, threat) || 1
+              p.dx = (p.x - threat.x) / length
+              p.dz = (p.z - threat.z) / length
+            } else if (p.power < 8.25) p.dx = p.dz = 0
+          }
         }
       } else if ((p.age += STEP) > 0.5) p.dx = p.dz = 0
-      const speed = p.id < 0 ? 4.65 : 5.928 * (active(p) && p.power > 8.6 ? 1.65 : 1)
-      const ease = 1 - Math.exp(-16 * STEP)
-      p.vx += (p.dx * speed - p.vx) * ease
-      p.vz += (p.dz * speed - p.vz) * ease
-      if (Math.hypot(p.vx, p.vz) > 0.18) p.yaw = Math.atan2(p.vx, p.vz)
-      walk(p, p.vx, p.vz, STEP)
+      if (!frameDriven || p.id < 0) move(p, STEP)
     }
+  }
+  function move(p, dt) {
+    const speed = p.id < 0 ? 4.65 : 5.928 * (active(p) && p.power > 8.6 ? 1.65 : 1)
+    moveAvatar(p, p.dx, p.dz, dt, walk, speed)
+  }
+  function frame(id, dt) {
+    const p = players.get(id)
+    if (frameDriven && p && (phase === 'seek' || (phase === 'hide' && active(p)))) move(p, dt)
   }
   function state(id) {
     const me = players.get(id)
@@ -264,12 +315,12 @@ export function huntMatch() {
       .filter((p) => !(phase === 'hide' && me.hunter && !p.hunter) && !(p.caught && p.id < 0))
       .map((p) => ({
         id: p.id,
-        x: round2(p.x),
-        z: round2(p.z),
+        x: frameDriven ? p.x : round2(p.x),
+        z: frameDriven ? p.z : round2(p.z),
         f: p.f,
-        yaw: round2(p.yaw),
+        yaw: frameDriven ? p.yaw : round2(p.yaw),
         jump: p.jump,
-        speed: round2(Math.min(1, Math.hypot(p.vx, p.vz) / 5.928)),
+        speed: round2(p.speed),
         kind: p.kind,
         strike: p.strike,
       }))
@@ -281,11 +332,111 @@ export function huntMatch() {
       time,
       actors,
       left: hiding().length,
+      silence: active(me) ? me.silence : null,
+      signals:
+        phase === 'seek'
+          ? hiding()
+              .filter((p) => p.signal && (p === me || !active(me)))
+              .map((p) => p.signal)
+          : [],
       cool: me.cool,
       power: me.power,
       note: me.notice ? me.note : '',
       scan: me.notice && me.note === 'scan' ? me.scan : null,
     }
   }
-  return { add, remove, step, state, input }
+  // A compact checkpoint lets a different browser take over the round.
+  function snapshot() {
+    return {
+      round,
+      time,
+      phase,
+      nextHunter,
+      rows: list().map((p) => fields.map((k) => (typeof p[k] === 'number' ? round2(p[k]) : p[k]))),
+    }
+  }
+  function restore(data, keep) {
+    if (
+      !data ||
+      !Array.isArray(data.rows) ||
+      !data.rows.length ||
+      data.rows.length > CAPACITY ||
+      !Number.isInteger(data.round) ||
+      !Number.isFinite(data.time) ||
+      !Number.isInteger(data.nextHunter) ||
+      !['hide', 'seek', 'hunters', 'props'].includes(data.phase)
+    )
+      return false
+    const rows = []
+    for (const row of data.rows) {
+      if (!Array.isArray(row) || row.length !== fields.length) return false
+      const p = Object.fromEntries(fields.map((k, i) => [k, row[i]]))
+      if (!Number.isInteger(p.id) || !validPose(p) || (p.kind !== '' && !kinds.includes(p.kind)))
+        return false
+      const old = players.get(p.id)
+      if (old && round === data.round && keep(p.id)) {
+        for (const k of motionFields) p[k] = old[k]
+      }
+      rows.push(p)
+    }
+    players.clear()
+    for (const p of rows) players.set(p.id, p)
+    ;({ round, time, phase, nextHunter } = data)
+    botPlan = 0
+    return true
+  }
+  return {
+    add,
+    remove,
+    step,
+    state,
+    input,
+    frame,
+    snapshot,
+    restore,
+    players,
+    get round() {
+      return round
+    },
+  }
+}
+const motionFields = [
+  'x',
+  'z',
+  'yaw',
+  'speed',
+  'f',
+  'jump',
+  'vx',
+  'vz',
+  'dx',
+  'dz',
+  'wiggle',
+  'age',
+]
+const fields = [
+  'id',
+  ...motionFields,
+  'hunter',
+  'caught',
+  'kind',
+  'strike',
+  'cool',
+  'power',
+  'note',
+  'notice',
+  'scan',
+  'shield',
+  'silence',
+  'signal',
+]
+export function validPose(p) {
+  return (
+    [p.x, p.z, p.yaw, p.speed, p.jump].every(Number.isFinite) &&
+    Math.abs(p.x) < 32 &&
+    Math.abs(p.z) < 60 &&
+    Math.abs(p.speed) <= 1 &&
+    Math.abs(p.yaw) < 1e5 &&
+    (p.f === 0 || p.f === 1)
+  )
 }

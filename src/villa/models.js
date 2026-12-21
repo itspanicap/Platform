@@ -47,6 +47,13 @@ export function tube(g, c, x, y, z, r, h, bottom = r) {
 export function disguise(kind) {
   const g = group()
   switch (kind) {
+    case 'cooler':
+      box(g, 0xf55054, 0, 0.4, 0, 1.2, 0.78, 0.87, 0.1)
+      box(g, white, 0, 0.8, 0, 1.27, 0.21, 0.96, 0.09)
+      box(g, navy, 0, 0.66, 0.467, 0.26, 0.24, 0.075, 0.03)
+      box(g, white, 0, 0.4, 0.445, 0.56, 0.17, 0.03)
+      for (const side of [-1, 1]) box(g, navy, 0.62 * side, 0.54, 0, 0.1, 0.15, 0.48, 0.045)
+      break
     case 'citrus': {
       tube(g, 0xb56846, 0, 0.37, 0, 0.45, 0.69, 0.32)
       tube(g, 0xffb16d, 0, 0.68, 0, 0.475, 0.13)
@@ -382,6 +389,23 @@ export function furnish(g, name, f, place) {
       place(g, 'pizza', -0.35, 1.3, 0, 0.98)
       place(g, 'chips', 0.72, 1.3, 0.04, 0.66)
       break
+    case 'parasol':
+      parasol(g, pink)
+      break
+    case 'sunshade':
+      parasol(g, 0x14c7c5)
+      break
+    case 'grill':
+      legs(g, 1.18, 0.49, 0.8)
+      box(g, navy, 0, 0.86, 0, 3.1, 0.28, 1.36, 0.08)
+      box(g, 0xb2c1cc, 0, 1.01, 0, 1.87, 0.12, 1.16)
+      for (let i = -6; i <= 6; i++) box(g, navy, i * 0.14, 1.09, 0, 0.065, 0.058, 1.16)
+      box(g, 0xe34638, 0, 1.46, -0.55, 2.06, 0.97, 0.26, 0.13).rotation.x = -0.18
+      for (const x of [-0.56, 0.21, 0.58]) tube(g, 0xc36331, x, 1.17, 0.2, 0.19, 0.113)
+      for (const x of [-0.73, -0.33, 0.07, 0.47])
+        tube(g, white, x, 0.86, 0.7, 0.09, 0.086).rotation.x = 1.57
+      place(g, 'chips', 1.26, 1.04, 0, 0.54)
+      break
     case 'pool':
       box(g, white, 0, 0.07, 0, 6.25, 0.17, 5.14, 0.08)
       box(g, 0x12c6eb, 0, 0.163, 0, 5.88, 0.028, 4.77)
@@ -552,6 +576,16 @@ export function poolSurface(scene, x, z) {
     part(ring, arc, i % 2 ? white : pink, 0, 0, 0).rotation.set(-Math.PI / 2, 0, (i * Math.PI) / 4)
   }
   bake(ring)
+  const duck = group(scene)
+  oval(duck, gold, 0, 0, 0, 1.01, 0.57, 1.24)
+  oval(duck, 0xffda29, 0, 0.72, 0.64, 0.72, 0.7, 0.68)
+  oval(duck, 0xff7721, 0, 0.54, 1.26, 0.47, 0.15, 0.36)
+  for (const sign of [-1, 1]) {
+    oval(duck, 0xffcf20, 0.84 * sign, 0.1, -0.15, 0.32, 0.3, 0.72)
+    oval(duck, navy, 0.365 * sign, 0.86, 1.21, 0.111, 0.15, 0.096)
+    oval(duck, white, 0.365 * sign, 0.916, 1.29, 0.042)
+  }
+  bake(duck)
   const gleams = new T.InstancedMesh(
     smallOval,
     new T.MeshBasicMaterial({ color: 0xabf9ff, transparent: true, opacity: 0.61 }),
@@ -561,6 +595,16 @@ export function poolSurface(scene, x, z) {
   scene.add(gleams)
   const dummy = new T.Object3D()
   return (t) => {
+    duck.position.set(
+      x - 2.81 + 0.7 * Math.sin(0.67 * t),
+      0.45 + 0.08 * Math.sin(2.2 * t),
+      z + 1.19 + 0.51 * Math.cos(0.92 * t),
+    )
+    duck.rotation.set(
+      0.07 * Math.sin(t),
+      0.73 + 0.38 * Math.cos(t * 0.81),
+      0.07 * Math.cos(t * 1.61),
+    )
     ring.position.set(
       x + 1.6 + Math.sin(0.81 * t) * 0.65,
       0.37 + 0.05 * Math.sin(t * 2),
@@ -580,4 +624,91 @@ export function poolSurface(scene, x, z) {
     }
     gleams.instanceMatrix.needsUpdate = true
   }
+}
+// Garden features are baked in local space and reuse the villa finishes.
+export function gardenDecor(scene, place) {
+  const border = group(scene)
+  const bed = group()
+  box(bed, 0xf4e4d4, 0, 0.18, 0, 4.98, 0.52, 1.6, 0.1)
+  box(bed, 0x236745, 0, 0.47, 0, 4.79, 0.14, 1.38)
+  for (let i = 0; i < 13; i++) {
+    const x = (i - 6) * 0.36,
+      z = 0.32 * Math.sin(i * 2.1)
+    oval(
+      bed,
+      [0x219664, 0x6aba33, 0x27ac62][i % 3],
+      x,
+      0.62,
+      z,
+      0.48,
+      0.38 + 0.12 * Math.sin(i),
+      0.47,
+    )
+    for (let j = 0; j < 3; j++)
+      oval(
+        bed,
+        [pink, 0xffc321, white, 0xff6f46][i % 4],
+        x + 0.19 * Math.sin(j * 2.09),
+        1 + 0.12 * Math.sin(i),
+        z + 0.17 * Math.cos(j * 2.09),
+        0.112,
+        0.104,
+        0.11,
+      )
+  }
+  bake(bed)
+  function row(x, z, count, yaw) {
+    for (let i = 0; i < count; i++) {
+      const g = group(border, x + Math.cos(yaw) * 5 * i, z - Math.sin(yaw) * 5 * i, yaw)
+      g.add(bed.clone())
+    }
+  }
+  row(-20, 34.93, 9, 0)
+  row(-20, -49.33, 9, 0)
+  for (const side of [-1, 1]) {
+    row(23.46 * side, -45.5, 16, -Math.PI / 2)
+    for (let i = 0; i < 11; i++) {
+      const z = -46 + i * 7.7
+      place(border, 'trees', side * (30 + Math.sin(i * 2)), 0, z, 1.7 + 0.5 * Math.cos(i), i)
+      box(border, 0xfff2cc, side * 26.35, 0, z, 2.65, 0.12, 7.67)
+    }
+  }
+  for (let i = -5; i <= 5; i++) place(border, 'trees', i * 5, 0, 39 + 1.7 * Math.sin(i * 7), 1.7, i)
+  const deck = group(scene)
+  for (const x of [-21.7, 21.7])
+    for (const z of [17.5, 23, 28.5, 33.6]) {
+      box(deck, white, x, 0.99, z, 0.68, 2, 0.68, 0.08)
+      box(deck, navy, x, 2, z, 0.72, 0.14, 0.72, 0.04)
+      box(deck, 0xffdd7a, x, 2.28, z, 0.48, 0.5, 0.48, 0.07)
+      box(deck, navy, x, 2.55, z, 0.65, 0.1, 0.65, 0.04)
+    }
+  // Twin steel pool rails with submerged steps.
+  for (const x of [-3.95, -2.83]) {
+    for (const z of [21.54, 22.46]) tube(deck, 0xb8d8ed, x, 0.51, z, 0.072, 0.8)
+    part(deck, new T.TorusGeometry(0.46, 0.072, 8, 18, Math.PI), 0xe9f5ff, x, 0.9, 22).rotation.y =
+      Math.PI / 2
+    tube(deck, navy, x, 0.2, 21.54, 0.14, 0.06)
+  }
+  for (let i = 0; i < 3; i++)
+    box(deck, 0x8df6ff, -3.39, 0.192, 22.52 + i * 0.31, 1.16, 0.035, 0.17, 0.017)
+  for (const [x, z] of [
+    [-13.76, 23.65],
+    [-12.44, 29.52],
+  ]) {
+    place(deck, 'pizza', x - 0.48, 1.05, z, 0.83)
+    place(deck, 'iced', x + 0.63, 1.05, z, 0.65)
+  }
+  bake(deck)
+}
+
+function parasol(g, color) {
+  tube(g, white, 0, 0.12, 0, 0.53, 0.23, 0.58)
+  tube(g, oak, 0, 1.49, 0, 0.073, 2.81)
+  for (let i = 0; i < 12; i++) {
+    const a = (i * Math.PI) / 6,
+      c = i % 2 ? white : color
+    part(g, new T.CylinderGeometry(0.08, 2.02, 0.77, 2, 1, true, a, Math.PI / 6), c, 0, 2.84, 0)
+    part(g, new T.CylinderGeometry(2.02, 2.02, 0.18, 2, 1, true, a, Math.PI / 6), c, 0, 2.365, 0)
+  }
+  oval(g, gold, 0, 3.25, 0, 0.17, 0.12, 0.17)
 }

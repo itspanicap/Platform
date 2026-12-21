@@ -1,15 +1,14 @@
-import { walls, furniture, stairs } from '../../server/villa.js'
+import { walls, furniture, stairs } from './villa.js'
 import { t } from '../i18n.js'
 
 const scale = 8,
   width = 50,
   full = 88,
-  local = 40,
+  local = 32,
   north = -51
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
 
-// Draw once in world coordinates. The small map follows the player along the
-// long axis and always shows the full width of the villa.
+// Draw once in world coordinates. Pan a square window over the cached plan.
 function floorPlan() {
   const canvas = document.createElement('canvas')
   canvas.width = width * scale
@@ -63,21 +62,23 @@ export function minimap(button) {
     expanded = open
     button.setAttribute('aria-expanded', String(open))
     button.setAttribute('aria-label', t(open ? 'Свернуть карту' : 'Развернуть карту'))
-    canvas.width = plan.width
+    canvas.width = (open ? width : local) * scale
     canvas.height = (open ? full : local) * scale
     previous = ''
   }
   resize(false)
   button.onclick = () => resize(!expanded)
-  function draw(me, scan, tick) {
-    const frame = [me.x, me.z, me.yaw, !!scan].join('/')
-    if (!scan && previous === frame) return
+  function draw(me, scan, tick, signals) {
+    const frame = [me.x, me.z, me.yaw, !!scan, signals.length].join('/')
+    if (!scan && !signals.length && previous === frame) return
     previous = frame
     const depth = expanded ? full : local
+    const span = expanded ? width : local
+    const left = expanded ? -width / 2 : clamp(me.x - span / 2, -width / 2, width / 2 - span)
     const start = expanded ? north : clamp(me.z - depth / 2, north, north + full - depth)
     ctx.setTransform(1, 0, 0, 1, 0, 0)
-    ctx.drawImage(plan, 0, Math.round((north - start) * scale))
-    ctx.setTransform(scale, 0, 0, scale, (scale * width) / 2, -start * scale)
+    ctx.drawImage(plan, (-width / 2 - left) * scale, (north - start) * scale)
+    ctx.setTransform(scale, 0, 0, scale, -scale * left, -start * scale)
     ctx.lineJoin = 'round'
     function disc(x, z, r, color) {
       ctx.fillStyle = color
@@ -85,14 +86,23 @@ export function minimap(button) {
       ctx.arc(x, z, r, 0, 2 * Math.PI)
       ctx.fill()
     }
-    const size = expanded ? 0.68 : 0.83
+    const size = expanded ? 0.68 : 0.7
+    for (const pin of signals) {
+      const x = clamp(pin.x, left + 2, left + span - 2),
+        z = clamp(pin.z, start + 2, start + depth - 2)
+      disc(x, z, 1.7 + 1.25 * ((tick * 1.8) % 1), '#ffbd3977')
+      disc(x, z, 1.35, '#421747')
+      disc(x, z, 1, '#ffbc19')
+      disc(x, z, 0.48, '#fff')
+    }
     if (scan) {
+      const x = clamp(scan.x, left + 2, left + span - 2)
       const z = clamp(scan.z, start + 3, start + depth - 3)
       const radius = size * (3.7 + 0.85 * Math.sin(tick * 6))
-      disc(scan.x, z, radius, '#ff385d88')
-      disc(scan.x, z, 2.54 * size, '#38132b')
-      disc(scan.x, z, 1.97 * size, '#ff405d')
-      disc(scan.x, z, 0.88 * size, '#fff4b8')
+      disc(x, z, radius, '#ff385d88')
+      disc(x, z, 2.54 * size, '#38132b')
+      disc(x, z, 1.97 * size, '#ff405d')
+      disc(x, z, 0.88 * size, '#fff4b8')
     }
     ctx.save()
     ctx.translate(me.x, me.z)

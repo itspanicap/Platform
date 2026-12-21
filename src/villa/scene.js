@@ -3,7 +3,7 @@ import * as T from 'three'
 import { collection } from '../collection/pack.js'
 import { addContactShadow } from '../collection/finish.js'
 import { toonSun } from '../shadows.js'
-import { props, walls, furniture, wings, stairs, slope } from '../../server/villa.js'
+import { props, walls, furniture, wings, stairs, slope } from './villa.js'
 import {
   bake,
   group,
@@ -15,6 +15,7 @@ import {
   oak,
   oval,
   poolSurface,
+  gardenDecor,
 } from './models.js'
 
 // Bake parquet, tile joints, woven rugs and soft contact shadows into one floor map.
@@ -70,7 +71,21 @@ function floorMap(f) {
       for (let j = 0; j < 9; j++) if ((i + j) % 2) rect(-21 + i * 2, 17 + j * 2, 2, 2, 0, '#8bd050')
     wood(1, 25, 17, 14)
     wood(15, 26, 10, 14)
-    for (let i = 0; i < 6; i++) rect(-17, 17 + i * 1.25, 2.4, 1, 0.13, '#fff1c8')
+    for (let i = 0; i < 14; i++) rect(-17, 17 + i * 1.18, 2.24, 1, 0.13, '#fff1d9')
+    for (let i = 0; i < 18; i++) rect(-14.8 + i * 1.77, 17.24, 1.65, 1.23, 0.11, '#fff1d9')
+    rect(17, 18.45, 2.24, 1, 0.13, '#fff1d9')
+    for (const [x, z] of [
+      [15.78, 21.51],
+      [-10.61, 26.37],
+    ]) {
+      rect(x + 0.39, z - 0.27, 4, 3.98, 1.99, '#42255342')
+    }
+    for (let i = 0; i < 1000; i++) {
+      const x = 21.8 * Math.sin(783 * i),
+        z = 25 + 8.8 * Math.sin(58.98 * i)
+      if ((x < -18.3 || (x > -15.7 && x < -7.55) || x > 20.1) && z > 18.28)
+        rect(x, z, 0.15, 0.07, 0.035, i % 3 ? '#67b642' : '#a3d855')
+    }
   }
   function rug(x, z, w, d, color, line) {
     for (const [inset, fill] of [
@@ -95,8 +110,8 @@ function floorMap(f) {
       }
   }
   if (f) rug(0, -2.65, 8.34, 5.93, '#434270', '#a6cbfc')
-  else rug(-3.41, -3.8, 4.6, 6.21, '#5471af', '#a6cbfc')
-  if (f) for (const z of [-6.65, 6.65]) rug(-9.8, z, 6.7, 6, '#498eaa', '#9ee4e9')
+  else rug(-3.41, -3.1, 4.6, 4.81, '#5471af', '#a6cbfc')
+  if (f) for (const z of [-8.4, 7.18]) rug(-9.8, z, 6.7, 6, '#498eaa', '#9ee4e9')
   else rug(-10, 8.98, 6.8, 5.45, '#49a9a7', '#b8fff6')
   if (f) {
     rug(-18, -9.73, 6.75, 6.2, '#885586', '#ffcba3')
@@ -141,7 +156,9 @@ export function buildVilla(scene) {
     const pivot = group(parent, x, z, yaw)
     pivot.position.y = y
     pivot.scale.setScalar(s)
-    pivot.add(models[name].clone())
+    const model = models[name].clone()
+    if (name === 'cat') model.name = 'catModel'
+    pivot.add(model)
     return pivot
   }
   for (const p of props.flat()) {
@@ -160,7 +177,6 @@ export function buildVilla(scene) {
   box(garden, 0x77c648, 0, -0.36, -7, 110, 0.5, 130)
   for (let i = -4; i <= 4; i++) {
     place(garden, 'trees', i * 5, -0.35, -54 + Math.sin(i), 1.6, i)
-    place(garden, 'bushes', i * 5, 0, 35, 2.2)
   }
   for (const side of [-1, 1]) {
     for (let i = -9; i <= 6; i++) {
@@ -173,11 +189,11 @@ export function buildVilla(scene) {
         1.58 + 0.3 * Math.sin(i),
         i,
       )
-      place(garden, 'bushes', side * 23.65, 0, i * 5, 2)
     }
     box(garden, white, side * 22, 0.67, 25, 0.5, 1.4, 18, 0.13)
   }
   box(garden, white, 0, 0.67, 34, 44, 1.4, 0.5, 0.13)
+  gardenDecor(scene, place)
   let updateWater
   const steps = group(scene)
   const { height, top, bottom, count, halfWidth } = stairs
@@ -266,8 +282,10 @@ export function buildVilla(scene) {
         f * height,
       ),
     )
-    for (const [name, x, z, , depth, yaw] of furniture[f]) {
+    for (const [name, x, z, width, depth, yaw] of furniture[f]) {
       const unit = group(level, x, z, yaw)
+      if (name === 'sofa' || name === 'bench')
+        unit.scale.x = Math.max(width, depth) / (name === 'sofa' ? 5.25 : 4.45)
       if (name === 'sink' && !f) unit.scale.z = depth / 4
       if (name === 'shelf') unit.scale.z = depth / 4.1
       if (name === 'planter') {
