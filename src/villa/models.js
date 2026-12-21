@@ -406,10 +406,34 @@ export function furnish(g, name, f, place) {
         tube(g, white, x, 0.86, 0.7, 0.09, 0.086).rotation.x = 1.57
       place(g, 'chips', 1.26, 1.04, 0, 0.54)
       break
-    case 'pool':
-      box(g, white, 0, 0.07, 0, 6.25, 0.17, 5.14, 0.08)
-      box(g, 0x12c6eb, 0, 0.163, 0, 5.88, 0.028, 4.77)
+    case 'pool': {
+      // Coping is flush with the deck. The liner and shallow steps sit under translucent water.
+      for (const side of [-1, 1]) {
+        box(g, white, 0, -0.115, side * 4.31, 13, 0.23, 0.38, 0.046)
+        box(g, white, side * 6.31, -0.115, 0, 0.38, 0.23, 8.24, 0.046)
+        box(g, 0x0b87bc, 0, -1.36, side * 4.22, 12.45, 2.41, 0.2)
+        box(g, 0x1388aa, side * 6.22, -1.36, 0, 0.2, 2.41, 8.24)
+        for (let i = 0; i < 5; i++) {
+          box(g, 0x69e3eb, 0, -0.32 - i * 0.5, side * 4.11, 12.24, 0.022, 0.024)
+          box(g, 0x69e3eb, side * 6.11, -0.32 - i * 0.5, 0, 0.024, 0.022, 8.22)
+        }
+        for (let i = -12; i <= 12; i++)
+          box(g, 0x61dfe3, i * 0.5, -1.36, side * 4.107, 0.018, 2.34, 0.018)
+        for (let i = -8; i <= 8; i++)
+          box(g, 0x61dfe3, side * 6.107, -1.36, i * 0.5, 0.018, 2.34, 0.018)
+      }
+      box(g, 0x086397, 0, -2.56, 0, 12.33, 0.14, 8.31)
+      for (let i = -12; i <= 12; i++)
+        for (let j = -8; j <= 8; j++)
+          box(g, (i + j) % 2 ? 0x1ab5ce : 0x159bcb, i * 0.5, -2.49, j * 0.5, 0.48, 0.04, 0.48)
+      for (let i = 0; i < 4; i++) {
+        const y = -0.61 - i * 0.55,
+          x = 5.67 - i * 0.76
+        box(g, [0x87faf5, 0x40cbde, 0x1598bf, 0x0875ad][i], x, y, 0, 0.84, 0.28, 8.23, 0.055)
+        box(g, 0xb6f7ff, x - 0.34, y + 0.145, 0, 0.068, 0.012, 8.19)
+      }
       break
+    }
     case 'lounger':
       legs(g, 0.62, 1.45, 0.48)
       box(g, oak, 0, 0.45, 0, 1.58, 0.22, 3.68, 0.1)
@@ -552,24 +576,107 @@ export function furnish(g, name, f, place) {
         tube(g, 0x9de3fa, 0, 1.56, z, 0.462, 0.02)
       }
       break
-    case 'tub':
-      box(g, white, 0, 0.64, 0, 4.8, 1.29, 2.52, 0.62)
-      box(g, 0x69edfa, 0, 1.24, 0, 4.03, 0.16, 1.76, 0.08)
-      box(g, oak, 1.06, 1.452, 0, 0.84, 0.095, 2.46, 0.04)
-      for (const z of [-0.66, -0.15]) {
-        tube(g, z < -0.4 ? pink : 0x25b9bd, 1.05, 1.68, z, 0.148, 0.36)
-        tube(g, white, 1.05, 1.9, z, 0.083, 0.09)
+    case 'tub': {
+      // Continuous porcelain shell with a rolled lip and recessed waterline.
+      const profile = [
+        [1.76, 0.76, 0.035],
+        [1.86, 0.84, 0.13],
+        [2.08, 1.105, 1.12],
+        [2.1, 1.125, 1.21],
+        [2.07, 1.1, 1.29],
+        [1.9, 0.94, 1.29],
+        [1.86, 0.9, 1.21],
+        [1.68, 0.73, 0.27],
+      ]
+      const points = [],
+        indices = []
+      const curve = (n) => Math.sign(n) * Math.pow(Math.abs(n), 0.69)
+      for (const [row, [w, d, y]] of profile.entries())
+        for (let i = 0; i < 64; i++) {
+          const a = (i * Math.PI) / 32
+          points.push(w * curve(Math.cos(a)), y, d * curve(Math.sin(a)))
+          const n = row * 64 + i,
+            m = row * 64 + ((i + 1) % 64)
+          if (row) indices.push(n - 64, n, m, m, m - 64, n - 64)
+        }
+      const shell = new T.BufferGeometry()
+      shell.setAttribute('position', new T.Float32BufferAttribute(points, 3))
+      shell.setIndex(indices)
+      shell.computeVertexNormals()
+      part(g, shell, white, 0, 0, 0)
+      const water = new T.Shape()
+      for (let i = 0; i <= 64; i++) {
+        const a = (i * Math.PI) / 32
+        water[i ? 'lineTo' : 'moveTo'](1.86 * curve(Math.cos(a)), 0.91 * curve(Math.sin(a)))
       }
-      tube(g, white, 1.1, 1.6, 0.56, 0.21, 0.2)
-      oval(g, gold, 1.1, 1.77, 0.56, 0.069, 0.15, 0.069)
-      for (let i = 0; i < 24; i++)
-        oval(g, white, 1.79 * Math.cos(i), 1.3, 0.64 * Math.sin(i * 5), 0.07 + (i % 4) * 0.06)
+      part(g, new T.ShapeGeometry(water).rotateX(-Math.PI / 2), 0x56dce6, 0, 1.045, 0)
+      tube(g, navy, -0.53, 0.81, -1.17, 0.072, 1.6)
+      part(
+        g,
+        new T.TorusGeometry(0.31, 0.071, 10, 24, Math.PI),
+        0xd6e6ef,
+        -0.53,
+        1.61,
+        -0.86,
+      ).rotation.y = Math.PI / 2
+      tube(g, navy, -0.53, 1.54, -0.55, 0.083, 0.16)
+      for (const side of [-1, 1])
+        tube(g, side > 0 ? pink : aqua, -0.53 + side * 0.24, 1.36, -1.06, 0.092, 0.12)
+      box(g, 0x6592af, -1.72, 1.29, 0, 0.58, 0.22, 1.26, 0.1).rotation.z = -0.15
+      const tray = group(g)
+      tray.position.set(-0.11, -0.095, 0)
+      tray.scale.z = 0.89
+      {
+        const g = tray
+        box(g, oak, 1.06, 1.452, 0, 0.84, 0.095, 2.46, 0.04)
+        for (const z of [-0.66, -0.15]) {
+          tube(g, z < -0.4 ? pink : 0x25b9bd, 1.05, 1.68, z, 0.148, 0.36)
+          tube(g, white, 1.05, 1.9, z, 0.083, 0.09)
+        }
+        tube(g, white, 1.1, 1.6, 0.56, 0.21, 0.2)
+        oval(g, gold, 1.1, 1.77, 0.56, 0.069, 0.15, 0.069)
+      }
+      for (let i = 0; i < 32; i++) {
+        const end = i < 16 ? -1 : 1
+        oval(
+          g,
+          i % 3 ? white : 0xc0fcff,
+          end * (1.28 + 0.28 * Math.cos(i * 2.4)),
+          1.072,
+          0.52 * Math.sin(i * 3.7),
+          0.065 + (i % 4) * 0.041,
+        )
+      }
+      for (let i = 0; i < 5; i++)
+        oval(
+          g,
+          0xcaffff,
+          -0.3 + 0.73 * Math.sin(4 * i),
+          1.054,
+          0.51 * Math.cos(i * 2.5),
+          0.16,
+          0.011,
+          0.04,
+        )
       break
+    }
   }
 }
 
 // Keep the moving parts separate from the baked pool surround.
 export function poolSurface(scene, x, z) {
+  const surface = new T.Mesh(
+    new T.PlaneGeometry(12.26, 8.26),
+    new T.MeshBasicMaterial({
+      color: 0x10dafa,
+      transparent: true,
+      opacity: 0.49,
+      depthWrite: false,
+    }),
+  )
+  surface.rotation.x = -Math.PI / 2
+  surface.position.set(x, -0.145, z)
+  scene.add(surface)
   const ring = group(scene, x, z)
   for (let i = 0; i < 8; i++) {
     const arc = new T.TorusGeometry(1.19, 0.34, 12, 10, Math.PI / 4)
@@ -591,13 +698,13 @@ export function poolSurface(scene, x, z) {
     new T.MeshBasicMaterial({ color: 0xabf9ff, transparent: true, opacity: 0.61 }),
     72,
   )
-  gleams.position.set(x, 0.19, z)
+  gleams.position.set(x, -0.125, z)
   scene.add(gleams)
   const dummy = new T.Object3D()
   return (t) => {
     duck.position.set(
       x - 2.81 + 0.7 * Math.sin(0.67 * t),
-      0.45 + 0.08 * Math.sin(2.2 * t),
+      0.125 + 0.065 * Math.sin(2.2 * t),
       z + 1.19 + 0.51 * Math.cos(0.92 * t),
     )
     duck.rotation.set(
@@ -607,7 +714,7 @@ export function poolSurface(scene, x, z) {
     )
     ring.position.set(
       x + 1.6 + Math.sin(0.81 * t) * 0.65,
-      0.37 + 0.05 * Math.sin(t * 2),
+      -0.052 + 0.045 * Math.sin(t * 2),
       z - 0.7 + 0.41 * Math.cos(t * 0.71),
     )
     ring.rotation.set(0.05 * Math.cos(2 * t), t * 0.23, 0.06 * Math.sin(1.8 * t))
@@ -684,13 +791,14 @@ export function gardenDecor(scene, place) {
     }
   // Twin steel pool rails with submerged steps.
   for (const x of [-3.95, -2.83]) {
-    for (const z of [21.54, 22.46]) tube(deck, 0xb8d8ed, x, 0.51, z, 0.072, 0.8)
+    tube(deck, 0xb8d8ed, x, 0.45, 21.54, 0.072, 0.9)
+    tube(deck, 0xb8d8ed, x, -0.5, 22.46, 0.072, 2.8)
     part(deck, new T.TorusGeometry(0.46, 0.072, 8, 18, Math.PI), 0xe9f5ff, x, 0.9, 22).rotation.y =
       Math.PI / 2
-    tube(deck, navy, x, 0.2, 21.54, 0.14, 0.06)
+    tube(deck, navy, x, 0.03, 21.54, 0.14, 0.06)
   }
   for (let i = 0; i < 3; i++)
-    box(deck, 0x8df6ff, -3.39, 0.192, 22.52 + i * 0.31, 1.16, 0.035, 0.17, 0.017)
+    box(deck, 0x8df6ff, -3.39, -0.43 - i * 0.57, 22.46, 1.16, 0.035, 0.17, 0.017)
   for (const [x, z] of [
     [-13.76, 23.65],
     [-12.44, 29.52],
@@ -703,12 +811,12 @@ export function gardenDecor(scene, place) {
 
 function parasol(g, color) {
   tube(g, white, 0, 0.12, 0, 0.53, 0.23, 0.58)
-  tube(g, oak, 0, 1.49, 0, 0.073, 2.81)
+  tube(g, oak, 0, 1.89, 0, 0.073, 3.61)
   for (let i = 0; i < 12; i++) {
     const a = (i * Math.PI) / 6,
       c = i % 2 ? white : color
-    part(g, new T.CylinderGeometry(0.08, 2.02, 0.77, 2, 1, true, a, Math.PI / 6), c, 0, 2.84, 0)
-    part(g, new T.CylinderGeometry(2.02, 2.02, 0.18, 2, 1, true, a, Math.PI / 6), c, 0, 2.365, 0)
+    part(g, new T.CylinderGeometry(0.08, 2.02, 0.77, 2, 1, true, a, Math.PI / 6), c, 0, 3.64, 0)
+    part(g, new T.CylinderGeometry(2.02, 2.02, 0.18, 2, 1, true, a, Math.PI / 6), c, 0, 3.165, 0)
   }
-  oval(g, gold, 0, 3.25, 0, 0.17, 0.12, 0.17)
+  oval(g, gold, 0, 4.05, 0, 0.17, 0.12, 0.17)
 }

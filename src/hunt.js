@@ -7,20 +7,20 @@ import { readOutfit, shop } from './wardrobe.js'
 import { clock } from './mesh.js'
 import { jumpMotion } from './jump.js'
 import { playerShadow, moveShadow } from './spring.js'
-import { addContactShadow } from './collection/finish.js'
-import { buildVilla } from './villa/scene.js'
+
+import { buildVilla, propShadow } from './villa/scene.js'
 import { huntHud } from './villa/hud.js'
-import { huntMatch, RANGE, STEP } from './villa/match.js'
+import { huntMatch, STEP } from './villa/match.js'
 import { clientRoom } from './villa/room.js'
 import { equip, particles } from './villa/club.js'
-import { stairs, slope, onStairs, elevation, props, inReach, distance } from './villa/villa.js'
+import { stairs, slope, onStairs, elevation, nearestTarget, distance } from './villa/villa.js'
 
 const game = document.querySelector('#game')
 const scene = new T.Scene()
 scene.matrixAutoUpdate = false
 const camera = new T.PerspectiveCamera(38, 1, 0.18, 95)
 const fx = particles(scene)
-const { copies, updateWater, viewer } = buildVilla(scene)
+const { copies, updateWater, viewer, highlight } = buildVilla(scene)
 const actors = new Map(),
   looks = new Map(),
   pool = []
@@ -49,7 +49,7 @@ function ring(color, r, thickness) {
 }
 const marker = ring(0xffffff, 0.87, 0.065)
 const pulse = ring(0x64ffe6, 1, 0.055)
-const focus = ring(0xffda58, 0.75, 0.07)
+
 let ripple = 0,
   previousSignals = 0
 function action(key) {
@@ -95,7 +95,7 @@ function spawn(p) {
     object.getObjectByName('contact')?.removeFromParent()
     if (p.kind === 'cat') object.getObjectByName('catModel').rotation.y = 0
     const shadow = new T.Group()
-    addContactShadow(shadow, 0.91, 0.76)
+    propShadow(shadow, p.kind)
     scene.add(shadow)
     object.rotation.y = p.yaw
     actor = { object, shadow, kind: p.kind, jump: jumpMotion() }
@@ -139,10 +139,8 @@ function animate(p, me, dt, reset) {
   const { object, chibi } = a,
     pos = object.position
   object.visible = true
-  const factor = 15
   const snap = reset || distance(p, pos) > 2.6
-  const x = snap || p === me || room ? p.x : damp(pos.x, p.x, factor, dt),
-    z = snap || p === me || room ? p.z : damp(pos.z, p.z, factor, dt)
+  const { x, z } = p
   const oldYaw = object.rotation.y
   let height,
     impact = false
@@ -185,7 +183,20 @@ function animate(p, me, dt, reset) {
     height = flight.height
     a.shadow.position.set(x, 0.007, z)
     a.shadow.scale.setScalar(1 - 0.21 * height)
-    object.rotation.z = p.speed * 0.08 * Math.sin(elapsed * 13)
+    a.shadow.rotation.y = object.rotation.y
+    if (p.boost && p.speed > 0.2 && elapsed > (a.trail || 0)) {
+      a.trail = elapsed + 0.055
+      fx.burst(
+        pos.clone().add(new T.Vector3(-Math.sin(p.yaw) * 0.53, 0.22, -Math.cos(p.yaw) * 0.53)),
+        [0x64fff5, 0xffef76, 0xffffff],
+        3,
+        1.12,
+      )
+    }
+    if (a.hp > p.hp)
+      fx.burst(pos.clone().add(new T.Vector3(0, 1, 0)), [0xff2450, 0xffffff], 18, 2.8)
+    a.hp = p.hp
+    object.rotation.z = p.speed * 0.042 * Math.sin(elapsed * 13)
   }
   a.floor = p.f
   // Blend across each nosing while the camera follows the continuous slope.
@@ -265,6 +276,7 @@ function render(dt) {
   for (const id of actors.keys()) if (!state.actors.some((p) => p.id === id)) release(id)
   for (const p of state.actors) animate(p, me, dt, reset)
   const pos = actors.get(self).object.position
+  marker.visible = !me.kind
   marker.position.set(
     pos.x,
     (onStairs(pos.x, pos.z) ? stairs.height / stairs.count + 0.07 : 0.036) +
@@ -272,13 +284,7 @@ function render(dt) {
     pos.z,
   )
   marker.rotation.x = onStairs(pos.x, pos.z) ? Math.atan(slope) : 0
-  const near =
-    me.kind &&
-    props[me.f]
-      .filter((p) => inReach(me, p, RANGE))
-      .sort((a, b) => distance(a, me) - distance(b, me))[0]
-  focus.visible = !!near
-  if (near) focus.position.set(near.x, elevation(near.x, near.z) + 0.039, near.z)
+  highlight(me.kind ? nearestTarget(me) : null, elapsed)
   const signals = state.signals?.length || 0
   if (signals > previousSignals) audio.huntCue('chime')
   previousSignals = signals
@@ -290,7 +296,9 @@ function render(dt) {
         state.note === 'found' ? 68 : 24,
         4,
       )
-    ripple = ['miss', 'found'].includes(state.note) ? 0 : 0.56
+    ripple = ['miss', 'found', 'hit', 'hurt', 'copy', 'near', 'dash'].includes(state.note)
+      ? 0
+      : 0.56
     pulse.position.set(me.x, elevation(me.x, me.z) + 0.052, me.z)
     pulse.material.color.setHex(0x5effee)
     if (state.note !== 'miss')
@@ -303,7 +311,7 @@ function render(dt) {
   ripple = Math.max(0, ripple - dt)
   pulse.visible = ripple > 0
   pulse.material.opacity = ripple * 1.6
-  pulse.scale.setScalar((state.scan ? 7 : RANGE) * (1 - (ripple / 0.56) ** 2))
+  pulse.scale.setScalar((state.scan ? 7 : 2.25) * (1 - (ripple / 0.56) ** 2))
   const lead = me.speed * 0.55
   cameraX = reset ? me.x : damp(cameraX, me.x + lead * Math.sin(me.yaw), 7.4, dt)
   cameraZ = reset ? me.z : damp(cameraZ, me.z + lead * Math.cos(me.yaw), 7.4, dt)
@@ -317,7 +325,15 @@ function render(dt) {
   camera.position.set(cameraX, base + d * Math.sin(pitch), cameraZ + d * Math.cos(pitch))
   camera.lookAt(cameraX, base, cameraZ)
   renderer.render(scene, camera)
-  hud.update(state, me, elapsed)
+  const beacons = state.signals.map((pin) => {
+    temp.set(pin.x, elevation(pin.x, pin.z) + 2.18, pin.z).project(camera)
+    return [
+      clamp((temp.x + 1) * 50, 6, 94),
+      clamp((1 - temp.y) * 50, 28, 78),
+      Math.abs(temp.x) < 0.94 && Math.abs(temp.y) < 0.88 && temp.z <= 1,
+    ]
+  })
+  hud.update(state, me, elapsed, beacons)
   if (!speech.hidden) {
     temp.copy(pos)
     temp.y += 2.6

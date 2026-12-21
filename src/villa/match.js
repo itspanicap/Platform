@@ -1,10 +1,10 @@
 import { moveAvatar } from '../movement.js'
-import { props, clear, inReach, distance, walk } from './villa.js'
+import { targets, nearestTarget, props, clear, inReach, distance, walk } from './villa.js'
 
 export const STEP = 0.05
 export const RANGE = 2.25
 export const CAPACITY = 8
-const SEEK = 75
+export const SEEK = 150
 const SILENCE = 60
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)]
 const round2 = (n) => Math.round(n * 100) / 100
@@ -28,12 +28,13 @@ const spawnSites = [
     [0, -18],
     [-3, -32],
     [10, -32],
-    [19.6, -25],
+    [16.5, -20.3],
     [-14, -32],
-    [0, -43],
+    [0, -44],
   ],
 ]
 const kinds = [...new Set(props.flat().map((p) => p.kind))]
+const allowed = new Set(targets.flat().map((p) => p.kind))
 
 // A one-metre navigation grid. The search uses the same obstacles as human movement.
 let graph
@@ -107,6 +108,8 @@ export function huntMatch({ frameDriven = false, capacity = 4 } = {}) {
       scan: null,
       age: 0,
       shield: 0,
+      hp: hunter ? 0 : 2,
+      boost: 0,
       silence: SILENCE,
       signal: null,
       wiggle: 3 + Math.random() * 6,
@@ -170,8 +173,15 @@ export function huntMatch({ frameDriven = false, capacity = 4 } = {}) {
     p.strike++
     const target = hiding().find((q) => !(q.shield > 0) && inReach(p, q, RANGE))
     p.cool = target ? 0.45 : 1.75
-    notify(p, target ? 'found' : 'miss')
-    if (!target) return
+    if (!target) return notify(p, 'miss')
+    if (--target.hp > 0) {
+      target.shield = 1.25
+      target.boost = 1.65
+      notify(p, 'hit')
+      notify(target, 'hurt')
+      return
+    }
+    notify(p, 'found')
     target.caught = true
     target.kind = ''
     target.cool = target.power = 0
@@ -197,9 +207,7 @@ export function huntMatch({ frameDriven = false, capacity = 4 } = {}) {
         p.power = 8
       }
     } else if (key === 'use' && !p.cool) {
-      const nearest = props[p.f]
-        .filter((q) => inReach(p, q, RANGE))
-        .sort((a, b) => distance(p, a) - distance(p, b))[0]
+      const nearest = nearestTarget(p)
       if (nearest) {
         p.kind = nearest.kind
         p.cool = 0.6
@@ -271,7 +279,7 @@ export function huntMatch({ frameDriven = false, capacity = 4 } = {}) {
     if (phase !== 'seek' && phase !== 'hide') return
     for (const p of list()) {
       if (p.hunter && phase === 'hide') continue
-      for (const k of ['cool', 'power', 'notice', 'jump', 'shield'])
+      for (const k of ['cool', 'power', 'notice', 'jump', 'shield', 'boost'])
         p[k] = Math.max(0, round2((p[k] || 0) - STEP))
       if (phase === 'seek' && active(p)) {
         p.silence = round2(p.silence - STEP)
@@ -287,27 +295,33 @@ export function huntMatch({ frameDriven = false, capacity = 4 } = {}) {
             p.wiggle = 5 + Math.random() * 7
           }
           // In full network rooms, break cover for a short sprint if approached.
-          if (capacity === CAPACITY) {
+          if (capacity === CAPACITY || p.boost > 0) {
             const threat = list().find((q) => !active(q) && inReach(p, q, 3.4))
             if (threat && !p.power && phase === 'seek') {
               p.power = 9
               const length = distance(p, threat) || 1
               p.dx = (p.x - threat.x) / length
               p.dz = (p.z - threat.z) / length
-            } else if (p.power < 8.25) p.dx = p.dz = 0
+            }
           }
         }
+        if (!p.hunter && p.power < 8.25) p.dx = p.dz = 0
       } else if ((p.age += STEP) > 0.5) p.dx = p.dz = 0
-      if (!frameDriven || p.id < 0) move(p, STEP)
+      if (!frameDriven) move(p, STEP)
     }
   }
   function move(p, dt) {
-    const speed = p.id < 0 ? 4.65 : 5.928 * (active(p) && p.power > 8.6 ? 1.65 : 1)
+    const burst = active(p) ? Math.max(p.boost / 1.65, (p.power - 8.4) / 1.6, 0) : 0
+    const speed = (p.id < 0 ? 4.65 : 5.928) * (1 + Math.min(1, burst * 3) * 0.63)
     moveAvatar(p, p.dx, p.dz, dt, walk, speed)
   }
-  function frame(id, dt) {
+  function frame(id, dt, owns = () => true) {
     const p = players.get(id)
-    if (frameDriven && p && (phase === 'seek' || (phase === 'hide' && active(p)))) move(p, dt)
+    if (!frameDriven || !['hide', 'seek'].includes(phase)) return
+    if (p && (phase === 'seek' || active(p))) move(p, dt)
+    for (const bot of players.values())
+      if (bot.id < 0 && owns(bot.id) && !bot.caught && (phase === 'seek' || active(bot)))
+        move(bot, dt)
   }
   function state(id) {
     const me = players.get(id)
@@ -323,6 +337,8 @@ export function huntMatch({ frameDriven = false, capacity = 4 } = {}) {
         speed: round2(p.speed),
         kind: p.kind,
         strike: p.strike,
+        hp: p.hp,
+        boost: active(p) && (p.boost > 0 || p.power > 8.4),
       }))
     return {
       type: 'hunt',
@@ -332,6 +348,7 @@ export function huntMatch({ frameDriven = false, capacity = 4 } = {}) {
       time,
       actors,
       left: hiding().length,
+      seekDuration: SEEK,
       silence: active(me) ? me.silence : null,
       signals:
         phase === 'seek'
@@ -371,11 +388,12 @@ export function huntMatch({ frameDriven = false, capacity = 4 } = {}) {
     for (const row of data.rows) {
       if (!Array.isArray(row) || row.length !== fields.length) return false
       const p = Object.fromEntries(fields.map((k, i) => [k, row[i]]))
-      if (!Number.isInteger(p.id) || !validPose(p) || (p.kind !== '' && !kinds.includes(p.kind)))
+      if (!Number.isInteger(p.id) || !validPose(p) || (p.kind !== '' && !allowed.has(p.kind)))
         return false
       const old = players.get(p.id)
       if (old && round === data.round && keep(p.id)) {
         for (const k of motionFields) p[k] = old[k]
+        if (p.id < 0) p.power = old.power
       }
       rows.push(p)
     }
@@ -427,6 +445,8 @@ const fields = [
   'notice',
   'scan',
   'shield',
+  'hp',
+  'boost',
   'silence',
   'signal',
 ]

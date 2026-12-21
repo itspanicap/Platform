@@ -1,7 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { huntMatch, CAPACITY, STEP } from '../src/villa/match.js'
+import { huntMatch, CAPACITY, STEP, SEEK } from '../src/villa/match.js'
 import {
+  targets,
+  nearestTarget,
   furniture,
   walls,
   stairs,
@@ -103,7 +105,8 @@ test('props time out, roles rotate and the hunter cannot see or move during setu
   assert.ok(actor(m, 2).kind)
   m.input(2, { action: 'swap' })
   assert.equal(m.state(1).round, 1)
-  tick(m, 75)
+  assert.equal(m.state(1).time, 150)
+  tick(m, SEEK)
   assert.equal(m.state(1).phase, 'props')
   tick(m, 5)
   assert.equal(m.state(2).phase, 'hide')
@@ -164,6 +167,9 @@ test('radar is private, false checks have a cooldown, spawns fit a full room', (
 test('a hunter can find all three props on both floors', (t) => {
   t.mock.method(Math, 'random', () => 0)
   const m = solo()
+  // Keep the three hiding players still while traversing both floors.
+  for (const id of [2, 3, 4]) m.add(id)
+  tick(m, 3)
   function move(x, z, n) {
     for (let i = 0; i < n; i++) {
       m.input(1, { x, z })
@@ -173,6 +179,10 @@ test('a hunter can find all three props on both floors', (t) => {
     tick(m, 0.45)
   }
   function check(left) {
+    m.input(1, { action: 'use' })
+    assert.equal(m.state(1).note, 'hit')
+    assert.equal(m.state(1).left, left + 1)
+    tick(m, 1.3)
     m.input(1, { action: 'use' })
     assert.equal(m.state(1).left, left, JSON.stringify(m.state(1)))
   }
@@ -186,4 +196,77 @@ test('a hunter can find all three props on both floors', (t) => {
   assert.equal(actor(m).f, 1)
   check(0)
   assert.equal(m.state(1).phase, 'hunters')
+})
+
+test('three full-width lanes per floor stay clear without a dash', () => {
+  for (const z of [0, -6, 6.9, -32, -38, -21.25]) {
+    for (let n = -210; n <= 210; n++) assert.ok(clear(n / 10, z), JSON.stringify({ x: n / 10, z }))
+  }
+  for (const { kind, x, z } of props.flat()) {
+    for (const [name, cx, cz, w, d] of furniture.flat())
+      assert.ok(
+        Math.abs(x - cx) >= w / 2 + 0.4 || Math.abs(z - cz) >= d / 2 + 0.4,
+        JSON.stringify({ kind, x, z, name }),
+      )
+  }
+})
+
+test('outdoor disguises are reachable, copy the outlined model, and survive handover', () => {
+  const m = solo()
+  m.input(1, { action: 'swap' })
+  const player = m.players.get(1)
+  for (const obj of targets[0].filter((t) => t.w)) {
+    let found
+    for (let i = 0; i < 32; i++) {
+      const x = obj.x + Math.sin((i * Math.PI) / 16) * 1.8,
+        z = obj.z + Math.cos((i * Math.PI) / 16) * 1.8
+      if (clear(x, z) && nearestTarget({ x, z, f: 0 }) === obj) {
+        found = { x, z }
+        break
+      }
+    }
+    assert.ok(found, JSON.stringify(obj))
+    Object.assign(player, found, { cool: 0 })
+    m.input(1, { action: 'use' })
+    assert.equal(player.kind, obj.kind)
+    const other = huntMatch()
+    assert.ok(other.restore(m.snapshot(), () => false))
+    assert.equal(actor(other).kind, obj.kind)
+  }
+})
+
+test('first hit grants temporary protection and burst, second hit converts the player', () => {
+  const m = solo()
+  m.add(2)
+  tick(m, 3)
+  const p = m.players.get(2)
+  Object.assign(p, { x: 0, z: 1 })
+  m.input(1, { action: 'use' })
+  assert.equal(p.hp, 1)
+  assert.equal(p.boost, 1.65)
+  assert.equal(p.shield, 1.25)
+  tick(m, 0.5)
+  m.input(1, { action: 'use' })
+  assert.equal(p.hp, 1)
+  assert.ok(p.kind)
+  tick(m, 2)
+  m.input(1, { action: 'use' })
+  assert.equal(p.kind, '')
+  assert.equal(p.hp, 0)
+})
+
+test('dash crosses small clutter smoothly but cannot cross stairs sideways or run into pool', () => {
+  const p = { kind: 'cat', x: 2.96, z: 19, power: 10, f: 0 }
+  walk(p, 0, 1, 1)
+  assert.ok(Math.abs(p.z - 20) < 1e-5)
+  p.power = 0
+  walk(p, 0, 1, 0.05)
+  assert.ok(Math.abs(p.z - 20.05) < 1e-5)
+  p.boost = 1
+  walk(p, 0, 5, 1)
+  assert.ok(p.z < 21.5)
+  p.x = 0
+  p.z = -13
+  walk(p, 8, 0, 1)
+  assert.ok(p.x < 2.6)
 })

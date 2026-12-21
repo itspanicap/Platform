@@ -82,7 +82,7 @@ export function clientRoom(self, peers, send) {
     if (packet.round !== match.round || !Array.isArray(packet.poses)) return
     for (const row of packet.poses) {
       if (!Array.isArray(row)) continue
-      const [id, x, z, f, yaw, speed, jump] = row
+      const [id, x, z, f, yaw, speed, jump, retreat] = row
       const p = match.players.get(id)
       if (!p || (id !== from && (id > 0 || owners.get(id) !== from))) continue
       const pose = { x, z, f, yaw, speed, jump }
@@ -91,6 +91,7 @@ export function clientRoom(self, peers, send) {
         vx: speed * 5.928 * Math.sin(yaw),
         vz: speed * 5.928 * Math.cos(yaw),
       })
+      if (id < 0 && Number.isFinite(retreat)) p.power = Math.max(0, Math.min(9, retreat))
       track(p)
     }
     if (leader === self && ['signal', 'power', 'use'].includes(packet.action)) {
@@ -109,7 +110,7 @@ export function clientRoom(self, peers, send) {
       match.step(owns, host)
       acc -= STEP
     }
-    match.frame(self, dt)
+    match.frame(self, dt, owns)
     if (host && round !== match.round) {
       tracks.clear()
       balance()
@@ -121,7 +122,9 @@ export function clientRoom(self, peers, send) {
       for (const p of match.players.values())
         if (owns(p.id)) {
           poses.push(
-            [p.id, p.x, p.z, p.f, p.yaw, p.speed, p.jump].map((v) => Math.round(v * 1000) / 1000),
+            [p.id, p.x, p.z, p.f, p.yaw, p.speed, p.jump, p.id < 0 ? p.power : 0].map(
+              (v) => Math.round(v * 1000) / 1000,
+            ),
           )
         }
       const current = JSON.stringify(poses)

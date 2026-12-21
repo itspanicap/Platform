@@ -3,7 +3,7 @@ import * as T from 'three'
 import { collection } from '../collection/pack.js'
 import { addContactShadow } from '../collection/finish.js'
 import { toonSun } from '../shadows.js'
-import { props, walls, furniture, wings, stairs, slope } from './villa.js'
+import { targets, props, walls, furniture, wings, stairs, slope } from './villa.js'
 import {
   bake,
   group,
@@ -112,16 +112,16 @@ function floorMap(f) {
   if (f) rug(0, -2.65, 8.34, 5.93, '#434270', '#a6cbfc')
   else rug(-3.41, -3.1, 4.6, 4.81, '#5471af', '#a6cbfc')
   if (f) for (const z of [-8.4, 7.18]) rug(-9.8, z, 6.7, 6, '#498eaa', '#9ee4e9')
-  else rug(-10, 8.98, 6.8, 5.45, '#49a9a7', '#b8fff6')
+  else rug(-10, 10.57, 6.8, 5.45, '#49a9a7', '#b8fff6')
   if (f) {
     rug(-18, -9.73, 6.75, 6.2, '#885586', '#ffcba3')
     rug(18, -11.46, 6.85, 6.92, '#405995', '#9fe2ef')
     rug(0, 6.56, 7.94, 5.22, '#825d99', '#fbd9c9')
-    rug(18, 9.96, 6.65, 5.62, '#385366', '#b9dbc1')
+    rug(18, 9.04, 6.65, 5.62, '#385366', '#b9dbc1')
   } else {
     rug(10, -12.98, 6.32, 4.7, '#485288', '#98e5eb')
     rug(18, -10.14, 6.6, 6.44, '#63559d', '#ffd8ad')
-    rug(-18, 9.24, 6.59, 6.53, '#4d919b', '#ffd994')
+    rug(-18, 9.53, 6.59, 6.53, '#4d919b', '#ffd994')
   }
   if (!f) rug(-9.15, -12.24, 1.66, 3.08, '#477880', '#f7d097')
   c.translate(-wings[f][0], -wings[f][1])
@@ -140,6 +140,7 @@ function floorMap(f) {
       glow.addColorStop(1, '#ffb31c00')
       rect(x, z, 3.4, 3.4, 0, glow)
     }
+  if (!f) c.clearRect(-5.5, 21.5, 13, 9)
   const texture = new T.CanvasTexture(tile)
   texture.colorSpace = T.SRGBColorSpace
   texture.anisotropy = 4
@@ -148,7 +149,8 @@ function floorMap(f) {
 
 export function buildVilla(scene) {
   const { models } = collection()
-  const copies = {}
+  const copies = {},
+    selectable = new Map()
   const garden = group(scene)
   scene.add(toonSun())
   scene.background = new T.Color(0x76dce2)
@@ -169,12 +171,19 @@ export function buildVilla(scene) {
       copies[p.kind] = g
     } else {
       copies[p.kind] = disguise(p.kind)
-      addContactShadow(copies[p.kind], 0.91, 0.76)
+      propShadow(copies[p.kind], p.kind)
     }
   }
 
   const viewer = new T.Vector3()
-  box(garden, 0x77c648, 0, -0.36, -7, 110, 0.5, 130)
+  // Leave the ground open behind the cutout in the terrace.
+  for (const [x, z, w, d] of [
+    [0, -26, 110, 92],
+    [0, 45, 110, 28],
+    [-31, 25.5, 48, 11],
+    [32, 25.5, 46, 11],
+  ])
+    box(garden, 0x77c648, x, -0.36, z, w, 0.5, d)
   for (let i = -4; i <= 4; i++) {
     place(garden, 'trees', i * 5, -0.35, -54 + Math.sin(i), 1.6, i)
   }
@@ -269,7 +278,7 @@ export function buildVilla(scene) {
     level.position.y = f * height
     const floor = new T.Mesh(
       new T.PlaneGeometry(44, f ? 32 : 50),
-      new T.MeshBasicMaterial({ map: floorMap(f) }),
+      new T.MeshBasicMaterial({ map: floorMap(f), alphaTest: 0.5 }),
     )
     floor.position.set(cx, 0, cz + (f ? 0 : 9))
     floor.rotation.x = -Math.PI / 2
@@ -286,6 +295,8 @@ export function buildVilla(scene) {
       const unit = group(level, x, z, yaw)
       if (name === 'sofa' || name === 'bench')
         unit.scale.x = Math.max(width, depth) / (name === 'sofa' ? 5.25 : 4.45)
+      if (name === 'bed') unit.scale.set(width / 4.51, 1, depth / 4.55)
+      if (name === 'lounger') unit.scale.setScalar(0.83)
       if (name === 'sink' && !f) unit.scale.z = depth / 4
       if (name === 'shelf') unit.scale.z = depth / 4.1
       if (name === 'planter') {
@@ -316,22 +327,105 @@ export function buildVilla(scene) {
       } else {
         furnish(unit, name, f, place)
         if (name === 'pool') {
-          unit.scale.set(2.1, 1, 1.8)
           updateWater = poolSurface(scene, x, z)
           updateWater(0)
         }
         bake(unit)
       }
+      const item = targets[f].find((p) => p.w && p.x === x && p.z === z)
+      if (item) {
+        selectable.set(item, unit)
+        if (!copies[name]) {
+          const model = unit.clone()
+          model.position.set(0, 0, 0)
+          model.rotation.set(0, 0, 0)
+          copies[name] = group()
+          copies[name].add(model)
+        }
+      }
     }
-    for (const { kind, x, z } of props[f])
-      group(
+    for (const p of props[f]) {
+      const { kind, x, z } = p
+      const unit = group(
         level,
         x,
         z,
         Math.sin(x * 13 + z * 7) * (kind === 'cat' || kind === 'ball' ? 1.5 : 0.33),
-      ).add(copies[kind].clone())
+      )
+      unit.add(copies[kind].clone())
+      selectable.set(p, unit)
+    }
     level.updateMatrixWorld(true)
     level.traverse((n) => (n.matrixAutoUpdate = false))
   }
-  return { copies, updateWater, viewer }
+  return { copies, updateWater, viewer, highlight: selection(selectable) }
+}
+
+export function propShadow(parent, kind) {
+  const [w, d] = {
+    case: [0.95, 0.58],
+    parcel: [0.96, 0.83],
+    speaker: [0.86, 0.71],
+    herbs: [1, 0.75],
+    cooler: [1.2, 0.87],
+    cat: [0.58, 0.87],
+    lounger: [1.21, 2.58],
+    grill: [1.27, 2.79],
+    palm: [0.94, 0.94],
+    parasol: [1.92, 1.92],
+    sunshade: [1.92, 1.92],
+  }[kind] || [0.85, 0.85]
+  addContactShadow(parent, w, (d * 0.78) / 0.74)
+}
+
+function selection(items) {
+  const material = new T.ShaderMaterial({
+    side: T.BackSide,
+    depthWrite: false,
+    transparent: true,
+    vertexShader: `
+    void main(){
+      vec4 clip=projectionMatrix*modelViewMatrix*vec4(position,1.);
+      vec3 n=normalMatrix*normal;
+      clip.xy+=normalize(n.xy+vec2(.00001))*vec2(projectionMatrix[0][0],projectionMatrix[1][1])*.074;
+      gl_Position=clip;
+    }`,
+    fragmentShader: `void main(){gl_FragColor=vec4(1.,.79,.08,1.);}`,
+  })
+  const shells = new T.Group()
+  let last,
+    base = 0,
+    start = 0
+  return (target, t) => {
+    const unit = items.get(target)
+    if (unit !== last) {
+      if (last) {
+        last.rotation.z = 0
+        last.rotation.y = base
+        last.updateMatrix()
+      }
+      shells.removeFromParent()
+      shells.clear()
+      last = unit
+      if (!unit) return
+      base = unit.rotation.y
+      start = t
+      unit.updateWorldMatrix(true, true)
+      const inverse = unit.matrixWorld.clone().invert()
+      unit.traverse((m) => {
+        if (!m.isMesh || m.name === 'contact' || m.material.transparent) return
+        const shell = new T.Mesh(m.geometry, material)
+        shell.matrixAutoUpdate = false
+        shell.matrix.multiplyMatrices(inverse, m.matrixWorld)
+        shells.add(shell)
+      })
+      unit.add(shells)
+    }
+    if (!unit) return
+    const age = t - start
+    const shake = Math.sin(age * 32) * Math.exp(-age * 7)
+    unit.rotation.z = shake * 0.065
+    unit.rotation.y = base + shake * 0.14
+    unit.updateMatrix()
+  }
 }

@@ -90,9 +90,9 @@ export function minimap(button) {
     for (const pin of signals) {
       const x = clamp(pin.x, left + 2, left + span - 2),
         z = clamp(pin.z, start + 2, start + depth - 2)
-      disc(x, z, 1.7 + 1.25 * ((tick * 1.8) % 1), '#ffbd3977')
+      disc(x, z, 1.7 + 1.25 * ((tick * 1.8) % 1), '#ff123988')
       disc(x, z, 1.35, '#421747')
-      disc(x, z, 1, '#ffbc19')
+      disc(x, z, 1, '#ff2041')
       disc(x, z, 0.48, '#fff')
     }
     if (scan) {

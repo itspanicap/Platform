@@ -17,6 +17,8 @@ const en = {
   'Предмет': 'Prop',
   'Проверить': 'Check',
   'Копировать': 'Copy',
+  'Попадание! Ещё один удар':'Hit! One more to go',
+  'Ранен! Ускорение!':'Hit! Speed boost!',
   'Сигнал': 'Signal',
   'Сигнал на карте': 'Signal on map',
   'Сигнал отправлен': 'Signal sent',

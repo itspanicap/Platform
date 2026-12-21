@@ -4,6 +4,8 @@ import { onStairs } from './villa.js'
 import './hud.css'
 
 const notes = {
+  hit: 'Попадание! Ещё один удар',
+  hurt: 'Ранен! Ускорение!',
   found: 'Нашли!',
   miss: 'Здесь пусто',
   near: 'Подойди к предмету',
@@ -35,6 +37,20 @@ export function huntHud(action) {
   document.querySelector('#hud').append(root)
   const [bar, map, hint, result, buttons, swap, signal] = root.children
   const [icon, role, timer, , count] = bar.children
+  const hearts = document.createElement('span')
+  hearts.className = 'huntHearts'
+  bar.append(hearts)
+  const alert = document.createElement('div')
+  alert.className = 'signalAlert'
+  alert.setAttribute('role', 'status')
+  root.append(alert)
+  const marks = Array.from({ length: 7 }, () => {
+    const el = document.createElement('div')
+    el.className = 'signalMark'
+    el.textContent = '!'
+    root.append(el)
+    return el
+  })
   const [power, use] = buttons.children
   signal.title = 'F'
   signal.onclick = () => action('signal')
@@ -48,7 +64,7 @@ export function huntHud(action) {
     el.disabled = blocked || cool > 0
     text(el.lastChild, cool > 0 ? String(Math.ceil(cool)) : '')
   }
-  function update(s, me, tick) {
+  function update(s, me, tick, beacons) {
     const hide = Boolean(me.kind),
       wait = s.phase === 'hide' && !hide
     const end = s.phase === 'hunters' || s.phase === 'props'
@@ -66,8 +82,34 @@ export function huntHud(action) {
       t(me.z > 16 ? 'Двор' : onStairs(me.x, me.z) ? 'Лестница' : me.f ? '2 этаж' : '1 этаж'),
     )
     const pins = s.signals || []
+    hearts.hidden = !hide
+    text(hearts, me.hp === 2 ? '♥♥' : '♥♡')
+    alert.hidden = !pins.length
+    const nearest = pins.reduce(
+      (best, p) =>
+        !best || Math.hypot(me.x - p.x, me.z - p.z) < Math.hypot(me.x - best.x, me.z - best.z)
+          ? p
+          : best,
+      null,
+    )
+    if (nearest)
+      text(
+        alert,
+        hide
+          ? t('Сигнал отправлен')
+          : t('Сигнал') + ' · ' + t(nearest.z > 16 ? 'Двор' : nearest.f ? '2 этаж' : '1 этаж'),
+      )
+    root.classList.toggle('signalling', !!pins.length)
+    marks.forEach((el, i) => {
+      const point = beacons[i]
+      el.hidden = !point || !point[2]
+      if (!el.hidden) {
+        el.style.left = point[0] + '%'
+        el.style.top = point[1] + '%'
+      }
+    })
     plan.draw(me, s.scan, tick, pins)
-    signal.hidden = !hide || s.phase !== 'seek' || s.silence == null
+    signal.hidden = pins.length > 0 || !hide || s.phase !== 'seek' || s.silence == null
     signal.disabled = !!pins.length
     text(
       signal,
@@ -87,7 +129,12 @@ export function huntHud(action) {
           : 'Ищи предметы и бей дубиной'
     text(hint, t(msg))
     hint.classList.toggle('notice', !!s.note)
-    hint.hidden = (!pins.length || hide) && !s.note && !wait && s.phase !== 'hide' && s.time < 68
+    hint.hidden =
+      (!pins.length || hide) &&
+      !s.note &&
+      !wait &&
+      s.phase !== 'hide' &&
+      s.time < s.seekDuration - 7
     result.hidden = !end
     if (end)
       text(
