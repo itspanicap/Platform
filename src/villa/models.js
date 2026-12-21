@@ -46,6 +46,64 @@ export function tube(g, c, x, y, z, r, h, bottom = r) {
 export function disguise(kind) {
   const g = group()
   switch (kind) {
+    case 'citrus': {
+      tube(g, 0xb56846, 0, 0.37, 0, 0.45, 0.69, 0.32)
+      tube(g, 0xffb16d, 0, 0.68, 0, 0.475, 0.13)
+      tube(g, 0x542a22, 0, 0.75, 0, 0.403, 0.017)
+      tube(g, 0x90472c, 0, 1.15, 0, 0.062, 0.89, 0.087)
+      for (let j = 0; j < 3; j++) {
+        const a = 2.1 * j
+        const x = Math.sin(a) * 0.28,
+          z = Math.cos(a) * 0.28,
+          y = 1.54 + j * 0.21
+        oval(g, [0x168355, 0x2ba954, 0x7dbf38][j], x, y, z, 0.49, 0.48, 0.48)
+        for (let i = 0; i < 4; i++) {
+          const b = a + i * 1.58
+          const u = x + 0.46 * Math.sin(b),
+            v = z + 0.46 * Math.cos(b)
+          const crown = b + j * 0.46
+          oval(
+            g,
+            0x49b243,
+            x + 0.32 * Math.sin(crown),
+            y + 0.34,
+            z + 0.32 * Math.cos(crown),
+            0.125,
+            0.088,
+            0.235,
+          ).rotation.set(0.58, crown, 0, 'YXZ')
+          oval(g, i % 2 ? 0xff9912 : 0xffc521, u, y + 0.085 * i - 0.13, v, 0.127)
+          oval(g, 0x247242, u + 0.05, y + 0.085 * i, v, 0.092, 0.032, 0.054).rotation.z = 0.34
+        }
+      }
+      for (let j = 0; j < 3; j++) {
+        const a = j * 2.1
+        oval(g, 0xffac20, 0.28 * Math.sin(a) - 0.24, 2.364, 0.28 * Math.cos(a) - 0.12, 0.122)
+      }
+      break
+    }
+    case 'herbs': {
+      box(g, 0x9a5432, 0, 0.34, 0, 0.97, 0.65, 0.76, 0.045)
+      for (const z of [-0.38, 0.38])
+        for (let i = 0; i < 3; i++) box(g, oak, 0, 0.14 + 0.21 * i, z, 1, 0.167, 0.056, 0.023)
+      box(g, 0x543525, 0, 0.66, 0, 0.89, 0.065, 0.69)
+      for (let i = 0; i < 22; i++) {
+        const a = i * 2.39
+        const leaf = oval(
+          g,
+          [0x7eb82f, 0x0d8751, 0x33b561][i % 3],
+          0.38 * Math.sin(a),
+          0.84 + 0.13 * Math.cos(i),
+          0.25 * Math.cos(a),
+          0.114,
+          0.35,
+          0.08,
+        )
+        leaf.rotation.set(0.65, a, 0, 'YXZ')
+        if (i % 3 === 0) oval(g, 0xfb5041, 0.46 * Math.sin(a), 0.91, 0.37 * Math.cos(a), 0.104)
+      }
+      break
+    }
     case 'plant':
       tube(g, white, 0, 0.37, 0, 0.44, 0.7, 0.33)
       tube(g, navy, 0, 0.71, 0, 0.37, 0.025)
@@ -90,6 +148,21 @@ export function disguise(kind) {
       tube(g, oak, 0, 0.92, 0, 0.06, 1.78)
       tube(g, gold, 0, 1.61, 0, 0.38, 0.53, 0.55)
       tube(g, 0xffef9c, 0, 1.89, 0, 0.36, 0.04)
+      for (let i = 0; i < 20; i++) {
+        const angle = (i * Math.PI) / 10
+        box(
+          g,
+          0xffd856,
+          0.467 * Math.sin(angle),
+          1.61,
+          0.467 * Math.cos(angle),
+          0.031,
+          0.54,
+          0.026,
+        ).rotation.set(-0.31, angle, 0, 'YXZ')
+      }
+      tube(g, 0x91512f, 0, 1.34, 0, 0.56, 0.042)
+      tube(g, 0xffedb5, 0, 1.31, 0, 0.51, 0.033)
       oval(g, white, 0, 1.88, 0, 0.17)
       break
     case 'parcel':
@@ -106,6 +179,9 @@ export function disguise(kind) {
       for (let i = -2; i <= 2; i++)
         box(g, 0x9f87fe, i * 0.158, 0.73, 0.279, 0.08, 0.92, 0.067, 0.033)
       for (const x of [-0.32, 0.32]) oval(g, navy, x, 0.1, 0, 0.1)
+      box(g, 0x433473, 0, 1.35, 0, 0.44, 0.12, 0.19, 0.04)
+      for (const sign of [-1, 1])
+        box(g, 0x5848a6, sign * 0.402, 0.74, 0.29, 0.066, 1.12, 0.06, 0.025)
       box(g, gold, 0.3, 1.12, 0.33, 0.2, 0.26, 0.04, 0.025).rotation.z = -0.25
       break
     case 'vacuum':
@@ -118,6 +194,9 @@ export function disguise(kind) {
     case 'stool':
       tube(g, navy, 0, 0.06, 0, 0.38, 0.095, 0.46)
       tube(g, navy, 0, 0.42, 0, 0.087, 0.73)
+      part(g, new T.TorusGeometry(0.298, 0.029, 7, 24), 0xf0af52, 0, 0.39, 0).rotation.x =
+        Math.PI / 2
+      box(g, 0xf0af52, 0, 0.39, 0, 0.6, 0.046, 0.054)
       tube(g, oak, 0, 0.79, 0, 0.49, 0.11, 0.43)
       oval(g, 0x33c6bb, 0, 0.88, 0, 0.49, 0.16, 0.49)
       break
@@ -200,19 +279,93 @@ export function furnish(g, name, f, place) {
       place(g, 'pots', -2.69, 0.93, 0, 0.72)
       place(g, 'gummy', 2.7, 0.93, 0, 1.03)
       break
-    case 'kitchen':
-      place(g, 'kitchen', 0, 0, 0, 0.94)
-      for (const [key, x] of [
-        ['microwave', -1.22],
-        ['kettle', -2.4],
-        ['toaster', 1.22],
-        ['dishes', 2.38],
-      ])
-        place(g, key, x, 1.004, 0, 0.79)
+    case 'kitchen': {
+      // The back wall is 7.28 units between the two inside faces.
+      const slate = 0x20304a,
+        mint = 0x36797e,
+        brass = 0xf5bd69
+      const x0 = -1.76
+      box(g, slate, -2.7, 1.6, -0.06, 1.88, 3.2, 1.8, 0.032)
+      const fridge = place(g, 'fridge', -2.7, 0.05, 0.22, 1.38)
+      fridge.scale.z = 1.56
+      box(g, oak, -2.7, 3.29, -0.04, 1.88, 0.27, 1.84, 0.045)
+      // Continuous worktop, tiled backsplash, upper cupboards and hood.
+      box(g, slate, 0.94, 0.675, -0.06, 5.4, 1.35, 1.78, 0.036)
+      box(g, white, 0.94, 1.35, 0, 5.4, 0.18, 1.92, 0.048)
+      box(g, 0x829caa, 0.94, 2.14, -0.91, 5.4, 1.51, 0.1)
+      for (let j = 0; j < 4; j++)
+        for (let i = 0; i < 12; i++)
+          box(
+            g,
+            [0xafddda, 0xc0e5df, 0xb4dedb][(i + j * 2) % 3],
+            x0 + 0.225 + i * 0.45,
+            1.58 + j * 0.29,
+            -0.841,
+            0.437,
+            0.279,
+            0.055,
+            0.012,
+          )
+      for (let i = 0; i < 4; i++) {
+        const x = x0 + 0.675 + i * 1.35
+        if (i !== 1) {
+          box(g, 0x895137, x, 2.994, -0.462, 1.35, 0.86, 0.996)
+          for (const s of [-1, 1]) {
+            const u = x + s * 0.3375
+            box(g, oak, u, 3, -0.001, 0.661, 0.84, 0.16, 0.022)
+            box(g, brass, u - s * 0.245, 2.78, 0.098, 0.039, 0.24, 0.046, 0.015)
+          }
+          box(g, 0xffdd85, x, 2.55, -0.09, 1.31, 0.048, 0.22)
+        } else {
+          box(g, slate, x, 3, -0.63, 0.65, 0.89, 0.64, 0.04)
+          box(g, navy, x, 2.66, -0.28, 1.35, 0.22, 1.36, 0.055)
+          box(g, brass, x, 2.64, 0.41, 1.32, 0.045, 0.02)
+        }
+      }
+      for (let i = 0; i < 3; i++) {
+        const x = x0 + 0.65 + i * 1.25
+        if (i === 1) {
+          box(g, navy, x, 0.74, 0.85, 1.23, 1.09, 0.12, 0.04)
+          box(g, 0x13182b, x, 0.63, 0.924, 1.06, 0.65, 0.05, 0.04)
+          box(g, brass, x, 0.95, 0.986, 1.04, 0.067, 0.08, 0.025)
+          for (const dx of [-0.42, 0.42])
+            tube(g, white, x + dx, 1.13, 0.955, 0.074, 0.09).rotation.x = Math.PI / 2
+          box(g, 0x171c30, x, 1.46, 0.06, 1.34, 0.052, 1.24, 0.024)
+          for (const dx of [-0.32, 0.32])
+            for (const dz of [-0.29, 0.29]) {
+              tube(g, dx < 0 && dz > 0 ? 0xff653e : 0x9ea5b7, x + dx, 1.49, 0.06 + dz, 0.238, 0.012)
+              tube(g, navy, x + dx, 1.5, 0.06 + dz, 0.208, 0.012)
+            }
+          place(g, 'kettle', x + 0.27, 1.51, -0.22, 0.93)
+        } else
+          for (let j = 0; j < 3; j++) {
+            box(g, mint, x, 0.32 + j * 0.37, 0.85, 1.218, 0.351, 0.13, 0.025)
+            box(g, brass, x, 0.41 + j * 0.37, 0.94, 0.59, 0.04, 0.055, 0.017)
+          }
+      }
+      place(g, 'toaster', -1.09, 1.44, 0.05, 1)
+      place(g, 'dishes', 1.62, 1.44, -0.05, 1.03)
+      place(g, 'microwave', 2.93, 1.44, -0.18, 1.08)
       break
-    case 'fridge':
-      place(g, 'fridge', 0, 0, 0, 1.15)
+    }
+    case 'sinkRun': {
+      box(g, navy, 0.06, 0.65, 0, 1.58, 1.3, 3.28)
+      box(g, white, 0, 1.35, 0, 1.7, 0.18, 3.3, 0.04)
+      for (let i = 0; i < 4; i++) {
+        const z = -1.23 + i * 0.82
+        box(g, 0x36797e, -0.76, 0.71, z, 0.14, 1.1, 0.8, 0.025)
+        box(g, 0xffc875, -0.85, 1.12, z, 0.065, 0.045, 0.41, 0.018)
+      }
+      box(g, 0x9eafbf, 0, 1.448, -0.31, 1.19, 0.04, 1.59, 0.02)
+      box(g, navy, 0, 1.474, -0.31, 0.99, 0.032, 1.39, 0.015)
+      box(g, 0x65819a, 0, 1.493, -0.31, 0.89, 0.012, 1.27)
+      tube(g, navy, 0, 1.51, -0.31, 0.084, 0.02)
+      tube(g, 0xd7e3ed, 0.66, 1.79, -0.31, 0.059, 0.72)
+      box(g, 0xe6edf2, 0.405, 2.12, -0.31, 0.62, 0.11, 0.11, 0.05)
+      tube(g, 0xb5c4d2, 0.14, 2.04, -0.31, 0.059, 0.18)
+      place(g, 'fruits', 0, 1.45, 1.02, 0.96)
       break
+    }
     case 'island':
       box(g, navy, 0, 0.67, 0, 3.8, 1.31, 1.22, 0.06)
       for (let i = -11; i <= 11; i++) box(g, oak, i * 0.16, 0.67, 0.62, 0.11, 1.22, 0.06)

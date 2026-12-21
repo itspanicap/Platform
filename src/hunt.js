@@ -11,7 +11,7 @@ import { buildVilla } from './villa/scene.js'
 import { huntHud } from './villa/hud.js'
 import { huntMatch, RANGE, STEP } from '../server/hunt.js'
 import { equip, particles } from './villa/club.js'
-import { onStairs, elevation, props, inReach, distance } from '../server/villa.js'
+import { stairCount, onStairs, elevation, props, inReach, distance } from '../server/villa.js'
 
 const game = document.querySelector('#game')
 const scene = new T.Scene()
@@ -174,7 +174,15 @@ function animate(p, me, dt, reset) {
     object.rotation.z = p.speed * 0.08 * Math.sin(elapsed * 13)
   }
   a.floor = p.f
-  const lift = elevation(x, z) + (onStairs(x, z) ? 0.105 : 0)
+  // Blend across each nosing while the camera follows the continuous slope.
+  let lift = elevation(x, z)
+  if (onStairs(x, z)) {
+    const rise = 4 / stairCount
+    const step = lift / rise
+    const edge = Math.round(step)
+    const blend = T.MathUtils.smoothstep(step - edge, -0.29, 0.21)
+    lift = Math.min(4, (edge + blend) * rise) + 0.026
+  }
   pos.set(x, height + lift, z)
   if (chibi) {
     a.shadow.position.y += lift
@@ -242,7 +250,7 @@ function render(dt) {
   const pos = actors.get(self).object.position
   marker.position.set(
     pos.x,
-    (onStairs(pos.x, pos.z) ? 0.22 : 0.036) + elevation(pos.x, pos.z),
+    (onStairs(pos.x, pos.z) ? 4 / stairCount + 0.07 : 0.036) + elevation(pos.x, pos.z),
     pos.z,
   )
   marker.rotation.x = onStairs(pos.x, pos.z) ? Math.atan(0.4) : 0

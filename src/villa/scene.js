@@ -3,7 +3,7 @@ import * as T from 'three'
 import { collection } from '../collection/pack.js'
 import { addContactShadow } from '../collection/finish.js'
 import { toonSun } from '../shadows.js'
-import { props, walls, furniture, wings } from '../../server/villa.js'
+import { props, walls, furniture, wings, stairCount } from '../../server/villa.js'
 import {
   bake,
   group,
@@ -98,6 +98,7 @@ function floorMap(f) {
   else rug(-3.41, -3.8, 4.6, 6.21, '#5471af', '#a6cbfc')
   if (f) for (const z of [-6.65, 6.65]) rug(-9.8, z, 6.7, 6, '#498eaa', '#9ee4e9')
   else rug(-9.53, 6.63, 6.8, 5.45, '#49a9a7', '#b8fff6')
+  if (!f) rug(-9.15, -12.24, 1.66, 3.08, '#477880', '#f7d097')
   c.translate(-wings[f][0], -wings[f][1])
   for (const [x, z, w, d] of [...walls, ...furniture[f].map((a) => a.slice(1))]) {
     c.shadowColor = '#44305b99'
@@ -169,49 +170,98 @@ export function buildVilla(scene) {
   box(garden, white, 0, 0.67, 34, 44, 1.4, 0.5, 0.13)
   let updateWater
   const steps = group(scene)
-  // A recessed oak flight, closed risers, warm inset lights and continuous handrails.
-  for (let i = 0; i < 20; i++) {
-    const z = -6.25 - i * 0.5,
-      y = 0.2 * (i + 1)
-    box(steps, 0xab6037, 0, y / 2 - 0.065, z, 6.8, y + 0.12, 0.5)
+  // Each oak tread carries the runner over its nose and down the riser.
+  const runner = 0x136878,
+    brass = 0xf5bd69
+  const depth = 10 / stairCount,
+    rise = 4 / stairCount
+  for (let i = 0; i < stairCount; i++) {
+    const z = -6 - (i + 0.5) * depth,
+      y = rise * (i + 1),
+      front = z + depth / 2
+    const width = i === 0 ? 7.46 : i === 1 ? 7.12 : 6.84
+    box(steps, 0x84462c, 0, (y - 0.18) / 2, z, width - 0.14, y - 0.16, depth)
     box(
       steps,
-      [0xe4a96d, 0xdda064, 0xe9af77, 0xe1a56c][i % 4],
+      [0xd48e51, 0xe7a25e, 0xd99754, 0xe4a869][i % 4],
       0,
-      y - 0.069,
+      y - 0.095,
       z,
-      6.84,
-      0.138,
-      0.535,
-      0.04,
+      width,
+      0.19,
+      depth + 0.065,
+      0.072,
     )
-    box(steps, 0xffdc9c, 0, y - 0.123, z + 0.258, 6.52, 0.031, 0.024)
-    for (let j = 0; j < 5; j++)
+    for (const side of [-1, 1]) {
+      box(steps, 0xffdb8b, side * 2.52, y - 0.203, front + 0.004, 1.52, 0.05, 0.024)
+      for (let j = 0; j < 7; j++) {
+        const phase = i * 19 + j * 3.84 + side
+        box(
+          steps,
+          j % 2 ? 0xc88047 : 0xf0b572,
+          side * (2.44 + 0.39 * Math.sin(phase)),
+          y + 0.001,
+          z - depth * 0.37 + j * 0.102,
+          0.48 + 0.34 * Math.cos(phase),
+          0.003,
+          0.014,
+        )
+      }
+    }
+    const strip = (x, width, c, top) => {
+      box(steps, c, x, y + top - 0.018, z + 0.018, width, 0.038, depth + 0.034, 0.012)
       box(
         steps,
-        0xc7854d,
-        Math.sin(i * 15 + j * 42) * 2.43,
-        y + 0.001,
-        z - 0.18 + j * 0.082,
-        0.66 + 0.55 * Math.sin(i + 3 * j),
-        0.003,
+        c === runner ? 0x093c53 : c,
+        x,
+        y - rise / 2,
+        front + top + 0.007,
+        width,
+        rise + 0.018,
+        0.025,
         0.009,
       )
+    }
+    strip(0, 3.54, runner, 0.026)
+    box(steps, 0x378891, 0, y + 0.03, front - 0.012, 2.84, 0.008, 0.047)
+    for (const side of [-1, 1]) {
+      strip(side * 1.592, 0.074, brass, 0.036)
+      strip(side * 1.444, 0.032, 0xffe6a8, 0.036)
+      box(steps, 0x2a8791, side * 1.2, y + 0.029, z, 0.136, 0.01, 0.136).rotation.y = Math.PI / 4
+    }
   }
+  const glass = new T.MeshBasicMaterial({
+    color: 0x9fe5f8,
+    transparent: true,
+    opacity: 0.32,
+    depthWrite: false,
+  })
   for (const side of [-1, 1]) {
     const x = side * 3.4
-    for (let i = 0; i <= 5; i++) {
-      const y = i * 0.8
-      box(steps, navy, x, y + 0.48, -6 - i * 2, 0.13, 1.08, 0.13, 0.03)
-      box(steps, oak, x, y + 0.1, -6 - i * 2, 0.27, 0.27, 0.27, 0.04)
+    const panel = new T.Mesh(new T.BoxGeometry(0.083, 0.78, 10.48), glass)
+    panel.position.set(x, 2.77, -11)
+    panel.rotation.x = Math.atan(0.4)
+    scene.add(panel)
+    for (let i = 0; i <= 4; i++) {
+      const y = i,
+        z = -6 - i * 2.5
+      box(steps, navy, x, y + 0.62, z, 0.107, 1.24, 0.14, 0.026)
+      box(steps, brass, x, y + 0.32, z, 0.185, 0.15, 0.2, 0.025)
+      if (i === 0 || i === 4) {
+        box(steps, navy, x, y + 0.58, z, 0.38, 1.15, 0.38, 0.064)
+        box(steps, oak, x, y + 0.56, z, 0.405, 0.77, 0.405, 0.065)
+        box(steps, brass, x, y + 1.16, z, 0.46, 0.085, 0.46, 0.036)
+        box(steps, 0xffedb5, x, y + 1.38, z, 0.36, 0.38, 0.36, 0.078)
+        box(steps, navy, x, y + 1.61, z, 0.44, 0.087, 0.44, 0.038)
+      }
     }
     for (const [y, w, h, color] of [
-      [3.05, 0.29, 0.19, 0x9c512c],
-      [2.93, 0.18, 0.08, navy],
-      [2.28, 0.14, 0.1, navy],
-      [2.12, 0.33, 0.34, 0x924927],
+      [3.26, 0.295, 0.185, 0x9e532f],
+      [3.14, 0.21, 0.076, brass],
+      [2.43, 0.17, 0.1, navy],
+      [2.16, 0.33, 0.365, 0x914726],
     ]) {
-      box(steps, color, x, y, -11, w, h, 10.96, 0.04).rotation.x = Math.atan(0.4)
+      box(steps, color, x, y, -11, w, h, 10.81, 0.036).rotation.x = Math.atan(0.4)
     }
     // Wood battens frame the opening and continue the stair finish onto the landing.
     for (let j = 0; j < 9; j++)
