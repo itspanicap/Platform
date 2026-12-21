@@ -4,9 +4,12 @@ export const wings = [
   [0, 0],
   [0, -32],
 ]
-export const stairCount = 12
-export const onStairs = (x, z) => Math.abs(x) < 3.4 && z < -6 && z > -16
-export const elevation = (x, z) => (z <= -16 ? 4 : onStairs(x, z) ? (-6 - z) * 0.4 : 0)
+// Shared dimensions for movement, the physical flight and the minimap.
+export const stairs = { bottom: -10, top: -16, height: 4, halfWidth: 2.6, count: 8 }
+const { bottom, top, height, halfWidth } = stairs
+export const slope = height / (bottom - top)
+export const onStairs = (x, z) => Math.abs(x) < halfWidth && z < bottom && z > top
+export const elevation = (x, z) => (onStairs(x, z) ? (bottom - z) * slope : z <= top ? height : 0)
 export const walls = []
 for (const [f, [x, z]] of wings.entries()) {
   function wall(cx, cz, w, d) {
@@ -15,7 +18,7 @@ for (const [f, [x, z]] of wings.entries()) {
   if (f) wall(0, -16, 45, 1)
   for (const sign of [-1, 1]) {
     wall(22 * sign, 0, 1, 32)
-    if (f) wall(sign * 12.7, 16, 18.6, 1)
+    if (f) wall((sign * (22 + halfWidth)) / 2, 16, 22 - halfWidth, 1)
     for (const a of [6, 14]) {
       wall(sign * a, f ? -13.5 : -12, 0.72, f ? 5 : 8)
       wall(sign * a, -2.82, 0.72, 2.36)
@@ -37,7 +40,7 @@ for (const [f, [x, z]] of wings.entries()) {
       wall(a, 16, w, 1)
 }
 // Stair stringers also prevent entering the flight sideways.
-export const rails = [-3.4, 3.4].map((x) => [x, -11, 0.36, 10])
+export const rails = [-halfWidth, halfWidth].map((x) => [x, (bottom + top) / 2, 0.36, bottom - top])
 export const furniture = [
   [
     ['sofa', -4.65, -3.93, 1.7, 5.2, Math.PI / 2],
@@ -46,8 +49,8 @@ export const furniture = [
     ['bench', -3.8, 11, 1.25, 4.3, 1.57],
     ['shelf', 5.04, 13.66, 1, 4.1],
     ['chair', 3.04, 12.03, 1.4, 1.4, 2.24],
-    ['planter', -4.61, -12.07, 1.78, 6.66],
-    ['planter', 4.61, -12.07, 1.78, 6.66],
+    ['planter', -4.12, -13, 2.38, 5.25],
+    ['planter', 4.12, -13, 2.38, 5.25],
     ['kitchen', -10, -15.04, 7.28, 1.92],
     ['sinkRun', -7.21, -12.43, 1.7, 3.3],
     ['island', -10, -7, 4.16, 1.5],
@@ -276,6 +279,6 @@ export function walk(p, dx, dz, dt) {
       z = p.z + (dz * dt) / count
     if (clear(x, p.z, p.f)) p.x = x
     if (clear(p.x, z, p.f)) p.z = z
-    p.f = Number(p.z <= -11)
+    p.f = Number(elevation(p.x, p.z) >= height / 2)
   }
 }

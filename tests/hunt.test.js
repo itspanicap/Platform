@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { huntMatch, CAPACITY, STEP } from '../server/hunt.js'
-import { elevation, clear, walk, inReach, distance, props } from '../server/villa.js'
+import { stairs, slope, elevation, clear, walk, inReach, distance, props } from '../server/villa.js'
 
 function tick(match, seconds) {
   for (let i = 0; i < Math.round(seconds / STEP); i++) match.step()
@@ -20,10 +20,10 @@ test('stairs connect both wings continuously and the yard is open', () => {
       const before = p.z
       walk(p, 0, sign, 1)
       assert.ok(Math.abs(p.z - before - sign) < 1e-6)
-      assert.ok(Math.abs(elevation(p.x, p.z) - elevation(p.x, before)) <= 0.500001)
+      assert.ok(Math.abs(elevation(p.x, p.z) - elevation(p.x, before)) <= slope + 1e-6)
     }
     assert.equal(p.f, Number(sign === -1))
-    assert.equal(elevation(p.x, p.z), p.f * 4)
+    assert.equal(elevation(p.x, p.z), p.f * stairs.height)
   }
   walk(p, 0, 19, 1)
   assert.ok(p.z > 19)
@@ -31,13 +31,15 @@ test('stairs connect both wings continuously and the yard is open', () => {
 })
 
 test('rails prevent sideways climbs and hits across the flight', () => {
-  const p = { x: 0, z: -10, f: 0 }
+  const p = { x: 0, z: -13, f: 0 }
   walk(p, 8, 0, 1)
   assert.ok(p.x < 3)
-  assert.equal(elevation(p.x, p.z), 1.6)
+  assert.equal(elevation(p.x, p.z), stairs.height / 2)
   assert.equal(elevation(4, p.z), 0)
-  assert.equal(inReach(p, { x: 4, z: -10 }, 2.25), false)
+  assert.equal(inReach(p, { x: 3.5, z: -13 }, 2.25), false)
   assert.ok(!clear(9, -16))
+  assert.ok(clear(3, -9))
+  assert.equal(elevation(0, -9), 0)
 })
 
 test('bot paths reach every disguise in the villa and garden', () => {

@@ -3,7 +3,7 @@ import * as T from 'three'
 import { collection } from '../collection/pack.js'
 import { addContactShadow } from '../collection/finish.js'
 import { toonSun } from '../shadows.js'
-import { props, walls, furniture, wings, stairCount } from '../../server/villa.js'
+import { props, walls, furniture, wings, stairs, slope } from '../../server/villa.js'
 import {
   bake,
   group,
@@ -170,109 +170,77 @@ export function buildVilla(scene) {
   box(garden, white, 0, 0.67, 34, 44, 1.4, 0.5, 0.13)
   let updateWater
   const steps = group(scene)
-  // Each oak tread carries the runner over its nose and down the riser.
-  const runner = 0x136878,
-    brass = 0xf5bd69
-  const depth = 10 / stairCount,
-    rise = 4 / stairCount
-  for (let i = 0; i < stairCount; i++) {
-    const z = -6 - (i + 0.5) * depth,
-      y = rise * (i + 1),
-      front = z + depth / 2
-    const width = i === 0 ? 7.46 : i === 1 ? 7.12 : 6.84
-    box(steps, 0x84462c, 0, (y - 0.18) / 2, z, width - 0.14, y - 0.16, depth)
+  const { height, top, bottom, count, halfWidth } = stairs
+  const run = bottom - top,
+    depth = run / count,
+    rise = height / count
+  for (let i = 0; i < count; i++) {
+    const z = bottom - (i + 0.5) * depth,
+      y = rise * (i + 1)
+    const width = halfWidth * 2 + (i === 0 ? 0.52 : i === 1 ? 0.26 : 0)
+    box(steps, 0x985333, 0, (y - 0.14) / 2, z, width - 0.08, y - 0.14, depth)
     box(
       steps,
-      [0xd48e51, 0xe7a25e, 0xd99754, 0xe4a869][i % 4],
+      [0xe0a065, 0xe5a86d, 0xda985b, 0xe4a769][i % 4],
       0,
-      y - 0.095,
+      y - 0.078,
       z,
       width,
-      0.19,
-      depth + 0.065,
-      0.072,
+      0.156,
+      depth + 0.045,
+      0.055,
     )
-    for (const side of [-1, 1]) {
-      box(steps, 0xffdb8b, side * 2.52, y - 0.203, front + 0.004, 1.52, 0.05, 0.024)
-      for (let j = 0; j < 7; j++) {
-        const phase = i * 19 + j * 3.84 + side
-        box(
-          steps,
-          j % 2 ? 0xc88047 : 0xf0b572,
-          side * (2.44 + 0.39 * Math.sin(phase)),
-          y + 0.001,
-          z - depth * 0.37 + j * 0.102,
-          0.48 + 0.34 * Math.cos(phase),
-          0.003,
-          0.014,
-        )
-      }
-    }
-    const strip = (x, width, c, top) => {
-      box(steps, c, x, y + top - 0.018, z + 0.018, width, 0.038, depth + 0.034, 0.012)
+    for (let j = 0; j < 10; j++) {
+      const phase = i * 29 + j * 8.21
       box(
         steps,
-        c === runner ? 0x093c53 : c,
-        x,
-        y - rise / 2,
-        front + top + 0.007,
-        width,
-        rise + 0.018,
-        0.025,
-        0.009,
+        j % 2 ? 0xca854e : 0xf1ba80,
+        1.81 * Math.sin(phase),
+        y + 0.001,
+        z + depth * (j - 4.5) * 0.09,
+        0.92 + 0.43 * Math.cos(phase),
+        0.002,
+        0.012,
       )
     }
-    strip(0, 3.54, runner, 0.026)
-    box(steps, 0x378891, 0, y + 0.03, front - 0.012, 2.84, 0.008, 0.047)
-    for (const side of [-1, 1]) {
-      strip(side * 1.592, 0.074, brass, 0.036)
-      strip(side * 1.444, 0.032, 0xffe6a8, 0.036)
-      box(steps, 0x2a8791, side * 1.2, y + 0.029, z, 0.136, 0.01, 0.136).rotation.y = Math.PI / 4
-    }
   }
-  const glass = new T.MeshBasicMaterial({
-    color: 0x9fe5f8,
-    transparent: true,
-    opacity: 0.32,
-    depthWrite: false,
-  })
   for (const side of [-1, 1]) {
-    const x = side * 3.4
-    const panel = new T.Mesh(new T.BoxGeometry(0.083, 0.78, 10.48), glass)
-    panel.position.set(x, 2.77, -11)
-    panel.rotation.x = Math.atan(0.4)
-    scene.add(panel)
-    for (let i = 0; i <= 4; i++) {
-      const y = i,
-        z = -6 - i * 2.5
-      box(steps, navy, x, y + 0.62, z, 0.107, 1.24, 0.14, 0.026)
-      box(steps, brass, x, y + 0.32, z, 0.185, 0.15, 0.2, 0.025)
-      if (i === 0 || i === 4) {
-        box(steps, navy, x, y + 0.58, z, 0.38, 1.15, 0.38, 0.064)
-        box(steps, oak, x, y + 0.56, z, 0.405, 0.77, 0.405, 0.065)
-        box(steps, brass, x, y + 1.16, z, 0.46, 0.085, 0.46, 0.036)
-        box(steps, 0xffedb5, x, y + 1.38, z, 0.36, 0.38, 0.36, 0.078)
-        box(steps, navy, x, y + 1.61, z, 0.44, 0.087, 0.44, 0.038)
-      }
+    const x = side * halfWidth
+    for (let i = 0; i <= 3; i++) {
+      const t = i / 3
+      box(steps, navy, x, t * height + 0.5, bottom - t * run, 0.105, 1.08, 0.105)
     }
-    for (const [y, w, h, color] of [
-      [3.26, 0.295, 0.185, 0x9e532f],
-      [3.14, 0.21, 0.076, brass],
-      [2.43, 0.17, 0.1, navy],
-      [2.16, 0.33, 0.365, 0x914726],
-    ]) {
-      box(steps, color, x, y, -11, w, h, 10.81, 0.036).rotation.x = Math.atan(0.4)
-    }
+    box(
+      steps,
+      0x995431,
+      x,
+      height / 2 + 1.06,
+      (top + bottom) / 2,
+      0.23,
+      0.15,
+      Math.hypot(run, height) + 0.18,
+      0.042,
+    ).rotation.x = Math.atan(slope)
     // Wood battens frame the opening and continue the stair finish onto the landing.
-    for (let j = 0; j < 9; j++)
-      box(steps, j % 2 ? oak : 0xbc7747, side * (3.64 + j * 0.236), 2, -15.93, 0.15, 4, 0.17, 0.024)
-    box(steps, navy, side * 4.65, 2.23, -15.76, 0.29, 1.78, 0.18, 0.055)
-    box(steps, 0xffe2a2, side * 4.65, 2.23, -15.66, 0.16, 1.56, 0.06, 0.028)
+    for (let j = 0; j < 12; j++)
+      box(
+        steps,
+        j % 2 ? oak : 0xbc7747,
+        side * (halfWidth + 0.18 + j * 0.236),
+        height / 2,
+        -15.93,
+        0.15,
+        height,
+        0.17,
+        0.024,
+      )
+    box(steps, navy, side * 4.12, 2.23, -15.76, 0.29, 1.78, 0.18, 0.055)
+    box(steps, 0xffe2a2, side * 4.12, 2.23, -15.66, 0.16, 1.56, 0.06, 0.028)
   }
   bake(steps)
   for (const [f, [cx, cz]] of wings.entries()) {
     const level = group(scene)
-    level.position.y = f * 4
+    level.position.y = f * height
     const floor = new T.Mesh(
       new T.PlaneGeometry(44, f ? 32 : 50),
       new T.MeshBasicMaterial({ map: floorMap(f) }),
@@ -285,17 +253,17 @@ export function buildVilla(scene) {
       wallShell(
         walls.filter((r) => r[4] === f),
         viewer,
-        f * 4,
+        f * height,
       ),
     )
     for (const [name, x, z, , , yaw] of furniture[f]) {
       const unit = group(level, x, z, yaw)
       if (name === 'planter') {
-        box(unit, white, 0, 0.32, 0, 1.78, 0.68, 6.66, 0.14)
-        box(unit, 0x634032, 0, 0.67, 0, 1.52, 0.06, 6.4, 0.03)
-        for (let j = 0; j < 7; j++) {
-          const z = j * 0.85 - 2.57,
-            x = 0.24 * Math.sin(j * 12.64 + z),
+        box(unit, white, 0, 0.32, 0, 2.38, 0.68, 5.25, 0.14)
+        box(unit, 0x634032, 0, 0.67, 0, 2.12, 0.06, 4.99, 0.03)
+        for (let j = 0; j < 5; j++) {
+          const z = j * 0.92 - 1.84,
+            x = 0.45 * Math.cos(j * 2.45),
             size = 0.46 + 0.24 * Math.cos(j * 3.75)
           for (let k = 0; k < 9; k++) {
             const a = k * 2.4 + j

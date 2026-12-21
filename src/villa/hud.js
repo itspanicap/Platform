@@ -1,5 +1,5 @@
 import { t } from '../i18n.js'
-import { walls, onStairs } from '../../server/villa.js'
+import { walls, onStairs, stairs } from '../../server/villa.js'
 import './hud.css'
 
 const notes = {
@@ -38,22 +38,29 @@ export function huntHud(action) {
   swap.onclick = () => action('swap')
   power.onclick = () => action('power')
   use.onclick = () => action('use')
+  // Paint static walls once. Only the player and radar blips move.
+  const plan = map.firstChild.cloneNode()
+  const bg = plan.getContext('2d')
+  bg.setTransform(4, 0, 0, 4, 100, 201)
+  bg.fillStyle = '#618c59'
+  bg.fillRect(-22, 16, 44, 18)
+  bg.fillStyle = '#00dbff'
+  bg.fillRect(-5.5, 21.5, 13, 9)
+  bg.fillStyle = '#79718f'
+  bg.fillRect(-22, -16, 44, 32)
+  bg.fillRect(-22, -48, 44, 32)
+  bg.fillStyle = '#fff'
+  for (const [x, z, w, d] of walls)
+    bg.fillRect(x - w / 2, z - d / 2, Math.max(w, 0.65), Math.max(d, 0.65))
+  bg.fillStyle = '#ffcb28'
+  for (let i = stairs.top; i < stairs.bottom; i += 1.5)
+    bg.fillRect(-stairs.halfWidth, i, 2 * stairs.halfWidth, 1.12)
   const ctx = map.firstChild.getContext('2d')
   function drawMap(me, scan, tick) {
+    ctx.resetTransform()
+    ctx.clearRect(0, 0, plan.width, plan.height)
+    ctx.drawImage(plan, 0, 0)
     ctx.setTransform(4, 0, 0, 4, 100, 201)
-    ctx.clearRect(-25, -51, 51, 89)
-    ctx.fillStyle = '#618c59'
-    ctx.fillRect(-22, 16, 44, 18)
-    ctx.fillStyle = '#00dbff'
-    ctx.fillRect(-5.5, 21.5, 13, 9)
-    ctx.fillStyle = '#79718f'
-    ctx.fillRect(-22, -16, 44, 32)
-    ctx.fillRect(-22, -48, 44, 32)
-    ctx.fillStyle = '#fff'
-    for (const [x, z, w, d] of walls)
-      ctx.fillRect(x - w / 2, z - d / 2, Math.max(w, 0.65), Math.max(d, 0.65))
-    ctx.fillStyle = '#ffcb28'
-    for (let i = -16; i < -6; i += 1.5) ctx.fillRect(-3.4, i, 6.8, 1.12)
     function dot(x, z, r, c) {
       ctx.fillStyle = c
       ctx.beginPath()

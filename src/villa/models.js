@@ -12,6 +12,7 @@ export const navy = 0x293153,
 const finishes = new Map(),
   palette = new Map()
 const ball = new T.SphereGeometry(1, 20, 14)
+const smallOval = new T.SphereGeometry(1, 12, 8)
 export function group(parent, x = 0, z = 0, yaw = 0) {
   const g = new T.Group()
   if (parent) parent.add(g)
@@ -35,7 +36,7 @@ export function box(g, c, x, y, z, w, h, d, r = 0) {
   return part(g, r ? new RoundedBoxGeometry(w, h, d, 2, r) : new T.BoxGeometry(w, h, d), c, x, y, z)
 }
 export function oval(g, c, x, y, z, w, h = w, d = w) {
-  const m = part(g, ball, c, x, y, z)
+  const m = part(g, Math.max(w, d) < 0.25 ? smallOval : ball, c, x, y, z)
   m.scale.set(w, h, d)
   return m
 }
@@ -490,7 +491,7 @@ export function poolSurface(scene, x, z) {
   }
   bake(ring)
   const gleams = new T.InstancedMesh(
-    ball,
+    smallOval,
     new T.MeshBasicMaterial({ color: 0xabf9ff, transparent: true, opacity: 0.61 }),
     72,
   )

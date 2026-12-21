@@ -11,7 +11,7 @@ import { buildVilla } from './villa/scene.js'
 import { huntHud } from './villa/hud.js'
 import { huntMatch, RANGE, STEP } from '../server/hunt.js'
 import { equip, particles } from './villa/club.js'
-import { stairCount, onStairs, elevation, props, inReach, distance } from '../server/villa.js'
+import { stairs, slope, onStairs, elevation, props, inReach, distance } from '../server/villa.js'
 
 const game = document.querySelector('#game')
 const scene = new T.Scene()
@@ -177,16 +177,16 @@ function animate(p, me, dt, reset) {
   // Blend across each nosing while the camera follows the continuous slope.
   let lift = elevation(x, z)
   if (onStairs(x, z)) {
-    const rise = 4 / stairCount
+    const rise = stairs.height / stairs.count
     const step = lift / rise
     const edge = Math.round(step)
-    const blend = T.MathUtils.smoothstep(step - edge, -0.29, 0.21)
-    lift = Math.min(4, (edge + blend) * rise) + 0.026
+    const blend = T.MathUtils.smoothstep(step - edge, edge === 0 ? 0 : -0.39, 0.35)
+    lift = Math.min(stairs.height, (edge + blend) * rise)
   }
   pos.set(x, height + lift, z)
   if (chibi) {
     a.shadow.position.y += lift
-    a.shadow.rotation.x = onStairs(x, z) ? Math.atan(0.4) : 0
+    a.shadow.rotation.x = onStairs(x, z) ? Math.atan(slope) : 0
   }
 }
 function receive(next) {
@@ -250,10 +250,11 @@ function render(dt) {
   const pos = actors.get(self).object.position
   marker.position.set(
     pos.x,
-    (onStairs(pos.x, pos.z) ? 4 / stairCount + 0.07 : 0.036) + elevation(pos.x, pos.z),
+    (onStairs(pos.x, pos.z) ? stairs.height / stairs.count + 0.07 : 0.036) +
+      elevation(pos.x, pos.z),
     pos.z,
   )
-  marker.rotation.x = onStairs(pos.x, pos.z) ? Math.atan(0.4) : 0
+  marker.rotation.x = onStairs(pos.x, pos.z) ? Math.atan(slope) : 0
   const near =
     me.kind &&
     props[me.f]
@@ -290,7 +291,7 @@ function render(dt) {
   lastRound = state.round
   const pitch = 0.675 + zoom * 0.225
   viewer.copy(pos)
-  updateWater(elapsed)
+  if (cameraZ > 0) updateWater(elapsed)
   fx.update(dt)
   const base = elevation(cameraX, cameraZ) + 0.68
   const d = (10.4 + zoom * 4.65) * Math.max(1, (1.52 / camera.aspect) ** 0.58)
