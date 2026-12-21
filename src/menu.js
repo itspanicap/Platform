@@ -20,7 +20,7 @@ import {
   catBadge,
   isVerified,
   onDisconnect,
-  onlineLabel,
+  onlineLabels,
   refreshSessionText,
   sendName,
   validateName,
@@ -91,7 +91,15 @@ document.addEventListener('dragstart', (e) => {
   if (!e.target.closest('input')) e.preventDefault()
 })
 $('#mute').innerHTML = icon('sound') + icon('mute')
-const games = [['Lake Park']]
+const games = [['Lake Park', 'lake.png'], ['Prop Hunt', 'hunt.webp']]
+const inVilla = () => new URLSearchParams(location.search).get('game') === 'hunt'
+const practice = () => inVilla() && new URLSearchParams(location.search).has('solo')
+function startGame() {
+  return moduleGame.setPlaying(true, {
+    silentConnect: true,
+    solo: connection !== 'ready' || practice(),
+  })
+}
 const liked = new Set(JSON.parse(localStorage.getItem('deck-stars') || '[]'))
 const catalog = $('#catalog'),
   grid = $('#grid'),
@@ -108,10 +116,10 @@ let onlineTimer
 function refreshOnlineCounts() {
   const badges = grid.querySelectorAll('article small')
   if (!badges.length) return
-  onlineLabel()
-    .catch(() => t('Нет связи'))
-    .then((label) => {
-      for (const el of badges) el.textContent = label
+  onlineLabels()
+    .catch(() => [t('Нет связи'), t('С ботами')])
+    .then((labels) => {
+      for (const el of badges) el.textContent = labels[el.closest('article').dataset.idx]
     })
 }
 function flipReorder(container, orderedNodes) {
@@ -207,12 +215,12 @@ function render() {
     .map((_, i) => i)
     .sort((a, b) => Number(liked.has(b)) - Number(liked.has(a)) || a - b)
   order.forEach((i) => {
-    const [title] = games[i]
+    const [title, cover] = games[i]
     const card = document.createElement('article')
     card.dataset.idx = String(i)
     card.classList.toggle('pinned', liked.has(i))
     card.style.setProperty('--delay', grid.childElementCount * 55 + 'ms')
-    card.innerHTML = `<button tabindex="-1" class="game"><div class="cover"><span class="art" style="background-image:url(./lake.png)"></span>${icon('play')}</div><strong>${title}</strong><small>…</small></button><button tabindex="-1" class="like" aria-label="${t('В избранное')} — ${title}" aria-pressed="${liked.has(i)}">${icon('heart')}</button>`
+    card.innerHTML = `<button tabindex="-1" class="game"><div class="cover"><span class="art" style="background-image:url(./${cover})"></span>${icon('play')}</div><strong>${title}</strong><small>…</small></button><button tabindex="-1" class="like" aria-label="${t('В избранное')} — ${title}" aria-pressed="${liked.has(i)}">${icon('heart')}</button>`
     const button = card.firstElementChild
     let pressedAt = null
     button.onpointerdown = (e) => {
@@ -221,7 +229,7 @@ function render() {
     button.onclick = (e) => {
       if (e.detail && pressedAt !== null && e.timeStamp - pressedAt >= 500)
         return
-      go('play')
+      go('play', i === 1)
     }
     card.lastChild.onclick = () => {
       if (liked.has(i)) liked.delete(i)
@@ -244,11 +252,15 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms))
 let route = '',
   moduleGame,
   transition = 0
-function go(next) {
+function go(next, hunt = false, solo = false) {
   if (next === route) return
   const url = new URL(location.href)
   url.searchParams.delete('v')
   if (next !== 'play') url.searchParams.delete('room')
+  if (hunt) url.searchParams.set('game', 'hunt')
+  else url.searchParams.delete('game')
+  if (solo) url.searchParams.set('solo', '1')
+  else url.searchParams.delete('solo')
   history.pushState(
     { from: route },
     '',
@@ -276,8 +288,9 @@ addEventListener('vite:preloadError', (e) => {
   safeReload(route === 'play' ? 'play' : '')
 })
 async function loadGameModule() {
+  const load = inVilla() ? () => import('./hunt.js') : () => import('./lake.js')
   try {
-    return await import('./lake.js')
+    return await load()
   } catch (err) {
     try {
       const res = await fetch(location.pathname, { cache: 'no-store' })
@@ -287,7 +300,7 @@ async function loadGameModule() {
     }
     await delay(250)
     try {
-      return await import('./lake.js')
+      return await load()
     } catch {
       throw err
     }
@@ -303,12 +316,14 @@ async function navigate(next) {
   shop.cancel()
   closeProfile(false)
   if (next === 'play' || previous === 'play') {
-    if (next === 'play') uiAudio.playEnter()
-    else uiAudio.playExit()
+    if (next === 'play') {
+      $('.load-bg').src = './' + games[inVilla() ? 1 : 0][1]
+      uiAudio.playEnter()
+    } else uiAudio.playExit()
     document.body.classList.add('loading')
     lobby.inert = game.inert = true
     // A direct #play URL starts before the first account session exists.
-    const syncBeforePlay = next !== 'play' ? null
+    const syncBeforePlay = next !== 'play' || practice() ? null
       : connection === 'pending' ? initialLink.then(() => connection === 'ready')
       : account.refreshSave({ force: true })
     await delay(380)
@@ -320,7 +335,7 @@ async function navigate(next) {
           syncBeforePlay,
         ])
         if (ticket !== transition) return
-        if (previous !== 'play' &&
+        if (!inVilla() && previous !== 'play' &&
             (synced === false || connection === 'lost')) {
           route = previous
           history.replaceState(null, '', location.pathname + location.search + (previous ? '#' + previous : ''))
@@ -333,7 +348,7 @@ async function navigate(next) {
         if (!moduleGame || ticket !== transition) return
         game.hidden = false
         lobby.hidden = true
-        const ready = moduleGame.setPlaying(true, { silentConnect: true })
+        const ready = startGame()
         await Promise.all([delay(350), ready])
       } else {
         moduleGame?.setPlaying(false)
@@ -1038,7 +1053,7 @@ function showPanel(mode, switching = false) {
   const reward = mode === 'reward'
   const disconnected = mode === 'disconnected'
   $('#pauseSettings').hidden = !exit
-  social.room(exit)
+  social.room(exit && !game.classList.contains('solo'))
   $('#leave').hidden = !exit
   $('#disconnected').hidden = !disconnected
   $('#reward').hidden = !reward
@@ -1170,7 +1185,7 @@ $('#reconnect').onclick = async () => {
     return
   }
   await moduleGame.setPlaying(false)
-  const ready = moduleGame.setPlaying(true, { silentConnect: true })
+  const ready = startGame()
   await Promise.all([delay(350), ready])
   if (panel.hidden) lobby.inert = game.inert = false
   document.body.classList.remove('loading')
@@ -1468,6 +1483,7 @@ async function checkLink() {
   }
 }
 retryLink.onclick = checkLink
+$('#soloHunt').onclick = () => go('play', true, true)
 addEventListener('offline', () => setLink('lost'))
 addEventListener('online', checkLink)
 document.addEventListener('visibilitychange', checkLink)
@@ -1711,7 +1727,7 @@ function renderFriendsView() {
               '',
               u.pathname + u.search + u.hash,
             )
-            go('play')
+            go('play', f.game === 'Prop Hunt')
           }
           actions.append(joinBtn)
         }
@@ -1770,7 +1786,7 @@ function renderFriendsView() {
             '',
             u.pathname + u.search + u.hash,
           )
-          go('play')
+          go('play', f.game === 'Prop Hunt')
         }
       } else if (joinBtn) {
         joinBtn.remove()

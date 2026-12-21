@@ -210,6 +210,8 @@ async function main() {
               await execRemote(conn, `mkdir -p ${relDir}`)
               for (const file of [
                 'worker.js',
+                'villa.js',
+                'hunt.js',
                 'friends.js',
                 'moderation.js',
                 'db.js',

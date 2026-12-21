@@ -1,6 +1,6 @@
 import { setUpMarket } from './collection/park.js'
 import { jumpMotion } from './jump.js'
-import { sound } from './sound.js'
+import { canvas, world, speech, audio, sdk, renderer, input } from './game-runtime.js'
 import { playerShadow, moveShadow, petals, landscape } from './spring.js'
 import { toonSun } from './shadows.js'
 import * as T from 'three'
@@ -10,27 +10,11 @@ import { readOutfit, watchOutfit } from './wardrobe.js'
 import { createChibi } from './chibi.js'
 import { decorate, trees } from './scenery.js'
 import { effects } from './effects.js'
-import { controls } from './controls.js'
-import { platform } from './platform.js'
 import { viewport } from './display.js'
 import { encodePose, TICK_HZ } from './protocol.js'
 import { catBadge, connectLake, disconnectLake, reconnectLake, sendPose } from './net.js'
 import { pushSpeechBubble } from './chat.js'
 
-import './game.css'
-
-const canvas = document.querySelector('#world canvas')
-const world = document.querySelector('#world')
-const speech = document.querySelector('#speech')
-const audio = sound(canvas)
-const sdk = platform(audio.enable)
-
-const renderer = new T.WebGLRenderer({
-  canvas,
-  alpha: false,
-  antialias: true,
-  powerPreference: 'high-performance',
-})
 const scene = new T.Scene()
 // The scene root stays at identity. Updating it would force every static child to refresh.
 scene.matrixAutoUpdate = false
@@ -79,7 +63,6 @@ scene.add(hero.body)
 
 const shadow = playerShadow(scene, hero.body)
 const fx = effects(scene)
-const input = controls(canvas)
 const jump = jumpMotion()
 const obstacles = trees.map(([tx, tz, s]) => [tx, tz, 0.52 * s + 0.24])
 const updateMarket = setUpMarket(scene, obstacles)
@@ -479,8 +462,7 @@ function resize() {
   renderer.setSize(w, h, false)
   if (running) render()
 }
-resize()
-addEventListener('resize', resize)
+addEventListener('resize', () => { if (running) resize() })
 
 const CAM_MAX_PITCH = Math.atan2(0.74, 0.673)
 const CAM_MIN_PITCH = 0.4

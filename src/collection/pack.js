@@ -4,7 +4,7 @@ import { surface } from './finish.js'
 
 // Bake rigid, opaque parts into the local frame of their nearest animated
 // joint. Retain shared indices, normal transforms and the original finishes.
-function batch(root, joints, deforming, palette) {
+export function batch(root, joints, deforming, palette) {
   const inverse = root.matrixWorld.clone().invert()
   const groups = new Map()
   const collect = (node) => {
@@ -14,6 +14,7 @@ function batch(root, joints, deforming, palette) {
       node.isMesh &&
       node.geometry !== deforming &&
       mat.userData?.finish != null &&
+      !mat.vertexColors &&
       (!mat.map || node.geometry.attributes.uv) &&
       !mat.transparent &&
       node.matrixWorld.determinant() > 0

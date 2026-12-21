@@ -2741,7 +2741,8 @@ nav,
   color: #bbbcc4;
   font-weight: 700;
 }
-#retryLink {
+#soloHunt { margin-top: .55em; }
+#soloHunt, #retryLink {
   border: 0;
   cursor: pointer;
   font: inherit;

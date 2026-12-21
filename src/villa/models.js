@@ -1,0 +1,345 @@
+import * as T from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { surface } from '../collection/finish.js'
+import { batch } from '../collection/pack.js'
+
+export const navy = 0x293153,
+  white = 0xfff9ec,
+  oak = 0xd49361,
+  aqua = 0x44e6e5,
+  pink = 0xff5d81,
+  gold = 0xffb526
+const finishes = new Map(),
+  palette = new Map()
+const ball = new T.SphereGeometry(1, 20, 14)
+export function group(parent, x = 0, z = 0, yaw = 0) {
+  const g = new T.Group()
+  if (parent) parent.add(g)
+  g.position.set(x, 0, z)
+  g.rotation.y = yaw
+  return g
+}
+export function bake(g) {
+  g.updateMatrixWorld(true)
+  batch(g, new Set(), null, palette)
+  return g
+}
+function part(g, geo, c, x, y, z) {
+  if (!finishes.has(c)) finishes.set(c, surface({ color: c }))
+  const m = new T.Mesh(geo, finishes.get(c))
+  g.add(m)
+  m.position.set(x, y, z)
+  return m
+}
+export function box(g, c, x, y, z, w, h, d, r = 0) {
+  return part(g, r ? new RoundedBoxGeometry(w, h, d, 2, r) : new T.BoxGeometry(w, h, d), c, x, y, z)
+}
+export function oval(g, c, x, y, z, w, h = w, d = w) {
+  const m = part(g, ball, c, x, y, z)
+  m.scale.set(w, h, d)
+  return m
+}
+export function tube(g, c, x, y, z, r, h, bottom = r) {
+  return part(g, new T.CylinderGeometry(r, bottom, h, 28), c, x, y, z)
+}
+
+export function disguise(kind) {
+  const g = group()
+  switch (kind) {
+    case 'plant':
+      tube(g, white, 0, 0.37, 0, 0.44, 0.7, 0.33)
+      tube(g, navy, 0, 0.71, 0, 0.37, 0.025)
+      tube(g, 0xe68c47, 0, 0.16, 0, 0.365, 0.075)
+      for (let i = 0; i < 15; i++) {
+        const a = i * 2.4,
+          r = i < 9 ? 0.36 : 0.17
+        const leaf = oval(
+          g,
+          [0x21aa78, 0x68d644, 0x99de39, 0x1e9958][i % 4],
+          r * Math.sin(a),
+          1.08 + i * 0.033,
+          r * Math.cos(a),
+          0.18,
+          0.52,
+          0.11,
+        )
+        leaf.rotation.set(i < 9 ? 1 : 0.42, a, 0, 'YXZ')
+      }
+      break
+    case 'speaker':
+      box(g, navy, 0, 0.72, 0, 0.82, 1.44, 0.72, 0.1)
+      for (const [y, r] of [
+        [0.5, 0.32],
+        [1.11, 0.21],
+      ]) {
+        for (const [i, c] of [0x11112b, aqua, 0x47436b, navy].entries())
+          tube(g, c, 0, y, 0.36 + i * 0.026, r * [1, 0.88, 0.77, 0.39][i], 0.048).rotation.x =
+            Math.PI / 2
+      }
+      box(g, aqua, 0, 1.442, 0, 0.32, 0.025, 0.05)
+      break
+    case 'pouf':
+      tube(g, 0xb04650, 0, 0.17, 0, 0.54, 0.27, 0.48)
+      tube(g, pink, 0, 0.4, 0, 0.57, 0.45, 0.54)
+      tube(g, 0xffac87, 0, 0.57, 0, 0.576, 0.035)
+      oval(g, 0xff7580, 0, 0.61, 0, 0.566, 0.14, 0.566)
+      tube(g, 0xe33c63, 0, 0.75, 0, 0.067, 0.02)
+      break
+    case 'light':
+      tube(g, navy, 0, 0.06, 0, 0.34, 0.12, 0.4)
+      tube(g, oak, 0, 0.92, 0, 0.06, 1.78)
+      tube(g, gold, 0, 1.61, 0, 0.38, 0.53, 0.55)
+      tube(g, 0xffef9c, 0, 1.89, 0, 0.36, 0.04)
+      oval(g, white, 0, 1.88, 0, 0.17)
+      break
+    case 'parcel':
+      box(g, 0xe09b55, 0, 0.43, 0, 1, 0.86, 0.87, 0.04)
+      box(g, 0xffbb60, 0, 0.8, 0, 1.045, 0.22, 0.92, 0.035)
+      box(g, 0xffe6a4, 0, 0.79, 0, 0.21, 0.25, 0.93)
+      box(g, white, 0.21, 0.285, 0.437, 0.34, 0.21, 0.02)
+      for (let i = 0; i < 6; i++) box(g, navy, 0.1 + 0.04 * i, 0.285, 0.453, 0.02, 0.135, 0.01)
+      break
+    case 'case':
+      box(g, navy, 0, 1.38, 0, 0.53, 0.56, 0.07, 0.03)
+      box(g, white, 0, 1.42, 0, 0.4, 0.34, 0.09)
+      box(g, 0x8867ec, 0, 0.73, 0, 0.99, 1.26, 0.57, 0.13)
+      for (let i = -2; i <= 2; i++)
+        box(g, 0x9f87fe, i * 0.158, 0.73, 0.279, 0.08, 0.92, 0.067, 0.033)
+      for (const x of [-0.32, 0.32]) oval(g, navy, x, 0.1, 0, 0.1)
+      box(g, gold, 0.3, 1.12, 0.33, 0.2, 0.26, 0.04, 0.025).rotation.z = -0.25
+      break
+    case 'vacuum':
+      tube(g, navy, 0, 0.13, 0, 0.55, 0.21)
+      tube(g, white, 0, 0.26, 0, 0.54, 0.1, 0.56)
+      tube(g, navy, 0, 0.35, -0.18, 0.17, 0.1)
+      tube(g, aqua, 0, 0.403, -0.18, 0.11, 0.016)
+      box(g, 0x10bfaf, 0, 0.317, 0.285, 0.23, 0.02, 0.06)
+      break
+    case 'stool':
+      tube(g, navy, 0, 0.06, 0, 0.38, 0.095, 0.46)
+      tube(g, navy, 0, 0.42, 0, 0.087, 0.73)
+      tube(g, oak, 0, 0.79, 0, 0.49, 0.11, 0.43)
+      oval(g, 0x33c6bb, 0, 0.88, 0, 0.49, 0.16, 0.49)
+      break
+    case 'ball':
+      for (let i = 0; i < 8; i++) {
+        const section = part(
+          g,
+          new T.SphereGeometry(0.48, 6, 16, (i * Math.PI) / 4, Math.PI / 4),
+          i % 2 ? white : [0xfc4758, 0x14b8fb, gold, 0x2dc79c][i / 2],
+          0,
+          0.48,
+          0,
+        )
+        section.rotation.z = -0.53
+      }
+      oval(g, white, 0.24, 0.89, 0, 0.085)
+      break
+  }
+  return bake(g)
+}
+
+function legs(g, w, d, h) {
+  for (const x of [-w, w]) for (const z of [-d, d]) box(g, navy, x, h / 2, z, 0.135, h, 0.135)
+}
+export function furnish(g, name, f, place) {
+  const tint = f ? 0x9372ff : 0x16bfb5
+  switch (name) {
+    case 'sofa':
+      box(g, navy, 0, 0.18, 0, 4.93, 0.31, 1.39, 0.12)
+      box(g, tint, 0, 0.4, 0, 5.25, 0.42, 1.62, 0.16)
+      for (let i = -1; i <= 1; i++) {
+        box(g, tint, i * 1.43, 1.04, -0.56, 1.42, 1.28, 0.6, 0.18).rotation.x = -0.14
+        box(g, f ? 0xb39aff : 0x54d8cb, i * 1.43, 0.68, 0.18, 1.41, 0.4, 1.29, 0.135)
+      }
+      for (const s of [-1, 1]) {
+        box(g, tint, s * 2.37, 0.78, 0, 0.5, 0.82, 1.68, 0.17)
+        box(g, s < 0 ? gold : pink, s * 1.68, 1.13, 0.14, 0.83, 0.78, 0.34, 0.16).rotation.set(
+          -0.37,
+          0.18 * s,
+          -0.26 * s,
+        )
+        box(g, white, s * 1.07, 1.05, 0.23, 0.64, 0.59, 0.26, 0.12).rotation.set(
+          -0.25,
+          -0.2 * s,
+          0.24 * s,
+        )
+      }
+      break
+    case 'coffee':
+      legs(g, 1, 0.38, 0.51)
+      box(g, oak, 0, 0.49, 0, 2.64, 0.18, 1.32, 0.09)
+      box(g, white, 0, 0.61, 0, 2.66, 0.14, 1.34, 0.07)
+      place(g, f ? 'waffles' : 'fruits', -0.48, 0.69, -0.03, 1.16)
+      place(g, 'iced', 0.77, 0.69, -0.17, 0.82)
+      place(g, 'espresso', 0.39, 0.69, 0.22, 0.85)
+      break
+    case 'bench':
+      legs(g, 1.9, 0.4, 0.58)
+      box(g, oak, 0, 0.52, 0, 4.45, 0.22, 1.1, 0.07)
+      for (let i = -1; i <= 1; i++) box(g, 0x3972ad, i * 1.39, 0.74, 0, 1.36, 0.3, 1.09, 0.1)
+      break
+    case 'media':
+      box(g, navy, 0, 0.46, 0, 6.6, 0.77, 1, 0.05)
+      for (let i = -2; i <= 2; i++) box(g, white, i * 1.29, 0.46, 0.51, 1.26, 0.67, 0.055, 0.025)
+      box(g, oak, 0, 0.875, 0, 6.7, 0.1, 1.07)
+      box(g, navy, 0, 2.23, -0.16, 4.33, 2.36, 0.17, 0.08)
+      box(g, 0x5246a0, 0, 2.23, -0.061, 4.12, 2.16, 0.04)
+      oval(g, 0xffb14d, 0.57, 2.46, 0, 0.73, 0.73, 0.04)
+      for (let i = 0; i < 8; i++)
+        box(
+          g,
+          [0x9567e7, 0xf58196, 0xffab77, 0x6944bf][i % 4],
+          0,
+          1.265 + i * 0.105,
+          0.05,
+          4.1,
+          0.106,
+          0.045,
+        )
+      place(g, 'pots', -2.69, 0.93, 0, 0.72)
+      place(g, 'gummy', 2.7, 0.93, 0, 1.03)
+      break
+    case 'kitchen':
+      place(g, 'kitchen', 0, 0, 0, 0.94)
+      for (const [key, x] of [
+        ['microwave', -1.22],
+        ['kettle', -2.4],
+        ['toaster', 1.22],
+        ['dishes', 2.38],
+      ])
+        place(g, key, x, 1.004, 0, 0.79)
+      break
+    case 'fridge':
+      place(g, 'fridge', 0, 0, 0, 1.15)
+      break
+    case 'island':
+      box(g, navy, 0, 0.67, 0, 3.8, 1.31, 1.22, 0.06)
+      for (let i = -11; i <= 11; i++) box(g, oak, i * 0.16, 0.67, 0.62, 0.11, 1.22, 0.06)
+      box(g, white, 0, 1.36, 0, 4.16, 0.16, 1.5, 0.06)
+      place(g, 'blender', -1.47, 1.45, 0, 1.22)
+      place(g, 'milkshake', -0.7, 1.45, 0.17)
+      place(g, 'iced', -0.28, 1.45, -0.04)
+      place(g, 'dango', 0.51, 1.51, 0.03)
+      place(g, 'caesar', 1.42, 1.45, 0.04, 1.17)
+      break
+    case 'dinner':
+      place(g, 'table', 0, 0, 0, 1.4)
+      place(g, 'pizza', -0.35, 1.3, 0, 0.98)
+      place(g, 'chips', 0.72, 1.3, 0.04, 0.66)
+      break
+    case 'pool':
+      box(g, white, 0, 0.07, 0, 6.25, 0.17, 5.14, 0.08)
+      box(g, 0x12c6eb, 0, 0.163, 0, 5.88, 0.028, 4.77)
+      for (let i = 0; i < 54; i++)
+        oval(
+          g,
+          i % 3 ? 0x72ebf8 : 0x12a6e2,
+          2.63 * Math.sin(i * 37),
+          0.18,
+          2.23 * Math.cos(11 * i),
+          0.08 + (i % 6) * 0.044,
+          0.009,
+          0.038,
+        )
+      for (let i = 0; i < 8; i++) {
+        const arc = new T.TorusGeometry(0.74, 0.215, 10, 9, Math.PI / 4)
+        const m = part(g, arc, i % 2 ? white : pink, 0.88, 0.28, -0.45)
+        m.rotation.set(-Math.PI / 2, 0, (i * Math.PI) / 4)
+      }
+      break
+    case 'lounger':
+      legs(g, 0.62, 1.45, 0.48)
+      box(g, oak, 0, 0.45, 0, 1.58, 0.22, 3.68, 0.1)
+      for (let i = 0; i < 10; i++)
+        box(
+          g,
+          i % 2 ? white : 0x2cbbe7,
+          0,
+          0.65 + (i < 4 ? (4 - i) * 0.15 : 0),
+          i * 0.353 - 1.55,
+          1.47,
+          0.17,
+          0.364,
+          0.04,
+        ).rotation.x = i < 4 ? 0.41 : 0
+      box(g, white, 0, 1.33, -1.27, 1.18, 0.29, 0.62, 0.13).rotation.x = 0.4
+      break
+    case 'bed':
+      box(g, oak, 0, 0.36, 0, 4.36, 0.61, 4.55, 0.14)
+      box(g, navy, 0, 1.02, -2.14, 4.51, 1.98, 0.24, 0.11)
+      box(g, white, 0, 0.81, 0.04, 4.27, 0.52, 4.29, 0.21)
+      for (const s of [-1, 1])
+        box(g, white, 0.99 * s, 1.25, -1.41, 1.73, 0.46, 1.04, 0.22).rotation.x = 0.14
+      box(g, 0x957cf2, 0, 1.02, 0.71, 4.44, 0.37, 3.1, 0.18)
+      box(g, 0xcac1ff, 0, 1.17, -0.55, 4.46, 0.21, 0.6, 0.1)
+      break
+    case 'desk':
+      legs(g, 2.51, 0.48, 1.22)
+      box(g, navy, 0, 1.2, 0, 5.63, 0.18, 1.45, 0.07)
+      box(g, aqua, 0, 1.21, 0.73, 5.44, 0.05, 0.04)
+      place(g, 'gadgets', -0.25, 1.31, 0, 1.44)
+      for (const s of [-1, 1]) {
+        box(g, navy, s * 2.27, 1.81, -0.24, 0.62, 1.07, 0.72, 0.07)
+        for (const y of [1.61, 2.02])
+          tube(g, s > 0 ? pink : aqua, s * 2.27, y, 0.135, 0.185, 0.05).rotation.x = Math.PI / 2
+      }
+      break
+    case 'chair':
+      tube(g, navy, 0, 0.08, 0, 0.66, 0.13)
+      tube(g, navy, 0, 0.49, 0, 0.125, 0.86)
+      box(g, 0x6763e4, 0, 0.9, 0, 1.39, 0.31, 1.25, 0.14)
+      box(g, navy, 0, 1.47, 0.55, 1.4, 1.54, 0.31, 0.14).rotation.x = 0.12
+      box(g, aqua, 0, 1.95, 0.77, 0.62, 0.09, 0.04)
+      break
+    case 'poolTable':
+      legs(g, 2.06, 1, 1.08)
+      box(g, navy, 0, 0.91, 0, 4.95, 0.53, 2.67, 0.11)
+      box(g, 0x229e88, 0, 1.18, 0, 4.59, 0.05, 2.34)
+      for (const x of [-2.26, 0, 2.26])
+        for (const z of [-1.12, 1.12]) tube(g, 0x181729, x, 1.21, z, 0.14, 0.026)
+      for (let i = 0; i < 6; i++)
+        oval(
+          g,
+          [gold, white, pink, navy, aqua, 0xff5f28][i],
+          1.61 * Math.cos(4 * i),
+          1.31,
+          0.81 * Math.sin(i * 5),
+          0.113,
+        )
+      box(g, oak, -0.42, 1.27, 0.53, 3.18, 0.055, 0.055).rotation.y = 0.24
+      break
+    case 'shelf':
+      box(g, navy, -0.47, 1.36, 0, 0.12, 2.71, 4.15)
+      for (let i = 0; i <= 3; i++) {
+        box(g, oak, 0, 0.17 + i * 0.82, 0, 1, 0.13, 4.15)
+        if (i < 3)
+          for (let j = 0; j < 18; j++)
+            box(
+              g,
+              [white, pink, aqua, gold, navy][(j + i * 3) % 5],
+              0,
+              0.51 + i * 0.82,
+              j * 0.22 - 1.86,
+              0.75,
+              0.56 + (j % 3) * 0.06,
+              0.2,
+            )
+      }
+      break
+    case 'sink':
+      box(g, oak, 0, 0.58, 0, 1.28, 1.16, 3.88, 0.04)
+      box(g, white, 0, 1.22, 0, 1.39, 0.18, 4, 0.07)
+      for (const z of [-1, 1]) {
+        tube(g, white, 0, 1.41, z, 0.53, 0.28, 0.4)
+        tube(g, 0x9de3fa, 0, 1.56, z, 0.462, 0.02)
+      }
+      break
+    case 'tub':
+      box(g, white, 0, 0.64, 0, 4.8, 1.29, 2.52, 0.62)
+      box(g, 0x69edfa, 0, 1.24, 0, 4.03, 0.16, 1.76, 0.08)
+      for (let i = 0; i < 24; i++)
+        oval(g, white, 1.79 * Math.cos(i), 1.3, 0.64 * Math.sin(i * 5), 0.07 + (i % 4) * 0.06)
+      break
+  }
+}

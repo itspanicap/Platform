@@ -129,6 +129,10 @@ export function sound(canvas) {
         }
       }
     },
+    huntCue(name) {
+      unlock()
+      play(name, .42)
+    },
     impact() {},
     pickup() {},
     send() {},

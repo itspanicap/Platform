@@ -1,0 +1,191 @@
+#game #huntHud {
+  position: absolute;
+  inset: 0;
+  font:
+    900 min(1.7cqw, 3.2cqh)/1.1 'Nunito Variable',
+    sans-serif;
+  color: #fff;
+  --panel: #202024;
+  --shadow: 0 0.25em 0.8em #21193830;
+  i {
+    width: 2.55em;
+    height: 2.55em;
+    background: url('./icons.webp') 0 0/200% 200% no-repeat;
+    display: block;
+  }
+  .parcel {
+    background-position: 100% 0;
+  }
+  .radar {
+    background-position: 0 100%;
+  }
+  .wand {
+    background-position: 100% 100%;
+  }
+  .dash {
+    background: url('./dash.webp') center/contain no-repeat;
+  }
+  .huntBar,
+  .huntPrompt,
+  .huntResult {
+    position: absolute;
+    left: 50%;
+    translate: -50% 0;
+    display: flex;
+    align-items: center;
+    border-radius: 3em;
+    background: var(--panel);
+    white-space: nowrap;
+    box-shadow: var(--shadow);
+  }
+  .huntBar {
+    top: var(--top);
+    padding: 0.27em 1em 0.27em 0.37em;
+    gap: 0.16em;
+    strong {
+      font-weight: 900;
+      letter-spacing: -0.02em;
+    }
+    time {
+      font-size: 1.28em;
+      background: #403853;
+      color: #decfff;
+      padding: 0.28em 0.62em;
+      margin: 0 0.26em 0 0.58em;
+      border-radius: 2em;
+      font-variant-numeric: tabular-nums;
+    }
+    .urgent {
+      background: #a33857;
+      color: #fff;
+    }
+    b {
+      font-weight: 1000;
+      font-size: 1.22em;
+    }
+  }
+  .huntMap {
+    position: absolute;
+    right: var(--right);
+    top: var(--top);
+    background: var(--panel);
+    width: 7.45em;
+    text-align: center;
+    padding: 0.38em;
+    border-radius: 1.12em;
+    box-shadow: var(--shadow);
+    span {
+      display: block;
+      margin-top: 0.4em;
+      font-size: 0.73em;
+      color: #e4e0ff;
+    }
+    canvas {
+      width: 100%;
+      height: auto;
+      border-radius: 0.72em;
+      background: #343343;
+    }
+  }
+  .huntPrompt {
+    bottom: calc(var(--bottom) + 1em);
+    padding: 0.78em 1.33em;
+    font-size: 0.92em;
+  }
+  .huntPrompt.notice {
+    background: #7854d9;
+  }
+  .huntResult {
+    top: 30%;
+    background: #8656ee;
+    padding: 0.65em 1.2em;
+    font-size: 1.6em;
+  }
+  .huntActions {
+    position: absolute;
+    right: var(--right);
+    bottom: calc(var(--bottom) + 1em);
+    display: flex;
+    align-items: end;
+    gap: 0.82em;
+    button {
+      width: 5.35em;
+      height: 5.35em;
+      display: grid;
+      justify-items: center;
+      align-content: center;
+      position: relative;
+      border-radius: 1.8em;
+      background: var(--panel);
+      box-shadow:
+        inset 0 -0.19em #0003,
+        var(--shadow);
+      i {
+        font-size: 1.37em;
+      }
+      span {
+        font-size: 0.72em;
+        margin-top: -0.15em;
+      }
+      kbd {
+        position: absolute;
+        font: inherit;
+        font-size: 0.76em;
+        top: -0.28em;
+        right: -0.25em;
+        background: white;
+        color: var(--panel);
+        padding: 0.23em 0.45em;
+        border-radius: 0.66em;
+        box-shadow: var(--shadow);
+      }
+      b:not(:empty) {
+        position: absolute;
+        inset: 0;
+        border-radius: 1em;
+        display: grid;
+        place-items: center;
+        font-size: 1.8em;
+        background: #151426b8;
+      }
+    }
+    button:last-child {
+      background: #9168f5;
+    }
+    button:disabled {
+      cursor: default;
+    }
+  }
+}
+@media (hover: none), (pointer: coarse) {
+  #game #huntHud .huntActions {
+    bottom: calc(var(--bottom) + min(26cqh, 196px));
+  }
+  #game #huntHud kbd {
+    display: none;
+  }
+}
+#game.solo #chatToggle {
+  display: none;
+}
+#game #huntHud .huntSwap {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+  position: absolute;
+  bottom: calc(var(--bottom) + 1em);
+  left: var(--left);
+  padding: 0.25em 1.15em 0.25em 0.3em;
+  background: var(--panel);
+  border-radius: 3em;
+  box-shadow: var(--shadow);
+  span {
+    font-size: 0.87em;
+  }
+}
+@media (hover: none), (pointer: coarse) {
+  #game #huntHud .huntSwap {
+    bottom: auto;
+    top: calc(var(--top) + 3.9em);
+  }
+}

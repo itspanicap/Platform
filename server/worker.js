@@ -1,3 +1,4 @@
+import { huntMatch, CAPACITY } from './hunt.js'
 import http from 'node:http'
 import { WebSocketServer } from 'ws'
 import {
@@ -114,28 +115,27 @@ function totalOnline() {
   return n
 }
 
-function pickRoom(requestedRoom) {
-  if (
-    typeof requestedRoom === 'string' &&
-    /^[a-zA-Z0-9_-]{1,24}$/.test(requestedRoom)
-  ) {
-    const existing = rooms.get(requestedRoom)
-    if (existing && existing.size < ROOM_CAPACITY) {
-      return { roomId: requestedRoom, players: existing }
-    }
-    if (!existing) {
-      const players = new Map()
-      rooms.set(requestedRoom, players)
-      return { roomId: requestedRoom, players }
-    }
+function pickRoom(requestedRoom, hunt) {
+  const capacity = hunt ? CAPACITY : ROOM_CAPACITY
+  const accepts = players => Boolean(players.match) === hunt && players.size < capacity
+  function create(roomId) {
+    const players = new Map()
+    if (hunt) players.match = huntMatch()
+    rooms.set(roomId, players)
+    return { roomId, players }
   }
-  for (const [roomId, players] of rooms.entries()) {
-    if (players.size < ROOM_CAPACITY) return { roomId, players }
+  if (typeof requestedRoom === 'string' && /^[a-zA-Z0-9_-]{1,24}$/.test(requestedRoom)) {
+    const players = rooms.get(requestedRoom)
+    if (!players) return create(requestedRoom)
+    if (accepts(players)) return { roomId: requestedRoom, players }
   }
-  const roomId = `${BOPIKO_ENV}-${nextRoomSeq++}`
-  const players = new Map()
-  rooms.set(roomId, players)
-  return { roomId, players }
+  for (const [roomId, players] of rooms) {
+    if (accepts(players)) return { roomId, players }
+  }
+  let id
+  do id = BOPIKO_ENV + '-' + nextRoomSeq++
+  while (rooms.has(id))
+  return create(id)
 }
 
 function sendJson(ws, payload) {
@@ -214,7 +214,7 @@ const handleFriends = createFriendsHandler({
         game: p.game,
         room: p.room,
         elapsed: Math.max(0, Date.now() - p.since),
-        canJoin: p.getCount() < ROOM_CAPACITY,
+        canJoin: p.getCount() < (p.game === 'Prop Hunt' ? CAPACITY : ROOM_CAPACITY),
       }
     }
     const exp = lobbyPresence.get(accountId)
@@ -270,6 +270,13 @@ const server = http.createServer(async (req, res) => {
 
   res.setHeader('Content-Type', 'application/json; charset=utf-8')
   res.setHeader('Cache-Control', 'no-store')
+
+  if (req.method === 'GET' && pathname === '/games') {
+    let hunt = 0
+    for (const room of rooms.values()) if (room.match) hunt += room.size
+    res.end(JSON.stringify({ hunt, lake: totalOnline() - hunt, build: currentBuild }))
+    return
+  }
 
   if (req.method === 'GET' && pathname === '/health') {
     res.writeHead(200)
@@ -377,7 +384,7 @@ wss.on('connection', (ws) => {
   ws.on('message', async (data, isBinary) => {
     ws.isAlive = true
     if (isBinary) {
-      if (!player) return
+      if (!player || roomPlayers.match) return
       const buf = Buffer.isBuffer(data) ? data : Buffer.from(data)
       if (buf.length === POSE_BYTES + 1 && buf[0] === MSG_POSE) {
         player.rawPose = new Uint8Array(
@@ -434,7 +441,7 @@ wss.on('connection', (ws) => {
           ? msg.name.trim()
           : `Player_${String(id % 100).padStart(2, '0')}`
       const outfit = sanitizeOutfit(msg.outfit)
-      const assigned = pickRoom(msg.room)
+      const assigned = pickRoom(msg.room, msg.game === 'hunt')
       roomId = assigned.roomId
       roomPlayers = assigned.players
       player = {
@@ -461,17 +468,19 @@ wss.on('connection', (ws) => {
       }
 
       roomPlayers.set(id, player)
+      roomPlayers.match?.add(id)
       if (accountId) {
         recordPlay(accountId)
         accountPresence.set(accountId, {
           since: Date.now(),
-          game: 'Lake Park',
+          game: roomPlayers.match ? 'Prop Hunt' : 'Lake Park',
           room: roomId,
           getCount: () => roomPlayers.size,
         })
       }
       sendJson(ws, {
         type: 'welcome',
+        hunt: roomPlayers.match?.state(id),
         id,
         room: roomId,
         build: BUILD_ID,
@@ -485,6 +494,11 @@ wss.on('connection', (ws) => {
         { type: 'enter', id, name, verified, outfit },
         id,
       )
+      return
+    }
+
+    if (msg.type === 'hunt') {
+      roomPlayers.match?.input(player.id, msg)
       return
     }
 
@@ -551,6 +565,7 @@ wss.on('connection', (ws) => {
     }
     if (!player || !roomPlayers) return
     roomPlayers.delete(player.id)
+    roomPlayers.match?.remove(player.id)
     if (roomPlayers.size === 0) {
       rooms.delete(roomId)
     } else {
@@ -559,9 +574,16 @@ wss.on('connection', (ws) => {
   })
 })
 
-// 15 Hz binary pose broadcast loop
+// 20 Hz simulation and pose broadcast loop
 const poseTick = setInterval(() => {
   for (const players of rooms.values()) {
+    if (players.match) {
+      players.match.step()
+      for (const peer of players.values()) {
+        if (peer.ws.bufferedAmount < 8192) sendJson(peer.ws, players.match.state(peer.id))
+      }
+      continue
+    }
     if (players.size < 2) {
       for (const peer of players.values()) peer.dirty = false
       continue

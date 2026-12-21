@@ -123,12 +123,21 @@ export async function fetchStatus() {
   return res.json()
 }
 
-export async function onlineLabel() {
-  const data = await fetchStatus()
+export async function gameCounts() {
+  const res = await fetch(serverEndpoint('games'), {
+    cache: 'no-store', signal: AbortSignal.timeout(3000),
+  })
+  if (!res.ok) throw new Error('Games unavailable')
+  return res.json()
+}
+
+export async function onlineLabels() {
+  const data = await gameCounts().catch(fetchStatus)
   if (data.build && BUILD_ID !== 'dev' && data.build !== BUILD_ID) {
     showUpdateBanner()
   }
-  return number(data.online ?? 0) + ' ' + t('онлайн')
+  const label = count => number(count) + ' ' + t('онлайн')
+  return [label(data.lake ?? data.online ?? 0), data.hunt == null ? t('С ботами') : label(data.hunt)]
 }
 
 let socket = null
@@ -215,6 +224,10 @@ function sendJson(payload) {
   return true
 }
 
+export function sendHunt(input) {
+  if (isConnected() && socket.bufferedAmount < 4096) sendJson({ ...input, type: 'hunt' })
+}
+
 export function sendChat(text) {
   if (!isConnected()) {
     chatListener?.({ type: 'error', error: formatServerError('offline') })
@@ -276,7 +289,7 @@ export function connectLake(handlers, { silent = false } = {}) {
   if (!silent) setStatusBadge(t('Подключение…'))
 
   return new Promise((resolve) => {
-    let settled = false
+    let settled = false, connectTimer
     const finish = (ok) => {
       if (settled) return
       settled = true
@@ -299,7 +312,7 @@ export function connectLake(handlers, { silent = false } = {}) {
     ws.binaryType = 'arraybuffer'
     socket = ws
 
-    const connectTimer = setTimeout(() => {
+    connectTimer = setTimeout(() => {
       if (!settled && socket === ws) {
         try {
           ws.close()
@@ -313,6 +326,7 @@ export function connectLake(handlers, { silent = false } = {}) {
       if (socket !== ws) return
       sendJson({
         type: 'hello',
+        game: handlers.hunt ? 'hunt' : 'lake',
         name: currentPlayerName(),
         token: verifiedToken(),
         auth: sessionToken,
@@ -345,6 +359,9 @@ export function connectLake(handlers, { silent = false } = {}) {
         return
       }
       switch (msg.type) {
+        case 'hunt':
+          activeHandlers?.hunt?.(msg)
+          break
         case 'welcome':
           selfId = msg.id
           setStatusBadge('')
