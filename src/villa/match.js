@@ -4,6 +4,7 @@ import { targets, nearestTarget, props, clear, inReach, distance, walk } from '.
 export const STEP = 0.05
 export const RANGE = 2.25
 export const CAPACITY = 8
+export const HIDE = 10
 export const SEEK = 150
 const SILENCE = 60
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)]
@@ -101,6 +102,7 @@ export function huntMatch({ frameDriven = false, capacity = 4 } = {}) {
       jump: 0,
       yaw: -0.35,
       strike: 0,
+      impact: null,
       cool: 0,
       power: 0,
       note: '',
@@ -126,8 +128,8 @@ export function huntMatch({ frameDriven = false, capacity = 4 } = {}) {
     for (let i = 1; i <= bots; i++) players.set(-i, { id: -i })
     let slot = 0
     for (const p of list()) setup(p, p.id === seeker, p.id === seeker ? 0 : slot++)
-    phase = solo && seeker > 0 ? 'seek' : 'hide'
-    time = phase === 'seek' ? SEEK : 10
+    phase = 'hide'
+    time = HIDE
     botPath = []
     botPlan = 0
     botTarget = null
@@ -172,6 +174,7 @@ export function huntMatch({ frameDriven = false, capacity = 4 } = {}) {
   function inspect(p) {
     p.strike++
     const target = hiding().find((q) => !(q.shield > 0) && inReach(p, q, RANGE))
+    p.impact = target ? [round2(target.x), round2(target.z), target.hp - 1] : null
     p.cool = target ? 0.45 : 1.75
     if (!target) return notify(p, 'miss')
     if (--target.hp > 0) {
@@ -221,10 +224,6 @@ export function huntMatch({ frameDriven = false, capacity = 4 } = {}) {
   function input(id, msg) {
     const p = players.get(id)
     if (!p || id < 0) return
-    if (msg.action === 'swap') {
-      if (human().length === 1) begin()
-      return
-    }
     if (phase !== 'seek' && (phase !== 'hide' || p.hunter)) return
     if (Number.isFinite(msg.x) && Number.isFinite(msg.z)) {
       const norm = Math.max(1, Math.hypot(msg.x, msg.z))
@@ -337,6 +336,7 @@ export function huntMatch({ frameDriven = false, capacity = 4 } = {}) {
         speed: round2(p.speed),
         kind: p.kind,
         strike: p.strike,
+        impact: p.impact,
         hp: p.hp,
         boost: active(p) && (p.boost > 0 || p.power > 8.4),
       }))
@@ -439,6 +439,7 @@ const fields = [
   'caught',
   'kind',
   'strike',
+  'impact',
   'cool',
   'power',
   'note',

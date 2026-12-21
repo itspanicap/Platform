@@ -57,14 +57,12 @@
     .huntMap[aria-expanded='true'] {
       animation-name: huntExpand;
     }
-    .huntActions button:enabled i,
-    .huntSwap:active i {
+    .huntActions button:enabled i {
       animation: huntReady 0.32s ease-out;
     }
   }
   &,
-  .huntActions button,
-  .huntSwap {
+  .huntActions button {
     font-weight: 1000;
     text-transform: uppercase;
     paint-order: stroke fill;
@@ -192,8 +190,7 @@
     display: flex;
     gap: 1em;
   }
-  .huntActions button,
-  .huntSwap {
+  .huntActions button {
     --a: #5efffa;
     --b: #0093ff;
     --c: #1651c0;
@@ -258,14 +255,6 @@
     --b: #ff8115;
     --c: #da4810;
   }
-  .huntSwap {
-    position: absolute;
-    left: var(--left);
-    bottom: calc(var(--bottom) + 1em);
-    --a: #ff7fbc;
-    --b: #ff2874;
-    --c: #c9145f;
-  }
 }
 #game.solo #chatToggle {
   display: none;
@@ -274,10 +263,6 @@
   #game #huntHud .huntActions {
     bottom: calc(var(--bottom) + 3em);
     right: calc(var(--right) + 11cqh + min(19.8cqh, 150px));
-  }
-  #game #huntHud .huntSwap {
-    bottom: auto;
-    top: calc(var(--top) + 4.5em);
   }
   #game #huntHud kbd {
     display: none;
@@ -364,6 +349,61 @@
 @keyframes beacon {
   to {
     scale: 2.25;
+    opacity: 0;
+  }
+}
+
+#game.huntWaiting {
+  #world {
+    filter: blur(min(1.2cqw, 14px)) brightness(0.52);
+  }
+  #stick,
+  #jump,
+  #huntHud > :not(.huntWait) {
+    display: none;
+  }
+}
+#game #huntHud .huntWait {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1.4em;
+  background: radial-gradient(ellipse, transparent, #19104166);
+  span {
+    font-size: 1.95em;
+  }
+  strong {
+    font-size: 6em;
+    line-height: 1;
+    color: #ffda40;
+    -webkit-text-stroke-width: 0.15em;
+    text-shadow: 0 0.085em #121020;
+  }
+}
+
+#game #huntHud .huntDamage {
+  position: absolute;
+  pointer-events: none;
+  font-size: 1.85em;
+  white-space: nowrap;
+  color: #ff4261;
+  animation: huntDamage 0.8s ease-out both;
+}
+@keyframes huntDamage {
+  0% {
+    transform: translate(-50%, -35%) scale(0.6);
+  }
+  24% {
+    transform: translate(-50%, -110%) scale(1.22);
+    color: #fff;
+  }
+  65% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -200%);
     opacity: 0;
   }
 }

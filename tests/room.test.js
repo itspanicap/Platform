@@ -8,6 +8,7 @@ import { moveAvatar, interpolatePose } from '../src/movement.js'
 test('villa uses Lake ground response per render frame, independently of 20Hz ticks', () => {
   const m = huntMatch({ frameDriven: true })
   m.add(1)
+  for (let i = 0; i < 10 / STEP; i++) m.step()
   m.input(1, { x: 0, z: -1 })
   const ref = { x: 0, z: 0.4, vx: 0, vz: 0, yaw: -0.35 }
   for (let i = 0; i < 60; i++) {
@@ -96,6 +97,12 @@ test('client handover, sender isolation, signals and round ownership across thre
   join(1)
   join(2)
   join(3)
+  assert.equal(frame(1).actors.length, 1)
+  for (let i = 0; i < 10 / STEP; i++) {
+    frame(1)
+    frame(2)
+    frame(3)
+  }
   assert.equal(frame(1).actors.length, 8)
   const second = frame(2)
   assert.equal(second.actors.length, 8)

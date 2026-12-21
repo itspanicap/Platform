@@ -125,12 +125,24 @@ function floorMap(f) {
   }
   if (!f) rug(-9.15, -12.24, 1.66, 3.08, '#477880', '#f7d097')
   c.translate(-wings[f][0], -wings[f][1])
-  for (const [x, z, w, d] of [...walls, ...furniture[f].map((a) => a.slice(1))]) {
+  // These have model contacts or a painted canopy shadow already.
+  const ownShadow = new Set(['boxes', 'picnic', 'bar', 'dinner', 'palm', 'parasol', 'sunshade'])
+  const footprints = furniture[f].filter(([kind]) => !ownShadow.has(kind)).map((a) => a.slice(1))
+  for (const [x, z, w, d, yaw = 0] of [
+    ...walls.filter((a) => a[4] === f).map((a) => a.slice(0, 4)),
+    ...footprints,
+  ]) {
+    c.save()
+    c.translate(x, z)
+    // Footprint dimensions already account for quarter turns.
+    const quarter = Math.PI / 2
+    c.rotate(Math.round(yaw / quarter) * quarter - yaw)
     c.shadowColor = '#44305b99'
     c.shadowBlur = 29
     c.shadowOffsetX = 8
     c.shadowOffsetY = -4
-    rect(x, z, w, d, Math.min(0.2, d / 2, w / 2), '#42304c45')
+    rect(0, 0, w, d, Math.min(0.2, d / 2, w / 2), '#42304c45')
+    c.restore()
   }
   c.shadowColor = 'transparent'
   for (const { x, z, kind } of props[f])
@@ -355,10 +367,29 @@ export function buildVilla(scene) {
       unit.add(copies[kind].clone())
       selectable.set(p, unit)
     }
+    // Only the prop should lift on impact. Preserve the ground contact in floor space.
+    for (const item of targets[f]) {
+      const unit = selectable.get(item)
+      const contact = unit.getObjectByName('contact')
+      if (contact && item.kind !== 'grill') level.attach(contact)
+    }
     level.updateMatrixWorld(true)
     level.traverse((n) => (n.matrixAutoUpdate = false))
   }
-  return { copies, updateWater, viewer, highlight: selection(selectable) }
+  const jolts = new Map()
+  function nudge(item) {
+    jolts.set(selectable.get(item), 0)
+  }
+  function updateJolts(dt) {
+    for (const [unit, age] of jolts) {
+      const t = Math.min(1, (age + dt) / 0.32)
+      unit.position.y = 0.96 * t * (1 - t)
+      unit.updateMatrix()
+      if (t === 1) jolts.delete(unit)
+      else jolts.set(unit, age + dt)
+    }
+  }
+  return { copies, updateWater, viewer, highlight: selection(selectable), nudge, updateJolts }
 }
 
 export function propShadow(parent, kind) {
@@ -370,7 +401,7 @@ export function propShadow(parent, kind) {
     cooler: [1.2, 0.87],
     cat: [0.58, 0.87],
     lounger: [1.21, 2.58],
-    grill: [1.27, 2.79],
+    grill: [2.79, 1.27],
     palm: [0.94, 0.94],
     parasol: [1.92, 1.92],
     sunshade: [1.92, 1.92],
@@ -383,14 +414,16 @@ function selection(items) {
     side: T.BackSide,
     depthWrite: false,
     transparent: true,
+    uniforms: { thickness: { value: 0.04 } },
     vertexShader: `
+    uniform float thickness;
     void main(){
       vec4 clip=projectionMatrix*modelViewMatrix*vec4(position,1.);
       vec3 n=normalMatrix*normal;
-      clip.xy+=normalize(n.xy+vec2(.00001))*vec2(projectionMatrix[0][0],projectionMatrix[1][1])*.074;
+      clip.xy+=normalize(n.xy+vec2(.00001))*vec2(projectionMatrix[0][0],projectionMatrix[1][1])*thickness;
       gl_Position=clip;
     }`,
-    fragmentShader: `void main(){gl_FragColor=vec4(1.,.79,.08,1.);}`,
+    fragmentShader: `void main(){gl_FragColor=vec4(1.);}`,
   })
   const shells = new T.Group()
   let last,
@@ -400,7 +433,6 @@ function selection(items) {
     const unit = items.get(target)
     if (unit !== last) {
       if (last) {
-        last.rotation.z = 0
         last.rotation.y = base
         last.updateMatrix()
       }
@@ -424,7 +456,7 @@ function selection(items) {
     if (!unit) return
     const age = t - start
     const shake = Math.sin(age * 32) * Math.exp(-age * 7)
-    unit.rotation.z = shake * 0.065
+    material.uniforms.thickness.value = 0.072 - 0.038 * Math.cos(age * 5)
     unit.rotation.y = base + shake * 0.14
     unit.updateMatrix()
   }

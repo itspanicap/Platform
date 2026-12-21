@@ -33,9 +33,10 @@ export function huntHud(action) {
       <button><i></i><span></span><kbd>Q</kbd><b></b></button>
       <button><i></i><span></span><kbd>E</kbd><b></b></button>
     </div>
-    <button class="huntSwap"><i></i><span></span></button><button hidden class="huntSignal" aria-keyshortcuts="F"></button>`
+    <div class="huntWait" hidden><span></span><strong></strong></div>
+    <button hidden class="huntSignal" aria-keyshortcuts="F"></button>`
   document.querySelector('#hud').append(root)
-  const [bar, map, hint, result, buttons, swap, signal] = root.children
+  const [bar, map, hint, result, buttons, countdown, signal] = root.children
   const [icon, role, timer, , count] = bar.children
   const hearts = document.createElement('span')
   hearts.className = 'huntHearts'
@@ -46,6 +47,7 @@ export function huntHud(action) {
   root.append(alert)
   const marks = Array.from({ length: 7 }, () => {
     const el = document.createElement('div')
+    el.hidden = true
     el.className = 'signalMark'
     el.textContent = '!'
     root.append(el)
@@ -54,7 +56,6 @@ export function huntHud(action) {
   const [power, use] = buttons.children
   signal.title = 'F'
   signal.onclick = () => action('signal')
-  swap.onclick = () => action('swap')
   power.onclick = () => action('power')
   use.onclick = () => action('use')
   const plan = minimap(map)
@@ -69,9 +70,14 @@ export function huntHud(action) {
       wait = s.phase === 'hide' && !hide
     const end = s.phase === 'hunters' || s.phase === 'props'
     const seconds = Math.ceil(s.time)
-    swap.hidden = !s.single
-    swap.firstChild.className = hide ? '' : 'parcel'
-    text(swap.lastChild, t(hide ? 'Искать' : 'Прятаться'))
+    root.closest('#game').classList.toggle('huntWaiting', wait)
+    countdown.hidden = !wait
+    if (wait) {
+      text(countdown.firstChild, t('Предметы прячутся…'))
+      text(countdown.lastChild, String(seconds))
+      countdown.lastChild.style.transform =
+        'scale(' + (1 + 0.18 * Math.max(0, 1 - 5 * (seconds - s.time)) ** 2) + ')'
+    }
     icon.className = hide ? 'parcel' : ''
     text(role, t(hide ? 'Предмет' : 'Охотник'))
     text(timer, pad(Math.floor(seconds / 60)) + ':' + pad(seconds % 60))
@@ -108,7 +114,7 @@ export function huntHud(action) {
         el.style.top = point[1] + '%'
       }
     })
-    plan.draw(me, s.scan, tick, pins)
+    if (!wait) plan.draw(me, s.scan, tick, pins)
     signal.hidden = pins.length > 0 || !hide || s.phase !== 'seek' || s.silence == null
     signal.disabled = !!pins.length
     text(
@@ -142,5 +148,14 @@ export function huntHud(action) {
         t(s.phase === 'hunters' ? 'Охотники победили!' : 'Предметы победили!') + ' · ' + seconds,
       )
   }
-  return { root, update, toggleMap: () => map.click(), collapseMap: plan.collapse }
+  function damage(x, y, hp) {
+    const label = document.createElement('div')
+    label.className = 'huntDamage'
+    label.style.left = x + '%'
+    label.style.top = y + '%'
+    label.textContent = hp ? '−1 ♥' : t('Нашли!')
+    root.append(label)
+    setTimeout(() => label.remove(), 800)
+  }
+  return { root, update, damage, toggleMap: () => map.click(), collapseMap: plan.collapse }
 }

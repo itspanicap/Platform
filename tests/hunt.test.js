@@ -22,6 +22,7 @@ function tick(match, seconds) {
 function solo() {
   const m = huntMatch()
   m.add(1)
+  tick(m, 10)
   return m
 }
 const actor = (m, id = 1) => m.state(id).actors.find((p) => p.id === id)
@@ -133,7 +134,7 @@ test('movement is normalized, stops on lost input and props can copy nearby scen
   const x = actor(m).x
   tick(m, 0.8)
   assert.equal(actor(m).x, x)
-  m.input(1, { action: 'swap' })
+  tick(m, m.state(1).time + 5)
   const me = actor(m)
   assert.ok(me.kind)
   const near = props[me.f].slice().sort((a, b) => distance(me, a) - distance(me, b))[0]
@@ -181,9 +182,11 @@ test('a hunter can find all three props on both floors', (t) => {
   function check(left) {
     m.input(1, { action: 'use' })
     assert.equal(m.state(1).note, 'hit')
+    assert.equal(actor(m).impact[2], 1)
     assert.equal(m.state(1).left, left + 1)
     tick(m, 1.3)
     m.input(1, { action: 'use' })
+    assert.equal(actor(m).impact[2], 0)
     assert.equal(m.state(1).left, left, JSON.stringify(m.state(1)))
   }
   move(-1, 0, 13)
@@ -213,7 +216,7 @@ test('three full-width lanes per floor stay clear without a dash', () => {
 
 test('outdoor disguises are reachable, copy the outlined model, and survive handover', () => {
   const m = solo()
-  m.input(1, { action: 'swap' })
+  tick(m, m.state(1).time + 5)
   const player = m.players.get(1)
   for (const obj of targets[0].filter((t) => t.w)) {
     let found
@@ -269,4 +272,19 @@ test('dash crosses small clutter smoothly but cannot cross stairs sideways or ru
   p.z = -13
   walk(p, 8, 0, 1)
   assert.ok(p.x < 2.6)
+})
+
+test('first hunter is blind and cannot act or swap during preparation', () => {
+  const m = huntMatch()
+  m.add(1)
+  const start = actor(m)
+  assert.equal(m.state(1).time, 10)
+  m.input(1, { action: 'swap' })
+  m.input(1, { x: 1, z: 0, jump: true, action: 'use' })
+  tick(m, 9.95)
+  assert.deepEqual(m.state(1).actors, [start])
+  tick(m, STEP)
+  assert.equal(m.state(1).phase, 'seek')
+  assert.equal(m.state(1).time, SEEK)
+  assert.ok(m.state(1).actors.length > 1)
 })

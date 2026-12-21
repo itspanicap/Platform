@@ -10,17 +10,25 @@ import { playerShadow, moveShadow } from './spring.js'
 
 import { buildVilla, propShadow } from './villa/scene.js'
 import { huntHud } from './villa/hud.js'
-import { huntMatch, STEP } from './villa/match.js'
+import { huntMatch, STEP, RANGE } from './villa/match.js'
 import { clientRoom } from './villa/room.js'
 import { equip, particles } from './villa/club.js'
-import { stairs, slope, onStairs, elevation, nearestTarget, distance } from './villa/villa.js'
+import {
+  stairs,
+  slope,
+  onStairs,
+  elevation,
+  nearestTarget,
+  distance,
+  inReach,
+} from './villa/villa.js'
 
 const game = document.querySelector('#game')
 const scene = new T.Scene()
 scene.matrixAutoUpdate = false
 const camera = new T.PerspectiveCamera(38, 1, 0.18, 95)
 const fx = particles(scene)
-const { copies, updateWater, viewer, highlight } = buildVilla(scene)
+const { copies, updateWater, viewer, highlight, nudge, updateJolts } = buildVilla(scene)
 const actors = new Map(),
   looks = new Map(),
   pool = []
@@ -54,13 +62,20 @@ let ripple = 0,
   previousSignals = 0
 function action(key) {
   if (!running || game.inert || sdk.suspended || !state) return
-  if (key === 'swap') audio.huntCue('pickup')
+  if (game.classList.contains('huntWaiting')) return
   queuedAction = key
   sdk.playing()
 }
 addEventListener('keydown', (e) => {
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.target.closest('input')) return
-  if (e.code === 'KeyG' && running && !game.inert && !sdk.suspended) hud.toggleMap()
+  if (
+    e.code === 'KeyG' &&
+    !game.classList.contains('huntWaiting') &&
+    running &&
+    !game.inert &&
+    !sdk.suspended
+  )
+    hud.toggleMap()
   if (e.code === 'KeyF') action('signal')
   if (e.code === 'KeyE') action('use')
   if (e.code === 'KeyQ') action('power')
@@ -92,7 +107,7 @@ function spawn(p) {
   let actor
   if (p.kind) {
     const object = copies[p.kind].clone()
-    object.getObjectByName('contact')?.removeFromParent()
+    if (p.kind !== 'grill') object.getObjectByName('contact')?.removeFromParent()
     if (p.kind === 'cat') object.getObjectByName('catModel').rotation.y = 0
     const shadow = new T.Group()
     propShadow(shadow, p.kind)
@@ -180,7 +195,12 @@ function animate(p, me, dt, reset) {
     height = flight.height
     moveShadow(a.shadow, x, z, height, 1)
   } else {
-    height = flight.height
+    if (reset) a.recoil = 0
+    else if (a.hp > p.hp) a.recoil = 0.65
+    a.hp = p.hp
+    a.recoil = Math.max(0, (a.recoil || 0) - dt)
+    const bounce = Math.min(1, a.recoil / 0.44)
+    height = flight.height + 3.2 * bounce * (1 - bounce)
     a.shadow.position.set(x, 0.007, z)
     a.shadow.scale.setScalar(1 - 0.21 * height)
     a.shadow.rotation.y = object.rotation.y
@@ -193,10 +213,6 @@ function animate(p, me, dt, reset) {
         1.12,
       )
     }
-    if (a.hp > p.hp)
-      fx.burst(pos.clone().add(new T.Vector3(0, 1, 0)), [0xff2450, 0xffffff], 18, 2.8)
-    a.hp = p.hp
-    object.rotation.z = p.speed * 0.042 * Math.sin(elapsed * 13)
   }
   a.floor = p.f
   // Blend across each nosing while the camera follows the continuous slope.
@@ -212,8 +228,21 @@ function animate(p, me, dt, reset) {
   a.shadow.position.y += lift
   a.shadow.rotation.x = onStairs(x, z) ? Math.atan(slope) : 0
   if (impact) {
-    const hit = a.club.tip.getWorldPosition(new T.Vector3())
-    fx.burst(hit, [0xffac20, 0xffee89, 0xffffff], 20, 3.95)
+    if (Array.isArray(p.impact) && p.impact.length === 3 && p.impact.every(Number.isFinite)) {
+      const [hx, hz, hp] = p.impact
+      const hit = new T.Vector3(hx, elevation(hx, hz) + 0.8, hz)
+      temp.copy(hit).project(camera)
+      if (temp.z < 1 && temp.z > -1) hud.damage((temp.x + 1) * 50, (1 - temp.y) * 50, hp)
+      fx.burst(hit, [0xff2450, 0xffee45, 0xffffff], hp ? 32 : 56, 4.6)
+    } else {
+      const item = nearestTarget(p)
+      const point = a.club.tip.getWorldPosition(new T.Vector3())
+      if (item && inReach(p, item, RANGE)) {
+        nudge(item)
+        point.set(item.x, elevation(item.x, item.z) + 0.56, item.z)
+      }
+      fx.burst(point, [0xffac20, 0xffee89, 0xffffff], 20, 3.95)
+    }
     if (p === me) audio.huntCue('wood')
   }
 }
@@ -274,6 +303,7 @@ function render(dt) {
   const reset = lastRound !== state.round
 
   for (const id of actors.keys()) if (!state.actors.some((p) => p.id === id)) release(id)
+  updateJolts(reset ? 1 : dt)
   for (const p of state.actors) animate(p, me, dt, reset)
   const pos = actors.get(self).object.position
   marker.visible = !me.kind
@@ -382,6 +412,7 @@ export async function setPlaying(active, { solo = false } = {}) {
   const ticket = ++session
   running = active
   if (!active) {
+    game.classList.remove('huntWaiting')
     cancelAnimationFrame(loopId)
     audio.stopAll()
     if (!local) disconnectLake()
