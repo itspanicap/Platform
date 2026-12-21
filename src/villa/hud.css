@@ -7,29 +7,39 @@
   color: #fff;
   --panel: #202024;
   --shadow: 0 0.25em 0.8em #21193830;
+  /* Align the painted bounds of each sprite, including the transparent margins. */
   i {
     width: 2.55em;
     height: 2.55em;
-    background: url('./icons.webp') 0 0/200% 200% no-repeat;
     display: block;
+    flex: none;
+    background-repeat: no-repeat;
+    background-image: url('./icons.webp');
+    filter: drop-shadow(0 0.07em 0 #161129) drop-shadow(0 -0.04em 0 #161129);
+    background-size: 200.78%;
+    background-position: 5.64% 5.25%;
   }
   .parcel {
-    background-position: 100% 0;
+    background-size: 219.04%;
+    background-position: 89.35% 7.77%;
   }
   .radar {
-    background-position: 0 100%;
+    background-size: 191.4%;
+    background-position: 3.78% 98.67%;
   }
   .wand {
-    background-position: 100% 100%;
+    background-size: 190.51%;
+    background-position: 102.42% 99.13%;
   }
   .dash {
-    background: url('./dash.webp') center/contain no-repeat;
+    background-image: url('./dash.webp');
+    background-size: 93.66%;
+    background-position: 88.46% 34.62%;
   }
   .club {
-    background: url('./club.webp') center/contain no-repeat;
-  }
-  i {
-    filter: drop-shadow(0.06em 0.1em 0 #161129) drop-shadow(-0.06em -0.04em 0 #161129);
+    background-image: url('./club.webp');
+    background-size: 95.7%;
+    background-position: 67.39% -2.17%;
   }
   &,
   .huntActions button,
@@ -151,12 +161,20 @@
       0 0.15em #100c1e;
     border-radius: 1.16em;
     i {
-      font-size: 1.51em;
-      margin-bottom: 0.28em;
+      position: absolute;
+      width: 80%;
+      height: 80%;
+      inset: 10%;
+    }
+    b:empty {
+      display: none;
     }
     span {
       position: absolute;
-      bottom: -0.54em;
+      bottom: -0.64em;
+      left: 50%;
+      translate: -50% 0;
+      white-space: nowrap;
       font-size: 0.87em;
       -webkit-text-stroke: 0.31em #100d18;
     }
@@ -191,24 +209,13 @@
     --c: #c9145f;
   }
 }
-#game.villa #tools button {
-  background: #100d205e;
-  border-radius: 20%;
-  box-shadow: none;
-  width: min(4.75cqw, 8.8cqh);
-}
-#game.villa #jump:before {
-  mask: none;
-  border-radius: 24%;
-  background: #140f226e;
-}
 #game.solo #chatToggle {
   display: none;
 }
 @media (hover: none), (pointer: coarse) {
   #game #huntHud .huntActions {
     bottom: calc(var(--bottom) + 3em);
-    right: calc(var(--right) + 7.7em);
+    right: calc(var(--right) + 11cqh + min(19.8cqh, 150px));
   }
   #game #huntHud .huntSwap {
     bottom: auto;
@@ -217,24 +224,7 @@
   #game #huntHud kbd {
     display: none;
   }
-  #game.villa #jump {
-    right: var(--right);
-    bottom: calc(var(--bottom) + 2.7em);
-    width: 16cqh;
-  }
   #game #huntHud .huntPrompt {
     bottom: 0.6em;
   }
-}
-#game.villa #mute > * {
-  display: none;
-}
-#game.villa #mute::after {
-  content: '';
-  width: 62%;
-  aspect-ratio: 1;
-  background: url('./sound.png') left center / 200% 100% no-repeat;
-}
-#game.villa #mute[aria-pressed='true']::after {
-  background-position: right center;
 }

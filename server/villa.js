@@ -5,7 +5,7 @@ export const wings = [
   [0, -32],
 ]
 // Shared dimensions for movement, the physical flight and the minimap.
-export const stairs = { bottom: -10, top: -16, height: 4, halfWidth: 2.6, count: 8 }
+export const stairs = { bottom: -10, top: -16, height: 4, halfWidth: 2.6, count: 11 }
 const { bottom, top, height, halfWidth } = stairs
 export const slope = height / (bottom - top)
 export const onStairs = (x, z) => Math.abs(x) < halfWidth && z < bottom && z > top

@@ -341,7 +341,6 @@ export async function setPlaying(active, { solo = false } = {}) {
   sdk.pause(!active)
   if (running === active) return true
   const ticket = ++session
-  game.classList.toggle('villa', active)
   running = active
   if (!active) {
     cancelAnimationFrame(loopId)
