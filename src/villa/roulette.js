@@ -18,7 +18,7 @@ export function roulette(root, renderer, audio, profile) {
   const panel = document.createElement('div')
   panel.className = 'huntRoll'
   panel.hidden = true
-  panel.innerHTML = `<strong role="status"></strong><div class="rollRail"><div class="rollStrip"></div></div><div class="rollPointer"></div>`
+  panel.innerHTML = `<strong role="status"></strong><div class="rollRail"><div class="rollStrip"></div></div>`
   root.append(panel)
   const title = panel.firstChild,
     strip = panel.querySelector('.rollStrip')
@@ -50,6 +50,7 @@ export function roulette(root, renderer, audio, profile) {
     for (let i = -21; i <= 4; i++) {
       const { card, url } = faces[(((end + i) % ids.length) + ids.length) % ids.length]
       const item = card.cloneNode(true)
+      item.dataset.slot = i
       item.style.left = i * 100 + '%'
       if (i === 0) item.classList.add('rollWinner')
       const img = new Image()
@@ -87,6 +88,12 @@ export function roulette(root, renderer, audio, profile) {
     const progress = Math.min(1, age / (DRAW - REVEAL))
     const offset = reduced.matches ? 0 : 17.4 * (1 - progress) ** 2.4
     strip.style.transform = 'translate3d(' + offset * 100 + '%,0,0)'
+    for (const card of strip.children) {
+      const distance = Math.abs(Number(card.dataset.slot) + offset)
+      const scale = 0.64 + 0.48 * Math.exp(-1.35 * distance ** 2)
+      card.style.scale = String(scale)
+      card.style.opacity = String(Math.max(0, Math.min(1, (2.95 - distance) * 1.6)))
+    }
     if (!stopped && progress === 1) {
       stopped = true
       panel.classList.add('landed')
