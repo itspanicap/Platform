@@ -28,7 +28,7 @@ export function huntHud(action) {
     </div>
     <button type="button" class="huntMap"><canvas></canvas><span></span></button>
     <div class="huntPrompt"></div>
-    <div class="huntResult" role="status" hidden></div>
+    <div class="huntResult" role="status" hidden><strong></strong><span></span></div>
     <div class="huntActions">
       <button><i></i><span></span><kbd>Q</kbd><b></b></button>
       <button><i></i><span></span><kbd>E</kbd><b></b></button>
@@ -41,15 +41,11 @@ export function huntHud(action) {
   const hearts = document.createElement('span')
   hearts.className = 'huntHearts'
   root.append(hearts)
-  const alert = document.createElement('div')
-  alert.className = 'signalAlert'
-  alert.setAttribute('role', 'status')
-  root.append(alert)
   const marks = Array.from({ length: 7 }, () => {
     const el = document.createElement('div')
-    el.hidden = true
     el.className = 'signalMark'
-    el.setAttribute('aria-label',t('Сигнал'))
+    el.setAttribute('aria-label', t('Сигнал'))
+    el.setAttribute('aria-hidden', 'true')
     root.append(el)
     return el
   })
@@ -90,29 +86,15 @@ export function huntHud(action) {
     )
     const pins = s.signals || []
     hearts.hidden = !hide
-    hearts.classList.toggle('hurt',me.hp===1)
-    alert.hidden = !pins.length
-    const nearest = pins.reduce(
-      (best, p) =>
-        !best || Math.hypot(me.x - p.x, me.z - p.z) < Math.hypot(me.x - best.x, me.z - best.z)
-          ? p
-          : best,
-      null,
-    )
-    if (nearest)
-      text(
-        alert,
-        hide
-          ? t('Сигнал отправлен')
-          : t('Сигнал') + ' · ' + t(nearest.z > 16 ? 'Двор' : nearest.f ? '2 этаж' : '1 этаж'),
-      )
+    hearts.classList.toggle('hurt', me.hp === 1)
     root.classList.toggle('signalling', !!pins.length)
     marks.forEach((el, i) => {
       const point = beacons[i]
-      el.hidden = !point
-      if (!el.hidden) {
-        el.classList.toggle('edge',point[2]!=null)
-        el.style.setProperty('--dir',(point[2]||0)+'rad')
+      el.classList.toggle('visible', !!point)
+      el.setAttribute('aria-hidden', String(!point))
+      if (point) {
+        el.classList.toggle('edge', point[2] != null)
+        el.style.setProperty('--dir', (point[2] || 0) + 'rad')
         el.style.left = point[0] + '%'
         el.style.top = point[1] + '%'
       }
@@ -142,11 +124,12 @@ export function huntHud(action) {
       s.phase !== 'hide' &&
       s.time < s.seekDuration - 7
     result.hidden = !end
-    if (end)
-      text(
-        result,
-        t(s.phase === 'hunters' ? 'Охотники победили!' : 'Предметы победили!') + ' · ' + seconds,
-      )
+    result.classList.toggle('hunters', s.phase === 'hunters')
+    result.classList.toggle('props', s.phase === 'props')
+    if (end) {
+      text(result.firstChild, t(s.phase === 'hunters' ? 'Охотники победили!' : 'Предметы победили!'))
+      text(result.lastChild, String(seconds))
+    }
   }
   function damage(x, y, hp) {
     const label = document.createElement('div')

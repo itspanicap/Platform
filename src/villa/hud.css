@@ -74,7 +74,7 @@
     font-weight: 1000;
     text-transform: uppercase;
     paint-order: stroke fill;
-    -webkit-text-stroke:0; text-shadow:0.130em 0.000em #121020,0.113em 0.065em #121020,0.065em 0.113em #121020,0.000em 0.130em #121020,-0.065em 0.113em #121020,-0.113em 0.065em #121020,-0.130em 0.000em #121020,-0.113em -0.065em #121020,-0.065em -0.113em #121020,-0.000em -0.130em #121020,0.065em -0.113em #121020,0.113em -0.065em #121020,0 .13em #121020;
+    -webkit-text-stroke:0; text-shadow:0.130em 0.000em #121020,0.113em 0.065em #121020,0.065em 0.113em #121020,0.000em 0.130em #121020,-0.065em 0.113em #121020,-0.113em 0.065em #121020,-0.130em 0.000em #121020,-0.113em -0.065em #121020,-0.065em -0.113em #121020,-0.000em -0.130em #121020,0.065em -0.113em #121020,0.113em -0.065em #121020;
   }
   .huntBar,
   .huntResult,
@@ -106,7 +106,7 @@
       font-size: 1.63em;
       margin: 0 0.21em 0 0.42em;
       font-variant-numeric: tabular-nums;
-      -webkit-text-stroke:0; text-shadow:0.105em 0.000em #121020,0.091em 0.052em #121020,0.053em 0.091em #121020,0.000em 0.105em #121020,-0.052em 0.091em #121020,-0.091em 0.052em #121020,-0.105em 0.000em #121020,-0.091em -0.052em #121020,-0.053em -0.091em #121020,-0.000em -0.105em #121020,0.053em -0.091em #121020,0.091em -0.053em #121020,0 .13em #121020;
+      -webkit-text-stroke:0; text-shadow:0.105em 0.000em #121020,0.091em 0.052em #121020,0.053em 0.091em #121020,0.000em 0.105em #121020,-0.052em 0.091em #121020,-0.091em 0.052em #121020,-0.105em 0.000em #121020,-0.091em -0.052em #121020,-0.053em -0.091em #121020,-0.000em -0.105em #121020,0.053em -0.091em #121020,0.091em -0.053em #121020;
     }
     time.urgent {
       color: #ff5483;
@@ -175,7 +175,7 @@
       white-space: nowrap;
       text-transform: uppercase;
       paint-order: stroke fill;
-      -webkit-text-stroke:0; text-shadow:0.075em 0.000em #121020,0.065em 0.037em #121020,0.038em 0.065em #121020,0.000em 0.075em #121020,-0.037em 0.065em #121020,-0.065em 0.037em #121020,-0.075em 0.000em #121020,-0.065em -0.037em #121020,-0.038em -0.065em #121020,-0.000em -0.075em #121020,0.038em -0.065em #121020,0.065em -0.038em #121020,0 .13em #121020;
+      -webkit-text-stroke:0; text-shadow:0.075em 0.000em #121020,0.065em 0.037em #121020,0.038em 0.065em #121020,0.000em 0.075em #121020,-0.037em 0.065em #121020,-0.065em 0.037em #121020,-0.075em 0.000em #121020,-0.065em -0.037em #121020,-0.038em -0.065em #121020,-0.000em -0.075em #121020,0.038em -0.065em #121020,0.065em -0.038em #121020;
     }
   }
   .huntPrompt {
@@ -186,9 +186,46 @@
     color: #ffe651;
   }
   .huntResult {
-    top: 29%;
-    font-size: 1.86em;
-    color: #9fff47;
+    top: 24%;
+    flex-direction: column;
+    gap: 0.42em;
+    pointer-events: none;
+    text-align: center;
+    animation: huntResultIn 0.48s cubic-bezier(0.2, 1.25, 0.35, 1) both;
+    &::before {
+      content: '';
+      position: absolute;
+      inset: -1.4em -4em;
+      border-radius: 50%;
+      background: radial-gradient(ellipse, #ffe14d44, transparent 70%);
+      z-index: -1;
+      pointer-events: none;
+    }
+    &.props::before {
+      background: radial-gradient(ellipse, #7dff5a44, transparent 70%);
+    }
+    strong {
+      font-size: 2.85em;
+      font-weight: 1000;
+      line-height: 1.05;
+      letter-spacing: 0.03em;
+      color: #ffe14d;
+      filter: drop-shadow(0 0.08em 0.35em #ffcb2e66);
+      animation: huntResultGlow 1.6s ease-in-out infinite alternate;
+    }
+    &.props strong {
+      color: #8aff59;
+      filter: drop-shadow(0 0.08em 0.35em #5cff3666);
+    }
+    span {
+      font-size: 1.3em;
+      font-variant-numeric: tabular-nums;
+      padding: 0.14em 0.72em;
+      border-radius: 999px;
+      background: #151128d9;
+      border: 0.11em solid #ffffff45;
+      color: #fff;
+    }
   }
   .huntActions {
     position: absolute;
@@ -238,7 +275,7 @@
       translate: -50% 0;
       white-space: nowrap;
       font-size: 0.87em;
-      -webkit-text-stroke:0; text-shadow:0.155em 0.000em #121020,0.134em 0.077em #121020,0.078em 0.134em #121020,0.000em 0.155em #121020,-0.077em 0.134em #121020,-0.134em 0.077em #121020,-0.155em 0.000em #121020,-0.134em -0.077em #121020,-0.078em -0.134em #121020,-0.000em -0.155em #121020,0.078em -0.134em #121020,0.134em -0.078em #121020,0 .13em #121020;
+      -webkit-text-stroke:0; text-shadow:0.155em 0.000em #121020,0.134em 0.077em #121020,0.078em 0.134em #121020,0.000em 0.155em #121020,-0.077em 0.134em #121020,-0.134em 0.077em #121020,-0.155em 0.000em #121020,-0.134em -0.077em #121020,-0.078em -0.134em #121020,-0.000em -0.155em #121020,0.078em -0.134em #121020,0.134em -0.078em #121020;
     }
     kbd {
       position: absolute;
@@ -295,6 +332,24 @@
     scale: 1.03;
   }
 }
+@keyframes huntResultIn {
+  from {
+    opacity: 0;
+    transform: translateY(0.8em) scale(0.72);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes huntResultGlow {
+  from {
+    scale: 1;
+  }
+  to {
+    scale: 1.045;
+  }
+}
 @keyframes huntReady {
   from {
     scale: 0.8;
@@ -310,30 +365,10 @@
     font-size: 1.65em;
     color: #ff395f;
     letter-spacing: 0.08em;
-    -webkit-text-stroke:0; text-shadow:0.080em 0.000em #121020,0.069em 0.040em #121020,0.040em 0.069em #121020,0.000em 0.080em #121020,-0.040em 0.069em #121020,-0.069em 0.040em #121020,-0.080em 0.000em #121020,-0.069em -0.040em #121020,-0.040em -0.069em #121020,-0.000em -0.080em #121020,0.040em -0.069em #121020,0.069em -0.040em #121020,0 .13em #121020;
+    -webkit-text-stroke:0; text-shadow:0.080em 0.000em #121020,0.069em 0.040em #121020,0.040em 0.069em #121020,0.000em 0.080em #121020,-0.040em 0.069em #121020,-0.069em 0.040em #121020,-0.080em 0.000em #121020,-0.069em -0.040em #121020,-0.040em -0.069em #121020,-0.000em -0.080em #121020,0.040em -0.069em #121020,0.069em -0.040em #121020;
   }
   &.signalling {
     box-shadow: inset 0 0 2.6em #ff173879;
-  }
-  .signalAlert {
-    position: absolute;
-    translate: -50% 0;
-    color: white;
-    background: linear-gradient(#ff5971, #e11535);
-    border: 0.14em solid #280b1e;
-    box-shadow:
-      0 0.13em #2c1020,
-      inset 0 0.1em #ffbdaf;
-    border-radius: 1em;
-    -webkit-text-stroke:0; text-shadow:0.085em 0.000em #121020,0.074em 0.042em #121020,0.043em 0.074em #121020,0.000em 0.085em #121020,-0.042em 0.074em #121020,-0.074em 0.042em #121020,-0.085em 0.000em #121020,-0.074em -0.042em #121020,-0.043em -0.074em #121020,-0.000em -0.085em #121020,0.043em -0.074em #121020,0.074em -0.043em #121020,0 .13em #121020;
-    animation: huntPop 0.3s ease-out;
-  }
-  .signalAlert {
-    left: 50%;
-    top: calc(var(--top) + 2.4em);
-    font-size: 1.45em;
-    padding: 0.24em 0.9em;
-    white-space: nowrap;
   }
   .signalMark {
     font-size: 1.56em;
@@ -341,10 +376,19 @@
     height: 1.45em;
     display: grid;
     place-items: center;
-    position:absolute;
-    translate:-50% -50%;
-    background:url('./ping.png') center/contain no-repeat;
-    pointer-events:none;
+    position: absolute;
+    translate: -50% -50%;
+    background: url('./ping.png') center/contain no-repeat;
+    pointer-events: none;
+    opacity: 0;
+    scale: 0.45;
+    transition:
+      opacity 0.28s ease,
+      scale 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .signalMark.visible {
+    opacity: 1;
+    scale: 1;
   }
   .signalMark::after {
     content: '';
@@ -352,6 +396,10 @@
     inset: -0.14em;
     border: 0.1em solid #ff2640;
     border-radius: 50%;
+    opacity: 0;
+  }
+  .signalMark.visible::after {
+    opacity: 1;
     animation: beacon 0.86s ease-out infinite;
   }
 }
@@ -387,7 +435,7 @@
     font-size: 6em;
     line-height: 1;
     color: #ffda40;
-    -webkit-text-stroke:0; text-shadow:0.075em 0.000em #121020,0.065em 0.037em #121020,0.038em 0.065em #121020,0.000em 0.075em #121020,-0.037em 0.065em #121020,-0.065em 0.037em #121020,-0.075em 0.000em #121020,-0.065em -0.037em #121020,-0.038em -0.065em #121020,-0.000em -0.075em #121020,0.038em -0.065em #121020,0.065em -0.038em #121020,0 .13em #121020;
+    -webkit-text-stroke:0; text-shadow:0.075em 0.000em #121020,0.065em 0.037em #121020,0.038em 0.065em #121020,0.000em 0.075em #121020,-0.037em 0.065em #121020,-0.065em 0.037em #121020,-0.075em 0.000em #121020,-0.065em -0.037em #121020,-0.038em -0.065em #121020,-0.000em -0.075em #121020,0.038em -0.065em #121020,0.065em -0.038em #121020;
   }
 }
 

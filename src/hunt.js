@@ -149,7 +149,7 @@ function spawn(p) {
   actors.set(p.id, actor)
   return actor
 }
-function animate(p, me, dt, reset) {
+function animate(p, me, dt, reset, end) {
   let a = actors.get(p.id)
   if (a && (a.kind || '') !== p.kind) {
     release(p.id)
@@ -171,18 +171,19 @@ function animate(p, me, dt, reset) {
   a.wasJumping = p.jump
   if (chibi) {
     const inv = dt && !snap ? 1 / dt : 0
+    const moveSpeed = end ? 0 : p.speed
     chibi.animate(
       elapsed,
       dt,
-      p.speed,
+      moveSpeed,
       false,
       0,
-      turn * inv,
-      (x - pos.x) * inv,
-      (z - pos.z) * inv,
+      end ? 0 : turn * inv,
+      end ? 0 : (x - pos.x) * inv,
+      end ? 0 : (z - pos.z) * inv,
       flight,
     )
-    a.head.rotation.x -= 0.33 * (1 - p.speed)
+    a.head.rotation.x -= 0.33 * (1 - moveSpeed)
     if (reset) {
       a.strike = p.strike
       a.swing = 1
@@ -312,9 +313,10 @@ function render(dt) {
   } else if (previousPhase === 'draw') roll(state, self, dt)
   needsFrame = false
 
+  const end = state.phase === 'hunters' || state.phase === 'props'
   for (const id of actors.keys()) if (!state.actors.some((p) => p.id === id)) release(id)
   updateJolts(reset ? 1 : dt)
-  for (const p of state.actors) animate(p, me, dt, reset)
+  for (const p of state.actors) animate(p, me, dt, reset, end)
   const pos = actors.get(self).object.position
   marker.visible = !me.kind
   marker.position.set(
@@ -352,7 +354,7 @@ function render(dt) {
   pulse.visible = ripple > 0
   pulse.material.opacity = ripple * 1.6
   pulse.scale.setScalar((state.scan ? 7 : 2.25) * (1 - (ripple / 0.56) ** 2))
-  const lead = me.speed * 0.55
+  const lead = (end ? 0 : me.speed) * 0.55
   cameraX = reset ? me.x : damp(cameraX, me.x + lead * Math.sin(me.yaw), 7.4, dt)
   cameraZ = reset ? me.z : damp(cameraZ, me.z + lead * Math.cos(me.yaw), 7.4, dt)
   lastRound = state.round
