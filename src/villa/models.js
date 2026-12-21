@@ -231,22 +231,6 @@ export function furnish(g, name, f, place) {
     case 'pool':
       box(g, white, 0, 0.07, 0, 6.25, 0.17, 5.14, 0.08)
       box(g, 0x12c6eb, 0, 0.163, 0, 5.88, 0.028, 4.77)
-      for (let i = 0; i < 54; i++)
-        oval(
-          g,
-          i % 3 ? 0x72ebf8 : 0x12a6e2,
-          2.63 * Math.sin(i * 37),
-          0.18,
-          2.23 * Math.cos(11 * i),
-          0.08 + (i % 6) * 0.044,
-          0.009,
-          0.038,
-        )
-      for (let i = 0; i < 8; i++) {
-        const arc = new T.TorusGeometry(0.74, 0.215, 10, 9, Math.PI / 4)
-        const m = part(g, arc, i % 2 ? white : pink, 0.88, 0.28, -0.45)
-        m.rotation.set(-Math.PI / 2, 0, (i * Math.PI) / 4)
-      }
       break
     case 'lounger':
       legs(g, 0.62, 1.45, 0.48)
@@ -341,5 +325,43 @@ export function furnish(g, name, f, place) {
       for (let i = 0; i < 24; i++)
         oval(g, white, 1.79 * Math.cos(i), 1.3, 0.64 * Math.sin(i * 5), 0.07 + (i % 4) * 0.06)
       break
+  }
+}
+
+// Keep the moving parts separate from the baked pool surround.
+export function poolSurface(scene, x, z) {
+  const ring = group(scene, x, z)
+  for (let i = 0; i < 8; i++) {
+    const arc = new T.TorusGeometry(1.19, 0.34, 12, 10, Math.PI / 4)
+    part(ring, arc, i % 2 ? white : pink, 0, 0, 0).rotation.set(-Math.PI / 2, 0, (i * Math.PI) / 4)
+  }
+  bake(ring)
+  const gleams = new T.InstancedMesh(
+    ball,
+    new T.MeshBasicMaterial({ color: 0xabf9ff, transparent: true, opacity: 0.61 }),
+    72,
+  )
+  gleams.position.set(x, 0.19, z)
+  scene.add(gleams)
+  const dummy = new T.Object3D()
+  return (t) => {
+    ring.position.set(
+      x + 1.6 + Math.sin(0.81 * t) * 0.65,
+      0.37 + 0.05 * Math.sin(t * 2),
+      z - 0.7 + 0.41 * Math.cos(t * 0.71),
+    )
+    ring.rotation.set(0.05 * Math.cos(2 * t), t * 0.23, 0.06 * Math.sin(1.8 * t))
+    for (let i = 0; i < gleams.count; i++) {
+      const phase = t * 1.77 + i * 3.71
+      dummy.position.set(
+        5.43 * Math.sin(i * 15.3) + 0.21 * Math.sin(phase),
+        0,
+        3.98 * Math.sin(i * 7.37) + 0.15 * Math.sin(0.84 * phase),
+      )
+      dummy.scale.set(0.24 + 0.19 * Math.sin(phase), 0.006, 0.052 + 0.033 * Math.cos(phase))
+      dummy.updateMatrix()
+      gleams.setMatrixAt(i, dummy.matrix)
+    }
+    gleams.instanceMatrix.needsUpdate = true
   }
 }

@@ -10,13 +10,15 @@ import { playerShadow, moveShadow } from './spring.js'
 import { buildVilla } from './villa/scene.js'
 import { huntHud } from './villa/hud.js'
 import { huntMatch, RANGE, STEP } from '../server/hunt.js'
-import { props, inReach, distance } from '../server/villa.js'
+import { equip, particles } from './villa/club.js'
+import { elevation, props, inReach, distance } from '../server/villa.js'
 
 const game = document.querySelector('#game')
 const scene = new T.Scene()
 scene.matrixAutoUpdate = false
 const camera = new T.PerspectiveCamera(38, 1, 0.18, 95)
-const { floors, copies } = buildVilla(scene)
+const fx = particles(scene)
+const { copies, updateWater } = buildVilla(scene)
 const actors = new Map(),
   looks = new Map(),
   pool = []
@@ -58,6 +60,18 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE') action('use')
   if (e.code === 'KeyQ') action('power')
 })
+let press
+canvas.addEventListener('pointerdown', (e) => {
+  if (e.button === 0) press = [e.clientX, e.clientY, e.pointerId]
+})
+canvas.addEventListener('pointerup', (e) => {
+  if (
+    press &&
+    press[2] === e.pointerId &&
+    Math.hypot(e.clientX - press[0], e.clientY - press[1]) < 7
+  )
+    action('use')
+})
 function release(id) {
   const actor = actors.get(id)
   if (!actor) return
@@ -77,6 +91,7 @@ function spawn(p) {
     if (!actor) {
       const chibi = createChibi()
       actor = {
+        club: equip(chibi.body),
         chibi,
         head: chibi.body.getObjectByName('Head'),
         object: chibi.body,
@@ -84,6 +99,8 @@ function spawn(p) {
         jump: jumpMotion(),
       }
     }
+    actor.swing = 1
+    actor.strike = p.strike
     actor.jump.reset()
     actor.object.rotation.y = p.yaw
     actor.chibi.dress(
@@ -99,18 +116,7 @@ function spawn(p) {
   actors.set(p.id, actor)
   return actor
 }
-function stairHeight(x, z, f) {
-  return Math.abs(Math.abs(x) - 10) < 1.17 && Math.abs(z) < 1.4 ? 0.3 + (f ? z : -z) * 0.15 : 0
-}
 function animate(p, me, dt, reset) {
-  if (me.f !== p.f) {
-    const other = actors.get(p.id)
-    if (other) {
-      other.object.visible = false
-      if (other.shadow) other.shadow.visible = false
-    }
-    return
-  }
   let a = actors.get(p.id)
   if (a && (a.kind || '') !== p.kind) {
     release(p.id)
@@ -121,7 +127,7 @@ function animate(p, me, dt, reset) {
     pos = object.position
   object.visible = true
   const factor = p === me ? 26 : 15
-  const snap = reset || p.f !== a.floor || distance(p, pos) > 2.6
+  const snap = reset || distance(p, pos) > 2.6
   const x = snap ? p.x : damp(pos.x, p.x, factor, dt),
     z = snap ? p.z : damp(pos.z, p.z, factor, dt)
   const oldYaw = object.rotation.y
@@ -145,6 +151,22 @@ function animate(p, me, dt, reset) {
       flight,
     )
     a.head.rotation.x -= 0.33 * (1 - p.speed)
+    if (a.strike !== p.strike) {
+      a.strike = p.strike
+      a.swing = 0
+    }
+    const before = a.swing
+    a.swing += dt
+    a.club(a.swing)
+    if (before < 0.28 && a.swing >= 0.28) {
+      const hit = new T.Vector3(
+        x + Math.sin(p.yaw) * 1.12,
+        elevation(x) + 0.64,
+        z + Math.cos(p.yaw) * 1.12,
+      )
+      fx.burst(hit, [0xffd323, 0xff9637, 0xffffff], 19, 3.8)
+    }
+    if (flight.landed) fx.burst(pos, [0xfff1ce, 0xffffff], 8, 1.9)
     height = flight.height
     moveShadow(a.shadow, x, z, height, 1)
   } else {
@@ -152,7 +174,7 @@ function animate(p, me, dt, reset) {
     object.rotation.z = p.speed * 0.08 * Math.sin(elapsed * 13)
   }
   a.floor = p.f
-  const lift = stairHeight(x, z, p.f)
+  const lift = elevation(x)
   pos.set(x, height + lift, z)
   if (chibi) a.shadow.position.y += lift
 }
@@ -211,21 +233,28 @@ function render(dt) {
   const me = state?.actors.find((a) => a.id === self)
   if (!me) return
   const reset = lastRound !== state.round
-  floors.forEach((g, i) => (g.visible = i === me.f))
+
   for (const id of actors.keys()) if (!state.actors.some((p) => p.id === id)) release(id)
   for (const p of state.actors) animate(p, me, dt, reset)
   const pos = actors.get(self).object.position
-  marker.position.set(pos.x, 0.036 + (stairHeight(pos.x, pos.z, me.f) ? 0.55 : 0), pos.z)
+  marker.position.set(pos.x, 0.036 + elevation(pos.x), pos.z)
   const near =
     me.kind &&
     props[me.f]
       .filter((p) => inReach(me, p, RANGE))
       .sort((a, b) => distance(a, me) - distance(b, me))[0]
   focus.visible = !!near
-  if (near) focus.position.set(near.x, 0.039, near.z)
+  if (near) focus.position.set(near.x, elevation(near.x) + 0.039, near.z)
   if (state.note && state.note !== previousNote) {
+    if (state.note !== 'miss')
+      fx.burst(
+        pos.clone().add(new T.Vector3(0, 0.8, 0)),
+        state.note === 'scan' ? [0x42ffdb, 0x32ddff] : [0xff449d, 0xffcc00, 0x94ff27, 0x7482ff],
+        state.note === 'found' ? 68 : 24,
+        4,
+      )
     ripple = 0.56
-    pulse.position.set(me.x, 0.052, me.z)
+    pulse.position.set(me.x, elevation(me.x) + 0.052, me.z)
     pulse.material.color.setHex(state.note === 'miss' ? 0xff8d7b : 0x5effee)
     audio.huntCue(
       ['found', 'copy'].includes(state.note) ? 'pickup' : state.note === 'miss' ? 'wood' : 'send',
@@ -244,9 +273,12 @@ function render(dt) {
   cameraZ = reset ? me.z : damp(cameraZ, me.z + lead * Math.cos(me.yaw), 7.4, dt)
   lastRound = state.round
   const pitch = 0.675 + zoom * 0.225
-  const d = (12 + zoom * 7.7) * Math.max(1, (1.52 / camera.aspect) ** 0.58)
-  camera.position.set(cameraX, 0.68 + d * Math.sin(pitch), cameraZ + d * Math.cos(pitch))
-  camera.lookAt(cameraX, 0.68, cameraZ)
+  updateWater(elapsed)
+  fx.update(dt)
+  const base = elevation(cameraX) + 0.68
+  const d = (10.4 + zoom * 4.65) * Math.max(1, (1.52 / camera.aspect) ** 0.58)
+  camera.position.set(cameraX, base + d * Math.sin(pitch), cameraZ + d * Math.cos(pitch))
+  camera.lookAt(cameraX, base, cameraZ)
   renderer.render(scene, camera)
   hud.update(state, me, elapsed)
   if (!speech.hidden) {
@@ -291,6 +323,7 @@ export async function setPlaying(active, { solo = false } = {}) {
   sdk.pause(!active)
   if (running === active) return true
   const ticket = ++session
+  game.classList.toggle('villa', active)
   running = active
   if (!active) {
     cancelAnimationFrame(loopId)

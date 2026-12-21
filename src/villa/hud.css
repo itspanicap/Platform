@@ -25,167 +25,216 @@
   .dash {
     background: url('./dash.webp') center/contain no-repeat;
   }
+  .club {
+    background: url('./club.webp') center/contain no-repeat;
+  }
+  i {
+    filter: drop-shadow(0.06em 0.1em 0 #161129) drop-shadow(-0.06em -0.04em 0 #161129);
+  }
+  &,
+  .huntActions button,
+  .huntSwap {
+    font-weight: 1000;
+    text-transform: uppercase;
+    paint-order: stroke fill;
+    -webkit-text-stroke: 0.26em #121020;
+    text-shadow: 0 0.14em #121020;
+  }
   .huntBar,
-  .huntPrompt,
-  .huntResult {
+  .huntResult,
+  .huntPrompt {
     position: absolute;
     left: 50%;
     translate: -50% 0;
+    white-space: nowrap;
     display: flex;
     align-items: center;
-    border-radius: 3em;
-    background: var(--panel);
-    white-space: nowrap;
-    box-shadow: var(--shadow);
   }
   .huntBar {
     top: var(--top);
-    padding: 0.27em 1em 0.27em 0.37em;
-    gap: 0.16em;
+    gap: 0.22em;
+    padding: 0.17em 0.87em 0.17em 0.25em;
+    border: 0.16em solid #120d20;
+    border-radius: 1em;
+    background:
+      repeating-linear-gradient(130deg, #ffffff10 0 0.56em, transparent 0.56em 1.12em), #151128d6;
+    box-shadow:
+      inset 0 0.14em #ffffff38,
+      0 0.15em #120e1d;
     strong {
-      font-weight: 900;
-      letter-spacing: -0.02em;
+      font-weight: 1000;
+      color: #ffdd47;
+      font-size: 1.04em;
     }
     time {
-      font-size: 1.28em;
-      background: #403853;
-      color: #decfff;
-      padding: 0.28em 0.62em;
-      margin: 0 0.26em 0 0.58em;
-      border-radius: 2em;
+      font-size: 1.63em;
+      margin: 0 0.21em 0 0.42em;
       font-variant-numeric: tabular-nums;
+      -webkit-text-stroke: 0.21em #110e1a;
     }
-    .urgent {
-      background: #a33857;
-      color: #fff;
+    time.urgent {
+      color: #ff5483;
     }
     b {
+      font-size: 1.4em;
       font-weight: 1000;
-      font-size: 1.22em;
+      color: #71ff57;
     }
   }
   .huntMap {
     position: absolute;
-    right: var(--right);
     top: var(--top);
-    background: var(--panel);
-    width: 7.45em;
-    text-align: center;
-    padding: 0.38em;
-    border-radius: 1.12em;
-    box-shadow: var(--shadow);
-    span {
-      display: block;
-      margin-top: 0.4em;
-      font-size: 0.73em;
-      color: #e4e0ff;
-    }
+    right: var(--right);
+    width: 7.85em;
+    background: #171329ce;
+    padding: 0.25em;
+    border-radius: 0.9em;
+    border: 0.17em solid #120d20;
     canvas {
       width: 100%;
       height: auto;
-      border-radius: 0.72em;
-      background: #343343;
+      background: none;
+    }
+    span {
+      position: absolute;
+      bottom: -0.7em;
+      left: 50%;
+      translate: -50%;
+      white-space: nowrap;
+      color: #fff;
+      font-size: 0.95em;
     }
   }
   .huntPrompt {
     bottom: calc(var(--bottom) + 1em);
-    padding: 0.78em 1.33em;
-    font-size: 0.92em;
+    font-size: 1.06em;
   }
-  .huntPrompt.notice {
-    background: #7854d9;
+  .notice {
+    color: #ffe651;
   }
   .huntResult {
-    top: 30%;
-    background: #8656ee;
-    padding: 0.65em 1.2em;
-    font-size: 1.6em;
+    top: 29%;
+    font-size: 1.86em;
+    color: #9fff47;
   }
   .huntActions {
     position: absolute;
-    right: var(--right);
     bottom: calc(var(--bottom) + 1em);
+    right: var(--right);
     display: flex;
-    align-items: end;
-    gap: 0.82em;
-    button {
-      width: 5.35em;
-      height: 5.35em;
+    gap: 1em;
+  }
+  .huntActions button,
+  .huntSwap {
+    --a: #5efffa;
+    --b: #0093ff;
+    --c: #1651c0;
+    width: 4.7em;
+    height: 4.7em;
+    display: grid;
+    place-items: center;
+    position: relative;
+    background:
+      linear-gradient(
+        116deg,
+        transparent 30%,
+        #fff4 30% 43%,
+        transparent 43% 48%,
+        #fff2 48% 54%,
+        transparent 54%
+      ),
+      linear-gradient(var(--a), var(--b));
+    border: 0.19em solid #100c1e;
+    box-shadow:
+      inset 0 0.24em #ffffff73,
+      inset 0 -0.31em var(--c),
+      0 0.15em #100c1e;
+    border-radius: 1.16em;
+    i {
+      font-size: 1.51em;
+      margin-bottom: 0.28em;
+    }
+    span {
+      position: absolute;
+      bottom: -0.54em;
+      font-size: 0.87em;
+      -webkit-text-stroke: 0.31em #100d18;
+    }
+    kbd {
+      position: absolute;
+      left: -0.29em;
+      top: -0.28em;
+      font: inherit;
+      color: white;
+    }
+    b:not(:empty) {
+      position: absolute;
+      inset: 0;
       display: grid;
-      justify-items: center;
-      align-content: center;
-      position: relative;
-      border-radius: 1.8em;
-      background: var(--panel);
-      box-shadow:
-        inset 0 -0.19em #0003,
-        var(--shadow);
-      i {
-        font-size: 1.37em;
-      }
-      span {
-        font-size: 0.72em;
-        margin-top: -0.15em;
-      }
-      kbd {
-        position: absolute;
-        font: inherit;
-        font-size: 0.76em;
-        top: -0.28em;
-        right: -0.25em;
-        background: white;
-        color: var(--panel);
-        padding: 0.23em 0.45em;
-        border-radius: 0.66em;
-        box-shadow: var(--shadow);
-      }
-      b:not(:empty) {
-        position: absolute;
-        inset: 0;
-        border-radius: 1em;
-        display: grid;
-        place-items: center;
-        font-size: 1.8em;
-        background: #151426b8;
-      }
+      place-items: center;
+      font-size: 1.5em;
+      border-radius: 0.64em;
+      background: #21152ea8;
     }
-    button:last-child {
-      background: #9168f5;
-    }
-    button:disabled {
-      cursor: default;
-    }
+  }
+  .huntActions button:last-child {
+    --a: #ffdf45;
+    --b: #ff8115;
+    --c: #da4810;
+  }
+  .huntSwap {
+    position: absolute;
+    left: var(--left);
+    bottom: calc(var(--bottom) + 1em);
+    --a: #ff7fbc;
+    --b: #ff2874;
+    --c: #c9145f;
   }
 }
-@media (hover: none), (pointer: coarse) {
-  #game #huntHud .huntActions {
-    bottom: calc(var(--bottom) + min(26cqh, 196px));
-  }
-  #game #huntHud kbd {
-    display: none;
-  }
+#game.villa #tools button {
+  background: #100d205e;
+  border-radius: 20%;
+  box-shadow: none;
+  width: min(4.75cqw, 8.8cqh);
+}
+#game.villa #jump:before {
+  mask: none;
+  border-radius: 24%;
+  background: #140f226e;
 }
 #game.solo #chatToggle {
   display: none;
 }
-#game #huntHud .huntSwap {
-  display: flex;
-  align-items: center;
-  gap: 0.35em;
-  position: absolute;
-  bottom: calc(var(--bottom) + 1em);
-  left: var(--left);
-  padding: 0.25em 1.15em 0.25em 0.3em;
-  background: var(--panel);
-  border-radius: 3em;
-  box-shadow: var(--shadow);
-  span {
-    font-size: 0.87em;
-  }
-}
 @media (hover: none), (pointer: coarse) {
+  #game #huntHud .huntActions {
+    bottom: calc(var(--bottom) + 3em);
+    right: calc(var(--right) + 7.7em);
+  }
   #game #huntHud .huntSwap {
     bottom: auto;
-    top: calc(var(--top) + 3.9em);
+    top: calc(var(--top) + 4.5em);
   }
+  #game #huntHud kbd {
+    display: none;
+  }
+  #game.villa #jump {
+    right: var(--right);
+    bottom: calc(var(--bottom) + 2.7em);
+    width: 16cqh;
+  }
+  #game #huntHud .huntPrompt {
+    bottom: 0.6em;
+  }
+}
+#game.villa #mute > * {
+  display: none;
+}
+#game.villa #mute::after {
+  content: '';
+  width: 62%;
+  aspect-ratio: 1;
+  background: url('./sound.png') left center / 200% 100% no-repeat;
+}
+#game.villa #mute[aria-pressed='true']::after {
+  background-position: right center;
 }

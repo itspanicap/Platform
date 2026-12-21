@@ -1,5 +1,9 @@
 import { local as localStorage } from './storage.js'
 const en = {
+  'Лестница':'Stairs',
+  'Двор':'Garden',
+  'Удар':'Hit',
+  'Ищи предметы и бей дубиной':'Find props and swing your club',
   'Искать': 'Seek',
   'Прятаться': 'Hide',
   'Prop Hunt с ботами': 'Prop Hunt with bots',

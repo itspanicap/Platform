@@ -1,4 +1,4 @@
-import { props, clear, inReach, distance, walk, onLanding } from './villa.js'
+import { props, clear, inReach, distance, walk } from './villa.js'
 
 export const STEP = 0.05
 export const RANGE = 2.25
@@ -15,40 +15,38 @@ const spawnSites = [
     [-3.61, -4.58],
   ],
   [
-    [-12.47, 6.52],
-    [-8.84, -3.96],
-    [12.72, 7.23],
-    [7, 6.61],
-    [-3.45, 5.92],
-    [3.85, -6.12],
+    [0, 19],
+    [11, 22],
+    [-10, 23],
+    [6, 32],
+    [-17, 29],
+    [17, 28],
   ],
   [
-    [-9.17, -3.95],
-    [12.74, -5.24],
-    [3.93, -3.66],
-    [-4.5, 8.43],
-    [-1.32, 0.82],
-    [7.28, 5.31],
+    [34, 0],
+    [49, -10],
+    [62, -10],
+    [70, -3],
+    [38, -10],
+    [52, -21],
   ],
 ]
 const kinds = [...new Set(props.flat().map((p) => p.kind))]
 
-// A half-metre navigation grid. The search uses the same obstacles as human movement.
+// A one-metre navigation grid. The search uses the same obstacles as human movement.
 let graph
 function route(bot, goal) {
   if (!graph) {
-    graph = [0, 1].map((f) => {
-      const nodes = new Map()
-      for (let x = -13.5; x <= 13.5; x += 0.5)
-        for (let z = -9.5; z <= 9.5; z += 0.5) {
-          if (clear(x, z, f)) nodes.set(x * 100 + z, { x, z, f })
-        }
-      for (const [key, n] of nodes)
-        n.edges = [50, -50, 0.5, -0.5].map((d) => nodes.get(key + d)).filter(Boolean)
-      return [...nodes.values()]
-    })
+    const nodes = new Map()
+    for (let x = -22; x <= 74; x++)
+      for (let z = -26; z <= 34; z++) {
+        if (clear(x, z)) nodes.set(x * 100 + z, { x, z })
+      }
+    for (const [key, n] of nodes)
+      n.edges = [100, -100, 1, -1].map((d) => nodes.get(key + d)).filter(Boolean)
+    graph = [...nodes.values()]
   }
-  const nearest = (p) => graph[p.f].reduce((a, b) => (distance(a, p) < distance(b, p) ? a : b))
+  const nearest = (p) => graph.reduce((a, b) => (distance(a, p) < distance(b, p) ? a : b))
   const start = nearest(bot),
     end = nearest(goal)
   const queue = [start],
@@ -57,7 +55,7 @@ function route(bot, goal) {
     if (node === end) break
     for (const n of node.edges) {
       if (parent.has(n)) continue
-      if (onLanding(n) && !goal.stair) continue
+
       parent.set(n, node)
       queue.push(n)
     }
@@ -98,7 +96,7 @@ export function huntMatch() {
       dz: 0,
       jump: 0,
       yaw: -0.35,
-      onStairs: false,
+      strike: 0,
       cool: 0,
       power: 0,
       note: '',
@@ -148,6 +146,7 @@ export function huntMatch() {
     p.notice = duration
   }
   function inspect(p) {
+    p.strike++
     const target = hiding().find((q) => !(q.shield > 0) && inReach(p, q, RANGE))
     p.cool = target ? 0.45 : 1.75
     notify(p, target ? 'found' : 'miss')
@@ -168,8 +167,8 @@ export function huntMatch() {
         const score = (q) => distance(p, q) + (q.f === p.f ? 0 : 24)
         const q = hiding().sort((a, b) => score(a) - score(b))[0]
         p.scan = { x: q.x, z: q.z, f: q.f }
-        notify(p, 'scan', 4)
-        p.power = 12
+        notify(p, 'scan', 6)
+        p.power = 8
       }
     } else if (key === 'use' && !p.cool) {
       const nearest = props[p.f]
@@ -206,23 +205,16 @@ export function huntMatch() {
     const priority = (q) => distance(q, p) + (q.f === p.f ? 0 : 24)
     const prey = hiding().sort((a, b) => priority(a) - priority(b))[0]
     if (!prey) return
-    // Leave the landing before picking a route back through either stairwell.
-    if (p.onStairs) {
-      p.dx = p.x > 0 ? -1 : 1
-      p.dz = 0
-      botPlan = 0
-      return
-    }
     botPlan -= STEP
-    if (botPlan <= 0 || !botTarget || botTarget.f !== p.f) {
+    if (botPlan <= 0 || !botTarget) {
       const chasing =
-        time < 9 ||
+        time < 18 ||
         (inReach(p, prey, 7) && Math.hypot(prey.vx, prey.vz) > 0.6) ||
         (time < 61 && Math.random() < 0.12)
       const goal = chasing ? prey : pick(props.flat())
-      botTarget = goal.f === p.f ? goal : { x: p.x < 0 ? -10 : 10, z: 0, f: p.f, stair: true }
+      botTarget = goal
       botPath = route(p, botTarget)
-      botPlan = chasing ? 1 : 3.6
+      botPlan = chasing ? 1 : 11
     }
     while (botPath.length && distance(botPath.at(-1), p) < 0.22) botPath.pop()
     const n = botPath.at(-1)
@@ -231,7 +223,7 @@ export function huntMatch() {
     if (
       !p.cool &&
       inReach(p, prey, 1.8) &&
-      (time < 9 || botTarget === prey || Math.random() < 0.012)
+      (time < 18 || botTarget === prey || Math.random() < 0.012)
     )
       inspect(p)
   }
@@ -258,7 +250,7 @@ export function huntMatch() {
           p.wiggle = 5 + Math.random() * 7
         }
       } else if ((p.age += STEP) > 0.5) p.dx = p.dz = 0
-      const speed = p.id < 0 ? 3.55 : 5.928 * (active(p) && p.power > 8.6 ? 1.65 : 1)
+      const speed = p.id < 0 ? 4.65 : 5.928 * (active(p) && p.power > 8.6 ? 1.65 : 1)
       const ease = 1 - Math.exp(-16 * STEP)
       p.vx += (p.dx * speed - p.vx) * ease
       p.vz += (p.dz * speed - p.vz) * ease
@@ -279,6 +271,7 @@ export function huntMatch() {
         jump: p.jump,
         speed: round2(Math.min(1, Math.hypot(p.vx, p.vz) / 5.928)),
         kind: p.kind,
+        strike: p.strike,
       }))
     return {
       type: 'hunt',

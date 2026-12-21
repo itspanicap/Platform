@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { huntMatch, CAPACITY, STEP } from '../server/hunt.js'
-import { clear, walk, inReach, distance, props } from '../server/villa.js'
+import { elevation, clear, walk, inReach, distance, props } from '../server/villa.js'
 
 function tick(match, seconds) {
   for (let i = 0; i < Math.round(seconds / STEP); i++) match.step()
@@ -13,20 +13,45 @@ function solo() {
 }
 const actor = (m, id = 1) => m.state(id).actors.find((p) => p.id === id)
 
-test('both staircases are reachable from spawn and do not bounce between floors', () => {
-  for (const sign of [-1, 1]) {
-    const p = { x: 0, z: 0.4, f: 0 }
-    walk(p, sign * 10, 0, 1)
-    assert.equal(p.f, 1)
-    walk(p, 0, 0, 0.5)
-    assert.equal(p.f, 1)
-    walk(p, sign * 2, 0, 1)
-    walk(p, -sign * 2, 0, 1)
-    assert.equal(p.f, 0)
+test('stairs connect both wings continuously and the yard is open', () => {
+  const p = { x: 0, z: 0.4, f: 0 }
+  for (const sign of [1, -1]) {
+    for (let i = 0; i < 34; i++) {
+      const before = p.x
+      walk(p, sign, 0, 1)
+      assert.ok(Math.abs(p.x - before - sign) < 1e-6)
+      assert.ok(Math.abs(elevation(p.x) - elevation(before)) <= 0.500001)
+    }
+    assert.equal(p.f, Number(sign === 1))
+    assert.equal(elevation(p.x), p.f * 4)
   }
-  assert.equal(inReach({ x: -6, z: -5, f: 0 }, { x: -5, z: -5, f: 0 }, 2), false)
-  assert.equal(inReach({ x: 0, z: 0, f: 0 }, { x: 0, z: 0, f: 1 }, 2), false)
-  assert.equal(inReach({ x: 0, z: 0, f: 0 }, { x: 1, z: 0, f: 0 }, 2), true)
+  walk(p, 0, 19, 1)
+  assert.ok(p.z > 19)
+  assert.equal(inReach({ x: -6.6, z: -10 }, { x: -5.4, z: -10 }, 2), false)
+})
+
+test('bot paths reach every disguise in the villa and garden', () => {
+  const q = [{ x: 0, z: 0 }],
+    visited = new Set([0])
+  for (const p of q)
+    for (const [dx, dz] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      const x = p.x + dx,
+        z = p.z + dz,
+        key = x * 100 + z
+      if (visited.has(key) || !clear(x, z)) continue
+      visited.add(key)
+      q.push({ x, z })
+    }
+  for (const item of props.flat())
+    assert.ok(
+      q.some((n) => inReach(item, n, 2.25)),
+      JSON.stringify(item),
+    )
 })
 
 test('props time out, roles rotate and the hunter cannot see or move during setup', () => {
@@ -111,14 +136,12 @@ test('a hunter can find all three props on both floors', (t) => {
   }
   move(-1, 0, 13)
   check(2)
-  move(-1, 0, 21)
-  assert.equal(actor(m).f, 1)
-  move(0, -1, 12)
+  move(1, 0, 13)
+  move(0, 1, 63)
   check(1)
-  move(0, 1, 13)
-  assert.equal(actor(m).f, 0)
-  move(-1, 0, 5)
-  move(0, 1, 20)
+  move(0, -1, 63)
+  move(1, 0, 115)
+  assert.equal(actor(m).f, 1)
   check(0)
   assert.equal(m.state(1).phase, 'hunters')
 })

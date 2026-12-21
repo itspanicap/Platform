@@ -1,5 +1,5 @@
 import { t } from '../i18n.js'
-import { stairs, walls, furniture } from '../../server/villa.js'
+import { walls } from '../../server/villa.js'
 import './hud.css'
 
 const notes = {
@@ -23,7 +23,7 @@ export function huntHud(action) {
     <div class="huntBar">
       <i></i><strong></strong><time></time><i class="parcel"></i><b></b>
     </div>
-    <div class="huntMap"><canvas width="336" height="240"></canvas><span></span></div>
+    <div class="huntMap"><canvas width="400" height="260"></canvas><span></span></div>
     <div class="huntPrompt"></div>
     <div class="huntResult" role="status" hidden></div>
     <div class="huntActions">
@@ -40,16 +40,20 @@ export function huntHud(action) {
   use.onclick = () => action('use')
   const ctx = map.firstChild.getContext('2d')
   function drawMap(me, scan, tick) {
-    ctx.setTransform(12, 0, 0, 12, 168, 120)
-    ctx.clearRect(-14, -10, 28, 20)
-    ctx.fillStyle = '#504f68'
-    for (const [, x, z, w, d] of furniture[me.f]) ctx.fillRect(x - w / 2, z - d / 2, w, d)
-    ctx.fillStyle = '#d9dbff'
-    for (const [x, z, w, d] of walls) ctx.fillRect(x - w / 2, z - d / 2, w, d)
-    for (const x of stairs) {
-      ctx.fillStyle = '#63f7ef'
-      for (let j = -1; j < 2; j++) ctx.fillRect(x - 0.92, j * 0.62 - 0.15, 1.84, 0.3)
-    }
+    ctx.setTransform(4, 0, 0, 4, 96, 114)
+    ctx.clearRect(-24, -29, 102, 67)
+    ctx.fillStyle = '#618c59'
+    ctx.fillRect(-22, 16, 44, 18)
+    ctx.fillStyle = '#00dbff'
+    ctx.fillRect(-5.5, 21.5, 13, 9)
+    ctx.fillStyle = '#79718f'
+    ctx.fillRect(-22, -16, 44, 32)
+    ctx.fillRect(30, -26, 44, 32)
+    ctx.fillStyle = '#fff'
+    for (const [x, z, w, d] of walls)
+      ctx.fillRect(x - w / 2, z - d / 2, Math.max(w, 0.65), Math.max(d, 0.65))
+    ctx.fillStyle = '#ffcb28'
+    for (let i = 22; i < 30; i += 1.5) ctx.fillRect(i, -2, 1.05, 4)
     function dot(x, z, r, c) {
       ctx.fillStyle = c
       ctx.beginPath()
@@ -57,13 +61,12 @@ export function huntHud(action) {
       ctx.fill()
     }
     if (scan) {
-      const x = scan.f === me.f ? scan.x : me.x < 0 ? -10 : 10,
-        z = scan.f === me.f ? scan.z : 0
-      dot(x, z, 1.6 + Math.sin(tick * 6) * 0.53, '#ff934477')
-      dot(x, z, 0.79, '#ffb134')
+      dot(scan.x, scan.z, 4 + Math.sin(tick * 6), '#ff6530bb')
+      dot(scan.x, scan.z, 2.4, '#ffb134')
     }
-    dot(me.x, me.z, 1, '#9b69f8')
-    dot(me.x, me.z, 0.59, '#fff')
+    dot(me.x, me.z, 3, '#29153e')
+    dot(me.x, me.z, 2.3, '#52ff6a')
+    dot(me.x, me.z, 1.2, '#fff')
   }
   function button(el, label, cls, cool, blocked) {
     el.firstChild.className = cls
@@ -84,9 +87,12 @@ export function huntHud(action) {
     text(timer, pad(Math.floor(seconds / 60)) + ':' + pad(seconds % 60))
     timer.classList.toggle('urgent', seconds <= 10)
     text(count, String(s.left))
-    text(map.lastChild, t(me.f ? '2 этаж' : '1 этаж') + (s.single ? ' · ' + t('Боты') : ''))
+    text(
+      map.lastChild,
+      t(me.z > 16 ? 'Двор' : me.x > 22 && me.x < 30 ? 'Лестница' : me.f ? '2 этаж' : '1 этаж'),
+    )
     drawMap(me, s.scan, tick)
-    button(use, hide ? 'Копировать' : 'Проверить', hide ? 'wand' : '', s.cool, wait || end)
+    button(use, hide ? 'Копировать' : 'Удар', hide ? 'wand' : 'club', s.cool, wait || end)
     button(power, hide ? 'Рывок' : 'Радар', hide ? 'dash' : 'radar', s.power, wait || end)
     let msg = notes[s.note]
     if (s.scan && s.scan.f !== me.f)
@@ -96,7 +102,7 @@ export function huntHud(action) {
         ? 'Предметы прячутся…'
         : hide
           ? 'Копируй предметы и прячься'
-          : 'Проверяй предметы рядом'
+          : 'Ищи предметы и бей дубиной'
     text(hint, t(msg))
     hint.classList.toggle('notice', !!s.note)
     hint.hidden = !s.note && !wait && s.phase !== 'hide' && s.time < 68
