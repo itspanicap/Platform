@@ -91,7 +91,7 @@ document.addEventListener('dragstart', (e) => {
   if (!e.target.closest('input')) e.preventDefault()
 })
 $('#mute').innerHTML = icon('sound') + icon('mute')
-const games = [['Lake Park', 'lake.png'], ['Prop Hunt', 'hunt-chase-v4.webp']]
+const games = [['Lake Park', 'lake.png'], ['Prop Hunt', 'hunt-simple.webp']]
 const inVilla = () => new URLSearchParams(location.search).get('game') === 'hunt'
 const practice = () => inVilla() && new URLSearchParams(location.search).has('solo')
 function startGame() {
