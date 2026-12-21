@@ -49,7 +49,7 @@ export function huntHud(action) {
     const el = document.createElement('div')
     el.hidden = true
     el.className = 'signalMark'
-    el.textContent = '!'
+    el.setAttribute('aria-label',t('Сигнал'))
     root.append(el)
     return el
   })
@@ -89,7 +89,7 @@ export function huntHud(action) {
     )
     const pins = s.signals || []
     hearts.hidden = !hide
-    text(hearts, me.hp === 2 ? '♥♥' : '♥♡')
+    hearts.classList.toggle('hurt',me.hp===1)
     alert.hidden = !pins.length
     const nearest = pins.reduce(
       (best, p) =>
@@ -108,8 +108,10 @@ export function huntHud(action) {
     root.classList.toggle('signalling', !!pins.length)
     marks.forEach((el, i) => {
       const point = beacons[i]
-      el.hidden = !point || !point[2]
+      el.hidden = !point
       if (!el.hidden) {
+        el.classList.toggle('edge',point[2]!=null)
+        el.style.setProperty('--dir',(point[2]||0)+'rad')
         el.style.left = point[0] + '%'
         el.style.top = point[1] + '%'
       }
@@ -153,7 +155,8 @@ export function huntHud(action) {
     label.className = 'huntDamage'
     label.style.left = x + '%'
     label.style.top = y + '%'
-    label.textContent = hp ? '−1 ♥' : t('Нашли!')
+    label.textContent = hp ? '−1' : t('Нашли!')
+    label.classList.toggle('lostHeart',!!hp)
     root.append(label)
     setTimeout(() => label.remove(), 800)
   }

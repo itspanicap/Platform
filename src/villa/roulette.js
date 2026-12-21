@@ -85,6 +85,9 @@ export function roulette(root, renderer, audio, profile) {
       build(state.draw, self)
       signature = key
     }
+    const fade=Math.max(0,Math.min(1,age/.32,(DRAW-age)/.35))
+    panel.style.opacity=String(fade)
+    panel.style.transform='scale('+(.92+.08*fade)+')'
     const progress = Math.min(1, age / (DRAW - REVEAL))
     const offset = reduced.matches ? 0 : 17.4 * (1 - progress) ** 2.4
     strip.style.transform = 'translate3d(' + offset * 100 + '%,0,0)'

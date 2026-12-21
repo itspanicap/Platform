@@ -221,8 +221,8 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
         const score = (q) => distance(p, q) + (q.f === p.f ? 0 : 24)
         const q = hiding().sort((a, b) => score(a) - score(b))[0]
         p.scan = { x: q.x, z: q.z, f: q.f }
-        notify(p, 'scan', 6)
-        p.power = 8
+        notify(p, 'scan', 4)
+        p.power = 24
       }
     } else if (key === 'use' && !p.cool) {
       const nearest = nearestTarget(p)
@@ -254,18 +254,20 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
     const prey = hiding().sort((a, b) => priority(a) - priority(b))[0]
     if (!prey) return
     botPlan -= STEP
-    if (botPlan <= 0 || !botTarget) {
+    const spotted = hiding().filter(q=>q.signal || (inReach(p,q,8) && (q.speed>.15 || q.boost>0))).sort((a,b)=>priority(a)-priority(b))[0]
+    if (botPlan <= 0 || !botTarget || (spotted && !botTarget.id)) {
       const chasing =
         time < 18 ||
         (inReach(p, prey, 7) && Math.hypot(prey.vx, prey.vz) > 0.6) ||
         (time < 61 && Math.random() < 0.12)
-      const goal = chasing ? prey : pick(props.flat())
+      const goal = spotted || (chasing ? prey : pick(props.flat()))
       botTarget = goal
       botPath = route(p, botTarget)
-      botPlan = chasing ? 1 : 11
+      botPlan = goal.id ? .45 : 5
     }
     while (botPath.length && distance(botPath.at(-1), p) < 0.22) botPath.pop()
-    const n = botPath.at(-1)
+    const n = botTarget.id && inReach(p,botTarget,3) ? botTarget : botPath.at(-1)
+    if(!n) botPlan=Math.min(botPlan,.3)
     p.dx = n ? (n.x - p.x) / Math.max(0.15, distance(p, n)) : 0
     p.dz = n ? (n.z - p.z) / Math.max(0.15, distance(p, n)) : 0
     if (
@@ -317,9 +319,13 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
             const threat = list().find((q) => !active(q) && inReach(p, q, 3.4))
             if (threat && !p.power && phase === 'seek') {
               p.power = 9
-              const length = distance(p, threat) || 1
-              p.dx = (p.x - threat.x) / length
-              p.dz = (p.z - threat.z) / length
+              const angle=Math.atan2(p.z-threat.z,p.x-threat.x)
+              for(const turn of [0,.72,-.72,1.5,-1.5]){
+                const dx=Math.cos(angle+turn),dz=Math.sin(angle+turn)
+                if([.6,1.3,2].every(r=>clear(p.x+r*dx,p.z+r*dz,p.f))){
+                  p.dx=dx;p.dz=dz;break
+                }
+              }
             }
           }
         }

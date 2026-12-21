@@ -210,13 +210,8 @@ function animate(p, me, dt, reset) {
     a.shadow.scale.setScalar(1 - 0.21 * height)
     a.shadow.rotation.y = object.rotation.y
     if (p.boost && p.speed > 0.2 && elapsed > (a.trail || 0)) {
-      a.trail = elapsed + 0.055
-      fx.burst(
-        pos.clone().add(new T.Vector3(-Math.sin(p.yaw) * 0.53, 0.22, -Math.cos(p.yaw) * 0.53)),
-        [0x64fff5, 0xffef76, 0xffffff],
-        3,
-        1.12,
-      )
+      a.trail = elapsed + .04
+      fx.streak(pos,p.yaw)
     }
   }
   a.floor = p.f
@@ -334,7 +329,7 @@ function render(dt) {
   if (signals > previousSignals) audio.huntCue('chime')
   previousSignals = signals
   if (state.note && state.note !== previousNote) {
-    if (state.note !== 'miss')
+    if (!['miss','dash','hurt'].includes(state.note))
       fx.burst(
         pos.clone().add(new T.Vector3(0, 0.8, 0)),
         state.note === 'scan' ? [0x42ffdb, 0x32ddff] : [0xff449d, 0xffcc00, 0x94ff27, 0x7482ff],
@@ -372,11 +367,10 @@ function render(dt) {
   renderer.render(scene, camera)
   const beacons = state.signals.map((pin) => {
     temp.set(pin.x, elevation(pin.x, pin.z) + 2.18, pin.z).project(camera)
-    return [
-      clamp((temp.x + 1) * 50, 6, 94),
-      clamp((1 - temp.y) * 50, 28, 78),
-      Math.abs(temp.x) < 0.94 && Math.abs(temp.y) < 0.88 && temp.z <= 1,
-    ]
+    const sign=temp.z>1?-1:1
+    const x=temp.x*sign,y=-temp.y*sign
+    const k=Math.max(1,Math.abs(x)/.86,Math.abs(y)/.74)
+    return [50+50*x/k,50+50*y/k,k>1?Math.atan2(y,x*camera.aspect):null]
   })
   if (!state.draw) hud.update(state, me, elapsed, beacons)
   if (!speech.hidden) {

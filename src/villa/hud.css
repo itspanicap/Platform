@@ -46,7 +46,7 @@
     font-weight: 1000;
     white-space: nowrap;
     paint-order: stroke fill;
-    -webkit-text-stroke: 0.18em #110e1a;
+    -webkit-text-stroke:0; text-shadow:0.090em 0.000em #121020,0.078em 0.045em #121020,0.045em 0.078em #121020,0.000em 0.090em #121020,-0.045em 0.078em #121020,-0.078em 0.045em #121020,-0.090em 0.000em #121020,-0.078em -0.045em #121020,-0.045em -0.078em #121020,-0.000em -0.090em #121020,0.045em -0.078em #121020,0.078em -0.045em #121020,0 .13em #121020;
     font-variant-numeric: tabular-nums;
   }
   @media (prefers-reduced-motion: no-preference) {
@@ -66,8 +66,7 @@
     font-weight: 1000;
     text-transform: uppercase;
     paint-order: stroke fill;
-    -webkit-text-stroke: 0.26em #121020;
-    text-shadow: 0 0.14em #121020;
+    -webkit-text-stroke:0; text-shadow:0.130em 0.000em #121020,0.113em 0.065em #121020,0.065em 0.113em #121020,0.000em 0.130em #121020,-0.065em 0.113em #121020,-0.113em 0.065em #121020,-0.130em 0.000em #121020,-0.113em -0.065em #121020,-0.065em -0.113em #121020,-0.000em -0.130em #121020,0.065em -0.113em #121020,0.113em -0.065em #121020,0 .13em #121020;
   }
   .huntBar,
   .huntResult,
@@ -99,7 +98,7 @@
       font-size: 1.63em;
       margin: 0 0.21em 0 0.42em;
       font-variant-numeric: tabular-nums;
-      -webkit-text-stroke: 0.21em #110e1a;
+      -webkit-text-stroke:0; text-shadow:0.105em 0.000em #121020,0.091em 0.052em #121020,0.053em 0.091em #121020,0.000em 0.105em #121020,-0.052em 0.091em #121020,-0.091em 0.052em #121020,-0.105em 0.000em #121020,-0.091em -0.052em #121020,-0.053em -0.091em #121020,-0.000em -0.105em #121020,0.053em -0.091em #121020,0.091em -0.053em #121020,0 .13em #121020;
     }
     time.urgent {
       color: #ff5483;
@@ -168,7 +167,7 @@
       white-space: nowrap;
       text-transform: uppercase;
       paint-order: stroke fill;
-      -webkit-text-stroke: 0.15em #0e1021;
+      -webkit-text-stroke:0; text-shadow:0.075em 0.000em #121020,0.065em 0.037em #121020,0.038em 0.065em #121020,0.000em 0.075em #121020,-0.037em 0.065em #121020,-0.065em 0.037em #121020,-0.075em 0.000em #121020,-0.065em -0.037em #121020,-0.038em -0.065em #121020,-0.000em -0.075em #121020,0.038em -0.065em #121020,0.065em -0.038em #121020,0 .13em #121020;
     }
   }
   .huntPrompt {
@@ -231,7 +230,7 @@
       translate: -50% 0;
       white-space: nowrap;
       font-size: 0.87em;
-      -webkit-text-stroke: 0.31em #100d18;
+      -webkit-text-stroke:0; text-shadow:0.155em 0.000em #121020,0.134em 0.077em #121020,0.078em 0.134em #121020,0.000em 0.155em #121020,-0.077em 0.134em #121020,-0.134em 0.077em #121020,-0.155em 0.000em #121020,-0.134em -0.077em #121020,-0.078em -0.134em #121020,-0.000em -0.155em #121020,0.078em -0.134em #121020,0.134em -0.078em #121020,0 .13em #121020;
     }
     kbd {
       position: absolute;
@@ -303,13 +302,12 @@
     font-size: 1.65em;
     color: #ff395f;
     letter-spacing: 0.08em;
-    -webkit-text-stroke: 0.16em #240e20;
+    -webkit-text-stroke:0; text-shadow:0.080em 0.000em #121020,0.069em 0.040em #121020,0.040em 0.069em #121020,0.000em 0.080em #121020,-0.040em 0.069em #121020,-0.069em 0.040em #121020,-0.080em 0.000em #121020,-0.069em -0.040em #121020,-0.040em -0.069em #121020,-0.000em -0.080em #121020,0.040em -0.069em #121020,0.069em -0.040em #121020,0 .13em #121020;
   }
   &.signalling {
     box-shadow: inset 0 0 2.6em #ff173879;
   }
-  .signalAlert,
-  .signalMark {
+  .signalAlert {
     position: absolute;
     translate: -50% 0;
     color: white;
@@ -319,7 +317,7 @@
       0 0.13em #2c1020,
       inset 0 0.1em #ffbdaf;
     border-radius: 1em;
-    -webkit-text-stroke: 0.17em #60071d;
+    -webkit-text-stroke:0; text-shadow:0.085em 0.000em #121020,0.074em 0.042em #121020,0.043em 0.074em #121020,0.000em 0.085em #121020,-0.042em 0.074em #121020,-0.074em 0.042em #121020,-0.085em 0.000em #121020,-0.074em -0.042em #121020,-0.043em -0.074em #121020,-0.000em -0.085em #121020,0.043em -0.074em #121020,0.074em -0.043em #121020,0 .13em #121020;
     animation: huntPop 0.3s ease-out;
   }
   .signalAlert {
@@ -335,7 +333,10 @@
     height: 1.45em;
     display: grid;
     place-items: center;
-    translate: -50% -100%;
+    position:absolute;
+    translate:-50% -50%;
+    background:url('./ping.png') center/contain no-repeat;
+    pointer-events:none;
   }
   .signalMark::after {
     content: '';
@@ -378,8 +379,7 @@
     font-size: 6em;
     line-height: 1;
     color: #ffda40;
-    -webkit-text-stroke-width: 0.15em;
-    text-shadow: 0 0.085em #121020;
+    -webkit-text-stroke:0; text-shadow:0.075em 0.000em #121020,0.065em 0.037em #121020,0.038em 0.065em #121020,0.000em 0.075em #121020,-0.037em 0.065em #121020,-0.065em 0.037em #121020,-0.075em 0.000em #121020,-0.065em -0.037em #121020,-0.038em -0.065em #121020,-0.000em -0.075em #121020,0.038em -0.065em #121020,0.065em -0.038em #121020,0 .13em #121020;
   }
 }
 
@@ -406,4 +406,26 @@
     transform: translate(-50%, -200%);
     opacity: 0;
   }
+}
+
+#game #huntHud {
+  .signalMark.edge::before {
+    content:'';
+    position:absolute;
+    width:.54em;height:.68em;
+    background:#ff294a;
+    clip-path:polygon(0 0,100% 50%,0 100%);
+    transform:rotate(var(--dir)) translateX(.95em);
+  }
+  .huntHearts::before,.huntHearts::after,.lostHeart::after {
+    content:'';
+    display:inline-block;
+    vertical-align:middle;
+    width:1em;height:1em;
+    background:url('./heart.png') center/contain no-repeat;
+  }
+  .huntHearts.hurt::after {filter:grayscale(1);opacity:.45}
+}
+@media (any-pointer:coarse),(max-width:900px) {
+  #game #huntHud .huntActions button kbd {display:none!important}
 }

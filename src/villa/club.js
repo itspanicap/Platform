@@ -104,6 +104,13 @@ export function particles(scene) {
   const live = [],
     dummy = new T.Object3D(),
     color = new T.Color()
+  function streak(pos,yaw){
+    const x=Math.sin(yaw),z=Math.cos(yaw)
+    for(const side of [-.48,.48]){
+      live.push({yaw,p:pos.clone().add(new T.Vector3(side*z-.52*x,.22+Math.random()*.62,-side*x-.52*z)),v:new T.Vector3(-x*2,0,-z*2),age:0,life:.18,c:Math.random()<.5?0x56ffff:0xffffff})
+    }
+    if(live.length>160)live.splice(0,live.length-160)
+  }
   function burst(pos, palette, count, force) {
     for (let i = 0; i < count; i++) {
       const a = i * 2.4,
@@ -127,12 +134,16 @@ export function particles(scene) {
         live.splice(i, 1)
         continue
       }
-      b.v.y -= 12 * dt
+      if(b.yaw==null)b.v.y -= 12 * dt
       b.p.addScaledVector(b.v, dt)
       dummy.position.copy(b.p)
       dummy.rotation.set(i + b.age * 6, b.age * 8, i + b.age * 5)
       const s = 0.16 * (1 - b.age / b.life)
       dummy.scale.set(s, 1.65 * s, s * 0.6)
+      if(b.yaw!=null){
+        dummy.rotation.set(0,b.yaw,0)
+        dummy.scale.set(s*.36,s*.36,s*9)
+      }
       dummy.updateMatrix()
       mesh.setColorAt(mesh.count, color.setHex(b.c))
       mesh.setMatrixAt(mesh.count++, dummy.matrix)
@@ -140,5 +151,5 @@ export function particles(scene) {
     mesh.instanceMatrix.needsUpdate = true
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
   }
-  return { burst, update }
+  return { burst, update, streak }
 }

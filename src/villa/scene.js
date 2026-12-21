@@ -1,3 +1,4 @@
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { wallShell } from './walls.js'
 import * as T from 'three'
 import { collection } from '../collection/pack.js'
@@ -410,6 +411,18 @@ export function propShadow(parent, kind) {
 }
 
 function selection(items) {
+  const cache=new WeakMap()
+  function smooth(source){
+    if(!cache.has(source)){
+      const raw=new T.BufferGeometry()
+      raw.setAttribute('position',source.attributes.position)
+      raw.setIndex(source.index)
+      const geometry=mergeVertices(raw,.0001)
+      geometry.computeVertexNormals()
+      cache.set(source,geometry)
+    }
+    return cache.get(source)
+  }
   const material = new T.ShaderMaterial({
     side: T.BackSide,
     depthWrite: false,
@@ -446,7 +459,7 @@ function selection(items) {
       const inverse = unit.matrixWorld.clone().invert()
       unit.traverse((m) => {
         if (!m.isMesh || m.name === 'contact' || m.material.transparent) return
-        const shell = new T.Mesh(m.geometry, material)
+        const shell = new T.Mesh(smooth(m.geometry), material)
         shell.matrixAutoUpdate = false
         shell.matrix.multiplyMatrices(inverse, m.matrixWorld)
         shells.add(shell)
