@@ -2,7 +2,7 @@ import { roulette } from './villa/roulette.js'
 import * as T from 'three'
 import { audio, canvas, input, renderer, sdk, speech } from './game-runtime.js'
 import { connectLake, disconnectLake, sendHunt } from './net.js'
-import { viewport } from './display.js'
+import { viewport, gamePoint } from './display.js'
 import { createChibi } from './chibi.js'
 import { readOutfit, shop } from './wardrobe.js'
 import { clock } from './mesh.js'
@@ -52,7 +52,7 @@ let state,
   elapsed,
   accumulated
 let cameraX, cameraZ, zoom, targetZoom, lastRound, previousNote, previousPhase
-let queuedAction
+const actions = []
 
 function ring(color, r, thickness) {
   const mesh = new T.Mesh(
@@ -70,7 +70,7 @@ let ripple = 0,
 function action(key) {
   if (!running || game.inert || sdk.suspended || !state) return
   if (game.classList.contains('huntWaiting')) return
-  queuedAction = key
+  if (!actions.includes(key)) actions.push(key)
   sdk.playing()
 }
 addEventListener('keydown', (e) => {
@@ -88,11 +88,15 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyQ') action('power')
 })
 let room
-let press
+const presses = new Map()
 canvas.addEventListener('pointerdown', (e) => {
-  if (e.button === 0) press = [e.clientX, e.clientY, e.pointerId]
+  if (e.pointerType === 'touch' && gamePoint(e, viewport())[0] < viewport().width / 2) return
+  if (e.button === 0) presses.set(e.pointerId, [e.clientX, e.clientY, e.pointerId])
 })
+canvas.addEventListener('pointercancel', (e) => presses.delete(e.pointerId))
 canvas.addEventListener('pointerup', (e) => {
+  const press = presses.get(e.pointerId)
+  presses.delete(e.pointerId)
   if (
     press &&
     press[2] === e.pointerId &&
@@ -106,6 +110,7 @@ function release(id) {
   actor.object.removeFromParent()
   scene.remove(actor.shadow)
   if (actor.chibi) {
+    actor.object.scale.copy(actor.baseScale)
     pool.push(actor)
   }
   actors.delete(id)
@@ -146,11 +151,24 @@ function spawn(p) {
   actor.object.visible = true
   actor.wasJumping = false
   scene.add(actor.object)
+  actor.baseScale = actor.object.scale.clone()
   actors.set(p.id, actor)
   return actor
 }
 function animate(p, me, dt, reset, end) {
   let a = actors.get(p.id)
+  if (a?.kind && p.respawn > 1 && !reset) {
+    const t = 1 - (p.respawn - 1) / 0.45
+    a.object.scale
+      .copy(a.baseScale)
+      .multiplyScalar(Math.max(0.01, 1 + 0.3 * Math.sin(t * Math.PI) - t * t))
+    a.object.rotation.y += dt * 10
+    a.object.position.y =
+      elevation(a.object.position.x, a.object.position.z) + Math.sin(t * Math.PI) * 0.85
+    a.shadow.scale.setScalar(1 - t)
+    return
+  }
+  if (a?.kind && p.respawn) fx.burst(a.object.position, [0xff5858, 0xffdb46, 0xffffff], 36, 3)
   if (a && (a.kind || '') !== p.kind) {
     release(p.id)
     a = null
@@ -170,6 +188,12 @@ function animate(p, me, dt, reset, end) {
   const flight = a.jump.step(dt, p.jump > 0 && (!a.wasJumping || p.jump > a.wasJumping), false)
   a.wasJumping = p.jump
   if (chibi) {
+    const rise = T.MathUtils.smoothstep(1 - p.respawn, 0.3, 0.84)
+    object.scale
+      .copy(a.baseScale)
+      .multiplyScalar(0.001 + 0.999 * rise + 0.16 * Math.sin(Math.PI * rise))
+    if (p.respawn && rise > 0.1 && !a.appearing) fx.burst(pos, [0xffda41, 0xffffff], 22, 2)
+    a.appearing = !!p.respawn && rise > 0.1
     const inv = dt && !snap ? 1 / dt : 0
     const moveSpeed = end ? 0 : p.speed
     chibi.animate(
@@ -211,8 +235,8 @@ function animate(p, me, dt, reset, end) {
     a.shadow.scale.setScalar(1 - 0.21 * height)
     a.shadow.rotation.y = object.rotation.y
     if (p.boost && p.speed > 0.2 && elapsed > (a.trail || 0)) {
-      a.trail = elapsed + .04
-      fx.streak(pos,p.yaw)
+      a.trail = elapsed + 0.04
+      fx.streak(pos, p.yaw)
     }
   }
   a.floor = p.f
@@ -286,8 +310,7 @@ function simulate(dt) {
   if (x || z || jump) sdk.playing()
   targetZoom = clamp(targetZoom + input.tiltDelta(), 0, 1)
   zoom = damp(zoom, targetZoom, 11, dt)
-  const packet = { x, z, jump, action: queuedAction }
-  queuedAction = null
+  const packet = { x, z, jump, action: actions.shift() ?? null }
   if (room) {
     state = room.update(dt, packet) || state
     return
@@ -318,7 +341,7 @@ function render(dt) {
   updateJolts(reset ? 1 : dt)
   for (const p of state.actors) animate(p, me, dt, reset, end)
   const pos = actors.get(self).object.position
-  marker.visible = !me.kind
+  marker.visible = !me.kind && !me.respawn
   marker.position.set(
     pos.x,
     (onStairs(pos.x, pos.z) ? stairs.height / stairs.count + 0.07 : 0.036) +
@@ -331,7 +354,7 @@ function render(dt) {
   if (signals > previousSignals) audio.huntCue('shout')
   previousSignals = signals
   if (state.note && state.note !== previousNote) {
-    if (!['miss','dash','hurt'].includes(state.note))
+    if (!['miss', 'dash', 'hurt'].includes(state.note))
       fx.burst(
         pos.clone().add(new T.Vector3(0, 0.8, 0)),
         state.note === 'scan' ? [0x42ffdb, 0x32ddff] : [0xff449d, 0xffcc00, 0x94ff27, 0x7482ff],
@@ -354,9 +377,10 @@ function render(dt) {
   pulse.visible = ripple > 0
   pulse.material.opacity = ripple * 1.6
   pulse.scale.setScalar((state.scan ? 7 : 2.25) * (1 - (ripple / 0.56) ** 2))
+  const follow = me.respawn > 1.15 ? 0 : me.respawn ? 4.8 : 7.4
   const lead = (end ? 0 : me.speed) * 0.55
-  cameraX = reset ? me.x : damp(cameraX, me.x + lead * Math.sin(me.yaw), 7.4, dt)
-  cameraZ = reset ? me.z : damp(cameraZ, me.z + lead * Math.cos(me.yaw), 7.4, dt)
+  cameraX = reset ? me.x : damp(cameraX, me.x + lead * Math.sin(me.yaw), follow, dt)
+  cameraZ = reset ? me.z : damp(cameraZ, me.z + lead * Math.cos(me.yaw), follow, dt)
   lastRound = state.round
   const pitch = 0.675 + zoom * 0.225
   viewer.copy(pos)
@@ -369,10 +393,11 @@ function render(dt) {
   renderer.render(scene, camera)
   const beacons = state.signals.map((pin) => {
     temp.set(pin.x, elevation(pin.x, pin.z) + 2.18, pin.z).project(camera)
-    const sign=temp.z>1?-1:1
-    const x=temp.x*sign,y=-temp.y*sign
-    const k=Math.max(1,Math.abs(x)/.86,Math.abs(y)/.74)
-    return [50+50*x/k,50+50*y/k,k>1?Math.atan2(y,x*camera.aspect):null]
+    const sign = temp.z > 1 ? -1 : 1
+    const x = temp.x * sign,
+      y = -temp.y * sign
+    const k = Math.max(1, Math.abs(x) / 0.86, Math.abs(y) / 0.74)
+    return [50 + (50 * x) / k, 50 + (50 * y) / k, k > 1 ? Math.atan2(y, x * camera.aspect) : null]
   })
   if (!state.draw) hud.update(state, me, elapsed, beacons)
   if (!speech.hidden) {
@@ -455,7 +480,9 @@ export async function setPlaying(active, { solo = false } = {}) {
     state = local.state(self)
     game.classList.add('solo')
   }
-  lastRound = previousPhase = previousNote = queuedAction = null
+  lastRound = previousPhase = previousNote = null
+  actions.length = 0
+  presses.clear()
   zoom = targetZoom = 1
   elapsed = accumulated = ripple = previousSignals = 0
   hud.root.hidden = false

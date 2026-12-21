@@ -51,10 +51,22 @@ export function huntHud(action) {
   })
   const [power, use] = buttons.children
   signal.title = t('Сигнал') + ' (F)'
-  signal.setAttribute('aria-label',t('Сигнал'))
-  signal.onclick = () => action('signal')
-  power.onclick = () => action('power')
-  use.onclick = () => action('use')
+  signal.setAttribute('aria-label', t('Сигнал'))
+  for (const [el, key] of [
+    [signal, 'signal'],
+    [power, 'power'],
+    [use, 'use'],
+  ]) {
+    el.style.touchAction = 'none'
+    el.onpointerdown = (e) => {
+      if (e.pointerType !== 'touch' || el.disabled) return
+      e.preventDefault()
+      action(key)
+    }
+    el.onclick = (e) => {
+      if (e.pointerType !== 'touch' && !e.sourceCapabilities?.firesTouchEvents) action(key)
+    }
+  }
   const plan = minimap(map)
   function button(el, label, cls, cool, blocked) {
     el.firstChild.className = cls
@@ -127,7 +139,10 @@ export function huntHud(action) {
     result.classList.toggle('hunters', s.phase === 'hunters')
     result.classList.toggle('props', s.phase === 'props')
     if (end) {
-      text(result.firstChild, t(s.phase === 'hunters' ? 'Охотники победили!' : 'Предметы победили!'))
+      text(
+        result.firstChild,
+        t(s.phase === 'hunters' ? 'Охотники победили!' : 'Предметы победили!'),
+      )
       text(result.lastChild, String(seconds))
     }
   }
@@ -137,7 +152,7 @@ export function huntHud(action) {
     label.style.left = x + '%'
     label.style.top = y + '%'
     label.textContent = hp ? '−1' : t('Нашли!')
-    label.classList.toggle('lostHeart',!!hp)
+    label.classList.toggle('lostHeart', !!hp)
     root.append(label)
     setTimeout(() => label.remove(), 800)
   }

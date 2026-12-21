@@ -49,7 +49,9 @@ function route(bot, goal) {
         if (clear(x, z)) nodes.set(x * 100 + z, { x, z })
       }
     for (const [key, n] of nodes)
-      n.edges = [100, -100, 1, -1].map((d) => nodes.get(key + d)).filter(Boolean)
+      n.edges = [100, -100, 1, -1]
+        .map((d) => nodes.get(key + d))
+        .filter((m) => m && clear((n.x + m.x) / 2, (n.z + m.z) / 2))
     graph = [...nodes.values()]
   }
   const nearest = (p) => graph.reduce((a, b) => (distance(a, p) < distance(b, p) ? a : b))
@@ -76,9 +78,7 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
   let phase,
     time,
     round = 0,
-    botPath = [],
-    botPlan = 0,
-    botTarget = null
+    brains = new Map()
   const list = () => [...players.values()]
   const hiding = () => list().filter(active)
   const human = () => list().filter((p) => p.id > 0)
@@ -94,6 +94,7 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
       f: hunter ? 0 : f,
       hunter,
       caught: false,
+      respawn: 0,
       kind: hunter ? '' : pick(kinds),
       speed: 0,
       vx: 0,
@@ -140,9 +141,7 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
     }
     phase = 'draw'
     time = DRAW
-    botPath = []
-    botPlan = 0
-    botTarget = null
+    brains.clear()
   }
   function startNetworkRound(draw, ids) {
     players.clear()
@@ -200,7 +199,21 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
       return
     }
     notify(p, 'found')
-    target.caught = true
+    Object.assign(target, {
+      caught: true,
+      respawn: 1.45,
+      x: 0,
+      z: 0.4,
+      f: 0,
+      vx: 0,
+      vz: 0,
+      dx: 0,
+      dz: 0,
+      jump: 0,
+      speed: 0,
+      yaw: -0.35,
+    })
+    brains.delete(target.id)
     target.kind = ''
     target.cool = target.power = 0
     notify(target, 'caught', 3)
@@ -247,35 +260,79 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
       p.age = 0
     }
     if (msg.jump === true && !p.jump) p.jump = 0.67
-    if (msg.action) action(p, msg.action)
+    if (msg.action && !p.respawn) action(p, msg.action)
   }
   function think(p) {
-    const priority = (q) => distance(q, p) + (q.f === p.f ? 0 : 24)
-    const prey = hiding().sort((a, b) => priority(a) - priority(b))[0]
-    if (!prey) return
-    botPlan -= STEP
-    const spotted = hiding().filter(q=>q.signal || (inReach(p,q,8) && (q.speed>.15 || q.boost>0))).sort((a,b)=>priority(a)-priority(b))[0]
-    if (botPlan <= 0 || !botTarget || (spotted && !botTarget.id)) {
-      const chasing =
-        time < 18 ||
-        (inReach(p, prey, 7) && Math.hypot(prey.vx, prey.vz) > 0.6) ||
-        (time < 61 && Math.random() < 0.12)
-      const goal = spotted || (chasing ? prey : pick(props.flat()))
-      botTarget = goal
-      botPath = route(p, botTarget)
-      botPlan = goal.id ? .45 : 5
+    let brain = brains.get(p.id)
+    if (!brain || brain.caught !== p.caught) {
+      brain = { caught: p.caught, path: [], plan: 0, focus: 0, stuck: 0 }
+      brains.set(p.id, brain)
     }
-    while (botPath.length && distance(botPath.at(-1), p) < 0.22) botPath.pop()
-    const n = botTarget.id && inReach(p,botTarget,3) ? botTarget : botPath.at(-1)
-    if(!n) botPlan=Math.min(botPlan,.3)
-    p.dx = n ? (n.x - p.x) / Math.max(0.15, distance(p, n)) : 0
-    p.dz = n ? (n.z - p.z) / Math.max(0.15, distance(p, n)) : 0
-    if (
-      !p.cool &&
-      inReach(p, prey, 1.8) &&
-      (time < 18 || botTarget === prey || Math.random() < 0.012)
-    )
-      inspect(p)
+    const seek = !active(p)
+    const nearby = list()
+      .filter((q) => active(q) !== active(p) && !q.respawn)
+      .sort((a, b) => distance(a, p) - distance(b, p))
+    const threat = nearby.find((q) => inReach(p, q, 5))
+    brain.plan -= STEP
+    brain.focus -= STEP
+    if (brain.last && distance(p, brain.last) < 0.025 && (p.dx || p.dz)) brain.stuck += STEP
+    else brain.stuck = 0
+    brain.last = { x: p.x, z: p.z }
+    const blocked = brain.stuck > 0.45
+    if (blocked) {
+      brain.stuck = 0
+      brain.plan = 0
+      brain.path = []
+    }
+    if (seek) {
+      let prey = nearby.find((q) => q.id === brain.lock)
+      const seen =
+        nearby.find(
+          (q) => inReach(p, q, 8) && (q.speed > 0.1 || q.boost || distance(p, q) < 2.6),
+        ) || nearby.find((q) => q.signal)
+      if (!prey || brain.focus <= 0) {
+        prey = seen || (time < 35 ? nearby[0] : null)
+        brain.lock = prey?.id
+        if (prey) {
+          brain.focus = 6
+          brain.plan = 0
+        }
+      }
+      if (prey && inReach(p, prey, 1.95) && !p.cool && !prey.shield) inspect(p)
+      if (brain.plan <= 0 || (!prey && !brain.path.length)) {
+        const floor = nearby.some(q => q.f === p.f) ? p.f : 1 - p.f
+        const goal = prey || pick(props[floor])
+        brain.path = route(p, goal)
+        brain.plan = prey ? 0.55 : floor === p.f ? 6 : 14
+      }
+      if (
+        prey &&
+        active(prey) &&
+        inReach(p, prey, 2.4) &&
+        clear((p.x + prey.x) / 2, (p.z + prey.z) / 2)
+      ) {
+        brain.path = [prey]
+      }
+    } else {
+      const flee = phase === 'seek' && threat
+      if (flee && !p.power) p.power = 10
+      if ((flee && !brain.flee) || brain.plan <= 0) {
+        const options = props[p.f].filter((q) => distance(p, q) > 4 && distance(p, q) < 16)
+        const goal = flee
+          ? options.sort((a, b) => distance(b, threat) - distance(a, threat))[0]
+          : options.length
+            ? pick(options)
+            : null
+        brain.path = route(p, goal || pick(props[p.f]))
+        brain.plan = flee ? 1.6 : 12 + Math.random() * 16
+        brain.flee = !!flee
+      }
+    }
+    while (brain.path.length && distance(brain.path.at(-1), p) < 0.34) brain.path.pop()
+    const n = brain.path.at(-1)
+    const d = n ? Math.max(0.1, distance(p, n)) : 1
+    p.dx = n ? (n.x - p.x) / d : 0
+    p.dz = n ? (n.z - p.z) / d : 0
   }
   function step(owns = () => true, coordinator = true) {
     time = round2(time - STEP)
@@ -296,10 +353,13 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
       } else if (networked) time = 0
       else begin()
     }
-    if (phase !== 'seek' && phase !== 'hide') return
+    if (phase !== 'seek' && phase !== 'hide') {
+      for (const p of list()) p.respawn = Math.max(0, round2(p.respawn - STEP))
+      return
+    }
     for (const p of list()) {
       if (p.hunter && phase === 'hide') continue
-      for (const k of ['cool', 'power', 'notice', 'jump', 'shield', 'boost'])
+      for (const k of ['cool', 'power', 'notice', 'jump', 'shield', 'boost', 'respawn'])
         p[k] = Math.max(0, round2((p[k] || 0) - STEP))
       if (phase === 'seek' && active(p)) {
         p.silence = round2(p.silence - STEP)
@@ -308,33 +368,13 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
       }
       if (p.id < 0) {
         if (!owns(p.id)) continue
-        if (p.hunter) think(p)
-        else if (active(p)) {
-          if ((p.wiggle -= STEP) <= 0) {
-            p.jump = 0.48
-            p.wiggle = 5 + Math.random() * 7
-          }
-          // In full network rooms, break cover for a short sprint if approached.
-          if (capacity === CAPACITY || p.boost > 0) {
-            const threat = list().find((q) => !active(q) && inReach(p, q, 3.4))
-            if (threat && !p.power && phase === 'seek') {
-              p.power = 9
-              const angle=Math.atan2(p.z-threat.z,p.x-threat.x)
-              for(const turn of [0,.72,-.72,1.5,-1.5]){
-                const dx=Math.cos(angle+turn),dz=Math.sin(angle+turn)
-                if([.6,1.3,2].every(r=>clear(p.x+r*dx,p.z+r*dz,p.f))){
-                  p.dx=dx;p.dz=dz;break
-                }
-              }
-            }
-          }
-        }
-        if (!p.hunter && p.power < 8.25) p.dx = p.dz = 0
+        if (!p.respawn) think(p)
       } else if ((p.age += STEP) > 0.5) p.dx = p.dz = 0
       if (!frameDriven) move(p, STEP)
     }
   }
   function move(p, dt) {
+    if (p.respawn) return
     const burst = active(p) ? Math.max(p.boost / 1.65, (p.power - 8.4) / 1.6, 0) : 0
     const speed = (p.id < 0 ? 4.65 : 5.928) * (1 + Math.min(1, burst * 3) * 0.63)
     moveAvatar(p, p.dx, p.dz, dt, walk, speed)
@@ -344,14 +384,13 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
     if (!frameDriven || !['hide', 'seek'].includes(phase)) return
     if (p && (phase === 'seek' || active(p))) move(p, dt)
     for (const bot of players.values())
-      if (bot.id < 0 && owns(bot.id) && !bot.caught && (phase === 'seek' || active(bot)))
-        move(bot, dt)
+      if (bot.id < 0 && owns(bot.id) && (phase === 'seek' || active(bot))) move(bot, dt)
   }
   function state(id) {
     const me = players.get(id)
     const actors = list()
       .filter((p) => phase !== 'draw' || p === me)
-      .filter((p) => !(phase === 'hide' && me.hunter && !p.hunter) && !(p.caught && p.id < 0))
+      .filter((p) => !(phase === 'hide' && me.hunter && !p.hunter))
       .map((p) => ({
         id: p.id,
         x: frameDriven ? p.x : round2(p.x),
@@ -361,6 +400,7 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
         jump: p.jump,
         speed: round2(p.speed),
         kind: p.kind,
+        respawn: p.respawn,
         strike: p.strike,
         impact: p.impact,
         hp: p.hp,
@@ -424,7 +464,7 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
       if (!Number.isInteger(p.id) || !validPose(p) || (p.kind !== '' && !allowed.has(p.kind)))
         return false
       const old = players.get(p.id)
-      if (old && round === data.round && keep(p.id)) {
+      if (old && old.caught === p.caught && round === data.round && keep(p.id)) {
         for (const k of motionFields) p[k] = old[k]
         if (p.id < 0) p.power = old.power
       }
@@ -436,10 +476,11 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
       (networked && (draw?.round !== data.round || hunters[0].id !== draw.winner))
     )
       return false
+    if (round !== data.round) brains.clear()
     players.clear()
     for (const p of rows) players.set(p.id, p)
     ;({ round, time, phase } = data)
-    botPlan = 0
+    if (!networked) brains.clear()
     return true
   }
   return {
@@ -478,6 +519,7 @@ const fields = [
   'drawSlot',
   'hunter',
   'caught',
+  'respawn',
   'kind',
   'strike',
   'impact',

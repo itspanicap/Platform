@@ -1,3 +1,4 @@
+import { currentRoomNames } from './net.js'
 import { language, t } from './i18n.js'
 import { scrollPane } from './scroll.js'
 
@@ -179,7 +180,7 @@ export function setupSocial(account, avatar, refresh, updateSearch) {
           row.className = 'roomEnter'
           row.style.setProperty(
             '--delay',
-            Math.min(list.children.length, 6) * 45 + 'ms',
+            Math.min(list.children.length, 6) * 12 + 'ms',
           )
         }
         row.append(card)
@@ -194,7 +195,7 @@ export function setupSocial(account, avatar, refresh, updateSearch) {
     } catch {
       if (current === generation) {
         signature = ''
-        list.textContent = t('Не удалось загрузить')
+        if (!list.children.length) list.textContent = t('Не удалось загрузить')
       }
     }
   }
@@ -205,7 +206,15 @@ export function setupSocial(account, avatar, refresh, updateSearch) {
     panel.hidden = !visible
     if (!visible) return
     signature = ''
-    list.textContent = '…'
+    const names = currentRoomNames()
+    list.textContent = names.length ? '' : '…'
+    for (const name of names) {
+      const row = document.createElement('div')
+      const label = document.createElement('span')
+      label.textContent = name
+      row.append(label)
+      list.append(row)
+    }
     reset()
     loadRoom()
     timer = setInterval(() => {

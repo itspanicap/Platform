@@ -42,7 +42,8 @@ export function clientRoom(self, peers, send, draw) {
       bots.map((p) => p.id),
       available,
     )
-    for (const p of match.players.values()) if (p.id < 0 && p.hunter) owners.set(p.id, leader)
+    for (const p of match.players.values())
+      if (p.id < 0 && (p.hunter || p.caught)) owners.set(p.id, leader)
     dirty = true
   }
   function elect() {
@@ -106,6 +107,7 @@ export function clientRoom(self, peers, send, draw) {
       const [id, x, z, f, yaw, speed, jump, retreat] = row
       const p = match.players.get(id)
       if (!p || (id !== from && (id > 0 || owners.get(id) !== from))) continue
+      if (p.respawn || Boolean(row[8]) !== p.caught) continue
       const pose = { x, z, f, yaw, speed, jump }
       if (!validPose(pose)) continue
       Object.assign(p, pose, {
@@ -130,6 +132,11 @@ export function clientRoom(self, peers, send, draw) {
       match.step(owns, host)
       acc -= STEP
     }
+    if (
+      host &&
+      [...match.players.values()].some((p) => p.id < 0 && p.caught && owners.get(p.id) !== leader)
+    )
+      balance()
     match.frame(self, dt, owns)
     const state = match.state(self)
     retry -= dt
@@ -144,9 +151,17 @@ export function clientRoom(self, peers, send, draw) {
       for (const p of match.players.values())
         if (owns(p.id)) {
           poses.push(
-            [p.id, p.x, p.z, p.f, p.yaw, p.speed, p.jump, p.id < 0 ? p.power : 0].map(
-              (v) => Math.round(v * 1000) / 1000,
-            ),
+            [
+              p.id,
+              p.x,
+              p.z,
+              p.f,
+              p.yaw,
+              p.speed,
+              p.jump,
+              p.id < 0 ? p.power : 0,
+              Number(p.caught),
+            ].map((v) => Math.round(v * 1000) / 1000),
           )
         }
       const current = JSON.stringify(poses)
@@ -165,6 +180,10 @@ export function clientRoom(self, peers, send, draw) {
     }
     const now = performance.now()
     for (const p of state.actors) {
+      if (p.respawn) {
+        tracks.delete(p.id)
+        continue
+      }
       const track = tracks.get(p.id)
       if (!track || owns(p.id)) continue
       const sm = interpolatePose(track, now, dt, bounds)

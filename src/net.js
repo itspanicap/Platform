@@ -141,6 +141,8 @@ export async function onlineLabels() {
 }
 
 let socket = null
+const roomNames = new Map()
+export const currentRoomNames = () => [...roomNames.values()]
 let selfId = 0
 let intentionalClose = false
 let heartbeat = null
@@ -276,6 +278,7 @@ function currentPlayerName() {
 }
 
 function clearRuntime() {
+  roomNames.clear()
   clearInterval(heartbeat)
   heartbeat = null
   selfId = 0
@@ -367,6 +370,9 @@ export function connectLake(handlers, { silent = false } = {}) {
           activeHandlers?.hunt?.(msg)
           break
         case 'welcome':
+          roomNames.clear()
+          roomNames.set(msg.id,msg.name)
+          for(const peer of msg.peers || []) roomNames.set(peer.id,peer.name)
           selfId = msg.id
           setStatusBadge('')
           if (msg.room && location.hash === '#play') {
@@ -395,16 +401,19 @@ export function connectLake(handlers, { silent = false } = {}) {
           finish(true)
           break
         case 'enter':
+          roomNames.set(msg.id,msg.name)
           if (msg.id !== selfId)
             activeHandlers?.enter(msg.id, msg.name, msg.outfit, !!msg.verified)
           break
         case 'leave':
+          roomNames.delete(msg.id)
           activeHandlers?.leave(msg.id)
           break
         case 'outfit':
           if (msg.id !== selfId) activeHandlers?.outfit?.(msg.id, msg.outfit)
           break
         case 'name':
+          roomNames.set(msg.id,msg.name)
           if (msg.id !== selfId)
             activeHandlers?.rename?.(msg.id, msg.name, !!msg.verified)
           break

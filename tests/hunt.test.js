@@ -170,10 +170,11 @@ test('radar is private, false checks have a cooldown, spawns fit a full room', (
 
 test('a hunter can find all three props on both floors', (t) => {
   t.mock.method(Math, 'random', () => 0)
-  const m = solo()
+  const m = huntMatch()
+  m.add(1)
   // Keep the three hiding players still while traversing both floors.
   for (const id of [2, 3, 4]) m.add(id)
-  tick(m, 3)
+  tick(m, DRAW + HIDE + 3)
   function move(x, z, n) {
     for (let i = 0; i < n; i++) {
       m.input(1, { x, z })
@@ -318,4 +319,22 @@ test('shared draw freezes players, allows bot winners and survives a checkpoint'
   assert.equal(next.state(1).time, HIDE)
   assert.equal(actor(next, -3).kind, '')
   assert.equal(next.state(1).draw, null)
+})
+
+test('bots travel to cover and rejoin as mobile hunters after capture', (t) => {
+  t.mock.method(Math, 'random', () => 0)
+  const m = huntMatch()
+  m.add(1)
+  const bot = m.players.get(-1)
+  const start = { ...bot }
+  tick(m, DRAW + HIDE)
+  assert.ok(distance(start, bot) > 1)
+  Object.assign(bot, { x: 0, z: 1, f: 0, hp: 1 })
+  m.input(1, { action: 'use' })
+  assert.ok(bot.caught)
+  assert.equal(actor(m, -1).kind, '')
+  assert.equal(bot.z, 0.4)
+  tick(m, 2.5)
+  assert.equal(bot.respawn, 0)
+  assert.ok(bot.speed > 0)
 })
