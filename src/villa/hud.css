@@ -34,20 +34,28 @@
     background-position: 100% 100%;
   }
   .huntSignal {
-    position: absolute;
-    left: 50%;
-    translate: -50% 0;
-    top: calc(var(--top) + 3.45em);
-    background: linear-gradient(#36caff, #226be3);
-    color: white;
-    border: 0.16em solid #110e1a;
-    border-radius: 1em;
-    padding: 0.34em 0.9em;
-    font-weight: 1000;
-    white-space: nowrap;
-    paint-order: stroke fill;
-    -webkit-text-stroke:0; text-shadow:0.090em 0.000em #121020,0.078em 0.045em #121020,0.045em 0.078em #121020,0.000em 0.090em #121020,-0.045em 0.078em #121020,-0.078em 0.045em #121020,-0.090em 0.000em #121020,-0.078em -0.045em #121020,-0.045em -0.078em #121020,-0.000em -0.090em #121020,0.045em -0.078em #121020,0.078em -0.045em #121020,0 .13em #121020;
-    font-variant-numeric: tabular-nums;
+    position:absolute;
+    left:calc(var(--left) + 1.3em);
+    top:39%;
+    width:4.25em;
+    aspect-ratio:1;
+    padding:.24em;
+    border:.2em solid #150e24;
+    border-radius:50%;
+    background:conic-gradient(#fff16a var(--remaining),#30264b 0);
+    box-shadow:0 .18em #120e24,0 .32em .65em #1c0f363d;
+    pointer-events:auto;
+    touch-action:manipulation;
+    &::before {
+      content:'';
+      display:block;
+      height:100%;
+      border-radius:50%;
+      background:url('./horn.png') center/78% no-repeat,linear-gradient(#67efff,#188aff 70%,#1550cc);
+      box-shadow:inset 0 0 0 .13em #17112c,inset 0 .31em #ffffff75;
+    }
+    &:active {scale:.9}
+    &:disabled::before {animation:hornCall .36s ease-in-out 3}
   }
   @media (prefers-reduced-motion: no-preference) {
     .huntMap {
@@ -429,3 +437,28 @@
 @media (any-pointer:coarse),(max-width:900px) {
   #game #huntHud .huntActions button kbd {display:none!important}
 }
+
+#game #huntHud .huntHearts {
+  position:absolute;
+  top:calc(var(--top) + .2em);
+  right:calc(var(--right) + 8em);
+  display:flex;
+  gap:.08em;
+  font-size:inherit;
+  &::before,&::after {width:2.42em;height:2.42em}
+}
+#game #huntHud:has(.huntMap[aria-expanded='true']) .huntHearts {
+  right:calc(var(--right) + 33cqh + 1em);
+  top:calc(var(--top) + 3.8em);
+}
+@media(prefers-reduced-motion:no-preference){
+  #game #huntHud .huntHearts {
+    &::before,&::after {animation:heartBeat 2.2s ease-in-out infinite}
+    &::after {animation-delay:.14s}
+    &.hurt::before {animation-duration:.85s}
+    &.hurt::after {animation:heartLoss .45s ease-out both}
+  }
+}
+@keyframes heartBeat {0%,26%,100%{scale:1} 8%{scale:1.14} 16%{scale:.97} 21%{scale:1.07}}
+@keyframes heartLoss {0%{scale:1.25;opacity:1;filter:none} 50%{scale:.65;rotate:-18deg}100%{scale:.9;opacity:.4}}
+@keyframes hornCall {30%{rotate:12deg}70%{rotate:-12deg}}

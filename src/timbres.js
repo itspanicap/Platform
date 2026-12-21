@@ -13,6 +13,7 @@ export const lengths = {
   land: 0.31,
   send: 0.43,
   chime: 1.21,
+  shout: 0.64,
 }
 export function synthesize(name, variant = 0) {
   const data = new Float32Array(Math.ceil(lengths[name] * rate))
@@ -165,6 +166,22 @@ export function synthesize(name, variant = 0) {
     mode(0, 350, 0.212, 0.046, -0.49, 0.003)
     bell(0.019, 659.255, 0.68, 0.135)
     bell(0.071, 987.767, 0.39, 0.116)
+  }
+  if (name === 'shout') {
+    // A sliding voiced call with two moving vowel resonances.
+    let phase = 0
+    for (let i = 0; i < data.length; i++) {
+      const t = i / rate
+      const pitch = 365 + 195 * sin(Math.PI * Math.min(1,t / .54)) - 130*t + 9*sin(87*t)
+      phase += tau * pitch / rate
+      const envelope = Math.min(1,t/.035) * Math.max(0,Math.min(1,(.55-t)/.16))
+      for (let h = 1; h <= 8; h++) {
+        const f = h*pitch
+        const vowel = exp(-(((f-850+650*t)/270)**2)) + .65*exp(-(((f-1500-1150*t)/340)**2))
+        data[i] += envelope * (.24/h + vowel) * sin(h*phase)
+      }
+    }
+    noise(0, 1200, 5800, .16, .012, .05)
   }
   if (name === 'chime') {
     for (const [i, f] of [523.251, 659.255, 783.991, 1046.502].entries())

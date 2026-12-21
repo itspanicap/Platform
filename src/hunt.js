@@ -326,7 +326,7 @@ function render(dt) {
   marker.rotation.x = onStairs(pos.x, pos.z) ? Math.atan(slope) : 0
   highlight(me.kind ? nearestTarget(me) : null, elapsed)
   const signals = state.signals?.length || 0
-  if (signals > previousSignals) audio.huntCue('chime')
+  if (signals > previousSignals) audio.huntCue('shout')
   previousSignals = signals
   if (state.note && state.note !== previousNote) {
     if (!['miss','dash','hurt'].includes(state.note))

@@ -40,7 +40,7 @@ export function huntHud(action) {
   const [icon, role, timer, , count] = bar.children
   const hearts = document.createElement('span')
   hearts.className = 'huntHearts'
-  bar.append(hearts)
+  root.append(hearts)
   const alert = document.createElement('div')
   alert.className = 'signalAlert'
   alert.setAttribute('role', 'status')
@@ -54,7 +54,8 @@ export function huntHud(action) {
     return el
   })
   const [power, use] = buttons.children
-  signal.title = 'F'
+  signal.title = t('Сигнал') + ' (F)'
+  signal.setAttribute('aria-label',t('Сигнал'))
   signal.onclick = () => action('signal')
   power.onclick = () => action('power')
   use.onclick = () => action('use')
@@ -117,12 +118,9 @@ export function huntHud(action) {
       }
     })
     if (!wait) plan.draw(me, s.scan, tick, pins)
-    signal.hidden = pins.length > 0 || !hide || s.phase !== 'seek' || s.silence == null
+    signal.hidden = !hide || s.phase !== 'seek' || s.silence == null
     signal.disabled = !!pins.length
-    text(
-      signal,
-      pins.length ? t('Сигнал отправлен') : t('Сигнал') + ' · ' + pad(Math.ceil(s.silence)),
-    )
+    signal.style.setProperty('--remaining', (s.silence ?? 0) * 6 + 'deg')
 
     button(use, hide ? 'Копировать' : 'Удар', hide ? 'wand' : 'club', s.cool, wait || end)
     button(power, hide ? 'Рывок' : 'Радар', hide ? 'dash' : 'radar', s.power, wait || end)
