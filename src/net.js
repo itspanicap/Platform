@@ -1,3 +1,5 @@
+import { isCrazyGames } from './platform.js'
+import { local as localStorage } from './storage.js'
 import { language, number, t } from './i18n.js'
 import { decodePeersPose, MSG_PEERS_POSE } from './protocol.js'
 import { shop } from './wardrobe.js'
@@ -8,7 +10,7 @@ export const BUILD_ID = import.meta.env.VITE_BUILD_ID || 'dev'
 function resolveServerUrl() {
   try {
     const param = new URLSearchParams(location.search).get('server')
-    if (param && /^https?:\/\//i.test(param)) return param.replace(/\/+$/, '')
+    if (!isCrazyGames() && param && /^https?:\/\//i.test(param)) return param.replace(/\/+$/, '')
   } catch {
     // Ignore non-browser environments.
   }
@@ -46,13 +48,10 @@ export function verifiedToken() {
   }
 }
 
-function accountSessionToken() {
-  try {
-    const raw = JSON.parse(localStorage.getItem('meowbo-account') || 'null')
-    return typeof raw?.token === 'string' ? raw.token : ''
-  } catch {
-    return ''
-  }
+// The portal session lives in memory and may change after an SDK login.
+let sessionToken = ''
+export function setSessionToken(token) {
+  sessionToken = token
 }
 
 export function isVerified() {
@@ -316,7 +315,7 @@ export function connectLake(handlers, { silent = false } = {}) {
         type: 'hello',
         name: currentPlayerName(),
         token: verifiedToken(),
-        auth: accountSessionToken(),
+        auth: sessionToken,
         room: requestedRoomId(),
         outfit: shop.outfit,
         build: BUILD_ID,

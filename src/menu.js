@@ -1,3 +1,4 @@
+import { local as localStorage, session as sessionStorage } from './storage.js'
 import { setupSocial, lastSeen } from './social.js'
 import { bindLanguage, language, t, number } from './i18n.js'
 import { initChat, closeChat } from './chat.js'
@@ -348,7 +349,7 @@ async function navigate(next) {
       game.hidden = true
       lobby.hidden = false
       uiAudio.setLobbyMusic(true)
-      history.replaceState(null, '', location.pathname)
+      history.replaceState(null, '', location.pathname + location.search)
       next = route = ''
       renderLink()
       alert(
@@ -1252,7 +1253,7 @@ function renderAccountUi() {
   if (!account) return
   const st = account.getState()
   const providers = st.account?.providers || []
-  const google = providers.find((p) => p.provider === 'google')
+  const google = !st.crazyGames && providers.find((p) => p.provider === 'google')
   const cg = providers.find((p) => p.provider === 'crazygames')
   const shortId = st.account?.id ? '#' + st.account.id.slice(0, 6).toUpperCase() : ''
   const isOffline = st.status === 'offline' || st.syncState === 'error'
@@ -2095,7 +2096,7 @@ window.addEventListener('focus', () => {
 })
 
 $('#googleSignIn').onclick = () => {
-  if (googleBusy) return
+  if (account.getState().crazyGames || googleBusy) return
   setTransferFeedback('')
   googleBusy = true
   renderAccountUi()

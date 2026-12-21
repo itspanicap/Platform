@@ -639,11 +639,15 @@ export function refreshSound() {
 export function confirmExit() {
   canvas.dispatchEvent(new Event('suspendinput'))
   pausedModal = true
+  sdk.pause(true)
 }
 
 export function reconnect() {
   pausedModal = false
-  if (running) peers.reconnect()
+  if (running) {
+    sdk.pause(false)
+    peers.reconnect()
+  }
 }
 
 function loop(now) {

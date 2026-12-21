@@ -162,40 +162,37 @@ export async function verifyGoogleAccessToken(accessToken) {
   }
 }
 
-// --- CrazyGames SDK v3 public key cache ---
-let cgKeyCache = { publicKey: '', fetchedAt: 0 }
+// CrazyGames SDK v3 signs IN_GAME_AUTH tokens with this rotating RSA key.
+let cgKeyCache
 async function fetchCrazyGamesKey(force = false) {
-  const now = Date.now()
-  if (!force && cgKeyCache.publicKey && now - cgKeyCache.fetchedAt < 3600_000) {
-    return cgKeyCache.publicKey
-  }
-  const res = await fetch('https://sdk.crazygames.com/publicKey.json', {
+  if (!force && cgKeyCache?.expires > Date.now()) return cgKeyCache.key
+  const res = await fetch('https://userportal.crazygames.com/.well-known/jwks.json', {
     signal: AbortSignal.timeout(5000),
   })
   if (!res.ok) throw new Error('cg_key_unavailable')
-  const data = await res.json()
-  if (!data?.publicKey) throw new Error('cg_key_invalid')
-  cgKeyCache = { publicKey: data.publicKey, fetchedAt: now }
-  return cgKeyCache.publicKey
+  const { keys } = await res.json()
+  const jwk = keys?.find((k) => k.kid === 'ingame-auth' && k.kty === 'RSA' && k.alg === 'RS256')
+  if (!jwk) throw new Error('cg_key_invalid')
+  const key = crypto.createPublicKey({ key: jwk, format: 'jwk' })
+  cgKeyCache = { key, expires: Date.now() + 3600_000 }
+  return key
 }
 
 export async function verifyCrazyGamesToken(cgToken) {
-  let pubKey = await fetchCrazyGamesKey(false)
+  const expectedGameId = (process.env.CRAZYGAMES_GAME_ID || '').trim()
+  if (!expectedGameId) throw new Error('crazygames_not_configured')
+  const { header } = parseJwt(cgToken)
+  if (header.kid !== 'ingame-auth' || header.alg !== 'RS256') throw new Error('invalid_token')
+  const key = await fetchCrazyGamesKey()
   let payload
   try {
-    payload = verifyJwtWithKey(cgToken, pubKey)
+    payload = verifyJwtWithKey(cgToken, key)
   } catch (err) {
-    if (err.message === 'invalid_signature') {
-      pubKey = await fetchCrazyGamesKey(true)
-      payload = verifyJwtWithKey(cgToken, pubKey)
-    } else {
-      throw err
-    }
+    if (err.message !== 'invalid_signature') throw err
+    payload = verifyJwtWithKey(cgToken, await fetchCrazyGamesKey(true))
   }
-  const expectedGameId = (process.env.CRAZYGAMES_GAME_ID || '').trim()
-  if (expectedGameId && String(payload.gameId) !== expectedGameId) {
-    throw new Error('invalid_game_id')
-  }
+  if (payload.gameId !== expectedGameId) throw new Error('invalid_game_id')
+  if (!Number.isFinite(payload.exp)) throw new Error('token_expired')
   if (!payload.userId || typeof payload.userId !== 'string') {
     throw new Error('invalid_user')
   }
@@ -1044,6 +1041,7 @@ export function createAuthHandler({ env, readBody }) {
     } catch (err) {
       const known = new Set([
         'google_not_configured',
+        'crazygames_not_configured',
         'invalid_token',
         'unsupported_alg',
         'invalid_signature',
@@ -1056,7 +1054,7 @@ export function createAuthHandler({ env, readBody }) {
         'invalid_user',
       ])
       if (known.has(err.message)) {
-        const status = err.message === 'google_not_configured' ? 503 : 401
+        const status = err.message.endsWith('_not_configured') ? 503 : 401
         sendJson(res, status, { error: err.message })
         return true
       }

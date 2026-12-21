@@ -1,3 +1,5 @@
+import { isCrazyGames } from './platform.js'
+
 // Some mobile hosts resize only the iframe, others cover it without
 // updating visualViewport. Keep the game at its pre-keyboard dimensions.
 let editingFrame = null
@@ -18,8 +20,18 @@ export function gamePoint(event, view) {
 
 export function setupDisplay() {
   const root = document.documentElement
-  const embedded =
-    window.self !== window.top || import.meta.env.MODE === 'crazygames'
+  const embedded = window.self !== window.top || isCrazyGames()
+  function pinFrame() {
+    if (!editingFrame) return
+    const vv = window.visualViewport
+    root.style.setProperty('--frame-x', (vv?.pageLeft ?? scrollX) + 'px')
+    root.style.setProperty('--frame-y', (vv?.pageTop ?? scrollY) + 'px')
+    const height = Math.min(innerHeight, vv?.height ?? innerHeight)
+    const fullHeight = editingFrame.rotated ? editingFrame.width : editingFrame.height
+    if (fullHeight - height > 80)
+      root.style.setProperty('--keyboard-edge', Math.max(0, height - 54) + 'px')
+    else root.style.removeProperty('--keyboard-edge')
+  }
   let releaseTimer
   function lockFrame(view = viewport()) {
     if (editingFrame) return
@@ -32,15 +44,20 @@ export function setupDisplay() {
       Math.min(0.019 * width, 0.04 * height) + 'px',
     )
     root.classList.add('frame-editing')
+    pinFrame()
   }
   function releaseFrame() {
     editingFrame = null
     root.classList.remove('frame-editing')
-    for (const key of ['--game-w', '--game-h', '--game-font'])
+    for (const key of ['--game-w', '--game-h', '--game-font', '--frame-x', '--frame-y', '--keyboard-edge'])
       root.style.removeProperty(key)
     window.dispatchEvent(new Event('resize'))
   }
   if (embedded) {
+    for (const target of [window, window.visualViewport]) {
+      target?.addEventListener('scroll', pinFrame)
+      target?.addEventListener('resize', pinFrame)
+    }
     document.addEventListener(
       'focus',
       (e) => {
@@ -89,6 +106,8 @@ export function setupDisplay() {
   }
   orient()
   addEventListener('resize', orient)
+  // Only the official, top-level site owns the fullscreen gesture.
+  if (embedded || !['meowbo.fun', 'www.meowbo.fun'].includes(location.hostname)) return
   async function enter() {
     try {
       if (!document.fullscreenElement)

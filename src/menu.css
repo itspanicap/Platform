@@ -2573,13 +2573,18 @@ nav,
 
 /* The host may crop the game while typing. Keep the scene and HUD stable
    and place just the active editor in the top strip of the physical screen. */
+.frame-editing,
+.frame-editing body {
+  overflow: clip;
+}
 .frame-editing #app {
+  inset: var(--frame-y) auto auto var(--frame-x);
   width: var(--game-w);
   height: var(--game-h);
   font-size: var(--game-font);
 }
 .frame-editing #app :is(#chat, .kb-dock, #profile.editing dialog):focus-within {
-  --edge: max(8px, env(safe-area-inset-top));
+  --edge: var(--chat-edge, max(8px, env(safe-area-inset-top)));
   --inset: max(8px, env(safe-area-inset-left), env(safe-area-inset-right));
   width: calc(var(--vw) - 2 * var(--inset));
   left: var(--inset);
@@ -2597,6 +2602,19 @@ nav,
   left: var(--edge);
   top: calc(var(--game-h) - var(--inset));
   transform: rotate(-90deg);
+}
+/* A resizing WebView exposes the keyboard edge. Overlay-only hosts
+   keep the safe top position when no keyboard measurement is available. */
+.frame-editing #app #chat:focus-within {
+  --chat-edge: var(--keyboard-edge);
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+.frame-editing #app #chat:focus-within #composer {
+  background: #292832;
+  min-height: 46px;
 }
 .frame-editing #app input:focus {
   font-size: 16px;

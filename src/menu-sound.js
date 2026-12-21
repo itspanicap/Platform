@@ -1,3 +1,4 @@
+import { local as localStorage } from './storage.js'
 import { platform } from './platform.js'
 
 const SFX_URLS = {
@@ -304,6 +305,9 @@ export function menuSounds() {
   document.addEventListener('keydown', unlockFromGesture, { passive: true })
 
   document.addEventListener('visibilitychange', () => syncLobbyMusic(0.2))
+  addEventListener('platformaudio', () => {
+    if (context) syncLobbyMusic(0)
+  })
   addEventListener('focus', () => syncLobbyMusic(0.45))
 
   document.addEventListener('click', (event) => {

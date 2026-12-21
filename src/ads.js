@@ -1,8 +1,6 @@
-import { platform, adHost } from './platform.js'
+import { platform, adHost, isCrazyGames } from './platform.js'
 
-export const standalone = !['playgama', 'crazygames'].includes(
-  import.meta.env?.MODE,
-)
+export const standalone = import.meta.env?.MODE !== 'playgama' && !isCrazyGames()
 export const ads = createAds(
   (placement, signal, progress) =>
     standalone

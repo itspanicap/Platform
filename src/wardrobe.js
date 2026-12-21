@@ -1,3 +1,4 @@
+import { local as localStorage } from './storage.js'
 export const faceSlots = ['eyeStyle', 'brows', 'mark', 'moustache', 'beard']
 
 const frames = [
@@ -368,7 +369,7 @@ export function createWardrobe(saved, persist, now = Date.now) {
 const key = 'deck-outfit'
 function load() {
   try {
-    return JSON.parse(globalThis.localStorage?.getItem(key))
+    return JSON.parse(localStorage.getItem(key))
   } catch {
     return null
   }

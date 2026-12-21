@@ -1,3 +1,4 @@
+import { local as localStorage } from './storage.js'
 const en = {
   'Вы': 'You',
   'Недавно': 'Recently',
@@ -277,7 +278,7 @@ const en = {
 }
 
 export let language =
-  globalThis.localStorage?.getItem('deck-lang') === 'ru' ? 'ru' : 'en'
+  localStorage.getItem('deck-lang') === 'ru' ? 'ru' : 'en'
 export const t = (text) => (language === 'en' ? (en[text] ?? text) : text)
 export const number = (value) =>
   value.toLocaleString(language === 'ru' ? 'ru-RU' : 'en-US')

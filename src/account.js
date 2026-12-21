@@ -1,9 +1,10 @@
-import { SERVER_URL, sendName, verifiedToken } from './net.js'
-import { adHost, isCrazyGames, whenHostReady } from './platform.js'
+import { local as localStorage } from './storage.js'
+import { SERVER_URL, sendName, verifiedToken, setSessionToken } from './net.js'
+import { adHost, isCrazyGames, crazyGamesReady } from './platform.js'
 import { shop } from './wardrobe.js'
 import { language } from './i18n.js'
 
-const SESSION_KEY = 'meowbo-account'
+const SESSION_KEY = isCrazyGames() ? 'meowbo-cg-guest' : 'meowbo-account'
 
 function api(path) {
   return SERVER_URL + '/' + path.replace(/^\/+/, '')
@@ -86,6 +87,7 @@ export function createAccountClient({ applySave, collectLocalSave }) {
     account: null, // { id, isGuest, providers: [...], env }
     syncState: 'idle', // 'idle' | 'saving' | 'saved' | 'error'
   }
+  setSessionToken(state.token)
   let suppressSave = false
   let saveTimer = null
   let revision = 0
@@ -115,7 +117,11 @@ export function createAccountClient({ applySave, collectLocalSave }) {
     let changed = false
     if (payload.token) {
       state.token = payload.token
-      writeStoredSession(payload.token, payload.account?.id || '')
+      setSessionToken(state.token)
+      // Reauthenticate portal users through the SDK on each launch. Only a guest
+      // session can be restored without confirming the current CrazyGames user.
+      if (state.crazyGames && !payload.account?.isGuest) writeStoredSession('', '')
+      else writeStoredSession(payload.token, payload.account?.id || '')
       changed = true
     }
     if (payload.account) {
@@ -179,6 +185,7 @@ export function createAccountClient({ applySave, collectLocalSave }) {
       if (err.status === 401) {
         // Session expired — re-provision guest cleanly
         state.token = ''
+        setSessionToken('')
         writeStoredSession('', '')
         await ensureGuest().catch(() => {
           state.status = 'offline'
@@ -208,17 +215,23 @@ export function createAccountClient({ applySave, collectLocalSave }) {
     return res
   }
 
-  async function authWithCrazyGames(crazy, { linkCurrent = true } = {}) {
+  let cgPending, cgListening = false, cgPrompt = false
+  function authWithCrazyGames(crazy) {
+    cgPending ??= exchangeCrazyGames(crazy).finally(() => { cgPending = null })
+    return cgPending
+  }
+
+  async function exchangeCrazyGames(crazy) {
     if (!crazy?.user) return false
     const user = await crazy.user.getUser().catch(() => null)
     if (!user) return false
-    const cgToken = await crazy.user.getUserToken()
+    const cgToken = await crazy.user.getUserToken({ signingKeyType: 'IN_GAME_AUTH' })
     const res = await reqJson('auth/crazygames', {
       method: 'POST',
       token: state.token,
       body: {
         token: cgToken,
-        linkCurrent,
+        linkCurrent: state.account?.isGuest === true,
         save: buildSaveBody(),
       },
     })
@@ -231,7 +244,7 @@ export function createAccountClient({ applySave, collectLocalSave }) {
       const cfg = await reqJson('auth/config')
       state.env = cfg.env || state.env
       state.dbReady = Boolean(cfg.dbReady)
-      state.googleClientId = cfg.googleClientId || ''
+      state.googleClientId = state.crazyGames ? '' : cfg.googleClientId || ''
       if (!isCrazyGames() && state.googleClientId) {
         prepareGoogleClient().catch(() => {})
       }
@@ -248,28 +261,30 @@ export function createAccountClient({ applySave, collectLocalSave }) {
         } catch (err) {
           if (err.status === 401) {
             state.token = ''
+            setSessionToken('')
             writeStoredSession('', '')
-            await ensureGuest()
           } else {
             throw err
           }
         }
-      } else {
-        await ensureGuest()
       }
 
-      // On CrazyGames, a signed-in CrazyGames account always takes highest priority.
-      if (isCrazyGames()) {
-        whenHostReady(({ crazy }) => {
-          if (!crazy?.user) return
-          state.cgAccountAvailable = Boolean(crazy.user.isUserAccountAvailable)
-          emit()
-          authWithCrazyGames(crazy).catch(() => {})
-          crazy.user.addAuthListener?.((user) => {
-            if (user) authWithCrazyGames(crazy).catch(() => {})
-          })
-        })
+      // Resolve the portal identity before joining a room or provisioning a new guest.
+      if (state.crazyGames && cfg.crazyGamesConfigured) {
+        const crazy = await crazyGamesReady()
+        state.cgAccountAvailable = Boolean(crazy?.user?.isUserAccountAvailable)
+        if (state.cgAccountAvailable) {
+          if (!cgListening) {
+            crazy.user.addAuthListener?.((user) => {
+              if (user && !cgPrompt) authWithCrazyGames(crazy).catch(() => {})
+            })
+            cgListening = true
+          }
+          if (await authWithCrazyGames(crazy).catch(() => false)) return
+        }
+        emit()
       }
+      if (!state.token) await ensureGuest()
     } catch {
       state.status = 'offline'
       emit()
@@ -362,9 +377,14 @@ export function createAccountClient({ applySave, collectLocalSave }) {
 
   async function signInCrazyGames() {
     const crazy = adHost()?.crazy
-    if (!crazy?.user) throw new Error('cg_unavailable')
-    await crazy.user.showAuthPrompt()
-    return authWithCrazyGames(crazy)
+    if (!crazy?.user || !state.cgAccountAvailable) throw new Error('cg_unavailable')
+    cgPrompt = true
+    try {
+      await crazy.user.showAuthPrompt()
+      return await authWithCrazyGames(crazy)
+    } finally {
+      cgPrompt = false
+    }
   }
 
   async function signOut() {
@@ -374,6 +394,7 @@ export function createAccountClient({ applySave, collectLocalSave }) {
       await reqJson('auth/logout', { method: 'POST', token: oldToken }).catch(() => {})
     }
     state.token = ''
+    setSessionToken('')
     writeStoredSession('', '')
     // Create a clean fresh guest account
     const words = ['Meow', 'Kitten', 'Fox', 'Lynx', 'Puma', 'Neko', 'Mochi', 'Boba', 'Cloud', 'Pixel']
@@ -395,7 +416,21 @@ export function createAccountClient({ applySave, collectLocalSave }) {
     sendName(freshNick, '')
   }
 
+  async function confirmPortalLink() {
+    if (!state.crazyGames) return
+    const user = adHost()?.crazy?.user
+    if (!user?.isUserAccountAvailable) return
+    if (!(await user.getUser())) return
+    const consent = await user.showAccountLinkPrompt()
+    if (consent?.response !== 'yes') {
+      const err = new Error('cancelled')
+      err.code = 'cancelled'
+      throw err
+    }
+  }
+
   async function createTransferCode() {
+    await confirmPortalLink()
     if (!state.token) await ensureGuest()
     await pushSaveNow()
     return reqJson('auth/transfer/create', {
@@ -405,19 +440,7 @@ export function createAccountClient({ applySave, collectLocalSave }) {
   }
 
   async function redeemTransferCode(code) {
-    // Per CrazyGames rules, ask permission via the official Account Link Prompt before linking on CrazyGames.
-    if (isCrazyGames()) {
-      const crazy = adHost()?.crazy
-      const cgUser = await crazy?.user?.getUser?.().catch(() => null)
-      if (cgUser && crazy?.user?.showAccountLinkPrompt) {
-        const promptRes = await crazy.user.showAccountLinkPrompt()
-        if (promptRes?.response !== 'yes') {
-          const err = new Error('cancelled')
-          err.code = 'cancelled'
-          throw err
-        }
-      }
-    }
+    await confirmPortalLink()
     const res = await reqJson('auth/transfer/redeem', {
       method: 'POST',
       token: state.token,
@@ -506,6 +529,7 @@ export function createAccountClient({ applySave, collectLocalSave }) {
       if (start !== revision || token !== state.token) return false
       if (err?.status === 401) {
         state.token = ''
+        setSessionToken('')
         writeStoredSession('', '')
         try {
           await ensureGuest()

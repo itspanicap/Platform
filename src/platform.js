@@ -79,15 +79,19 @@ function load(url) {
 }
 
 async function crazy(state) {
-  await load('https://sdk.crazygames.com/crazygames-sdk-v3.js')
+  if (!window.CrazyGames?.SDK) await load('https://sdk.crazygames.com/crazygames-sdk-v3.js')
   const sdk = window.CrazyGames.SDK
   await sdk.init()
-  const settingsChanged = (settings) => state.audio(!settings?.muteAudio)
+  sdk.game.loadingStart?.()
+  const settingsChanged = (settings) => {
+    state.audio(!settings?.muteAudio)
+    window.dispatchEvent(new Event('platformaudio'))
+  }
   sdk.game.addSettingsChangeListener?.(settingsChanged)
   settingsChanged(sdk.game.settings)
   return {
     crazy: sdk,
-    ready() {},
+    ready: () => sdk.game.loadingStop?.(),
     start: () => sdk.game.gameplayStart(),
     stop: () => sdk.game.gameplayStop(),
   }
@@ -113,16 +117,39 @@ async function playgama(state) {
 }
 // Share a single SDK initialization between menu placements and gameplay.
 let state, host, audio
-const hostWaiters = []
+let hostReady
 export function adHost() {
   return host
 }
-export function isCrazyGames() {
-  return import.meta.env.MODE === 'crazygames'
+export function crazyHost(hostname) {
+  return /(^|\.)crazygames\.(com|org|fr|de|es|it|nl|pl|ru|se|no|fi|dk|pt|gr|cz|hu|ro|tr|id|vn|co\.uk|com\.br)$/i.test(hostname)
 }
-export function whenHostReady(cb) {
-  if (host) cb(host)
-  else hostWaiters.push(cb)
+
+export function isCrazyGames() {
+  if (import.meta.env?.MODE === 'crazygames') return true
+  if (typeof window === 'undefined' || import.meta.env?.MODE === 'playgama') return false
+  if (window.CrazyGames?.SDK || crazyHost(location.hostname)) return true
+  if (new URLSearchParams(location.search).get('platform') === 'crazygames') return true
+  if (window === window.top) return false
+  return [document.referrer, ...Array.from(location.ancestorOrigins || [])].some((url) => {
+    try {
+      return crazyHost(new URL(url).hostname)
+    } catch {
+      return false
+    }
+  })
+}
+export async function crazyGamesReady() {
+  if (host) return host.crazy
+  let timer
+  try {
+    await Promise.race([hostReady, new Promise((resolve) => {
+      timer = setTimeout(resolve, 5000)
+    })])
+    return host?.crazy
+  } finally {
+    clearTimeout(timer)
+  }
 }
 export function platform(setAudio) {
   if (setAudio) audio = setAudio
@@ -131,7 +158,6 @@ export function platform(setAudio) {
   function attach(adapter) {
     host = adapter
     state.attach(adapter)
-    while (hostWaiters.length) hostWaiters.shift()(adapter)
   }
   addEventListener('blur', () => state.focus(false))
   addEventListener('focus', () => state.focus(!document.hidden))
@@ -140,8 +166,13 @@ export function platform(setAudio) {
   document.addEventListener('visibilitychange', () =>
     state.focus(!document.hidden),
   )
-  if (import.meta.env.MODE === 'crazygames')
-    crazy(state).then(attach).catch(console.warn)
+  if (isCrazyGames()) {
+    state.audio(false)
+    hostReady = crazy(state).then(attach).catch((error) => {
+      console.warn(error)
+      state.audio(true)
+    })
+  }
   if (import.meta.env.MODE === 'playgama')
     playgama(state).then(attach).catch(console.warn)
   return state

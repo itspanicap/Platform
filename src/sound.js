@@ -1,3 +1,4 @@
+import { local as localStorage } from './storage.js'
 import { t } from './i18n.js'
 import { rate, synthesize } from './timbres.js'
 
