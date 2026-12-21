@@ -90,9 +90,9 @@ export function roulette(root, renderer, audio, profile) {
     strip.style.transform = 'translate3d(' + offset * 100 + '%,0,0)'
     for (const card of strip.children) {
       const distance = Math.abs(Number(card.dataset.slot) + offset)
-      const scale = 0.64 + 0.48 * Math.exp(-1.35 * distance ** 2)
+      const scale = 0.53 + 0.55 * Math.exp(-2.2 * distance ** 2)
       card.style.scale = String(scale)
-      card.style.opacity = String(Math.max(0, Math.min(1, (2.95 - distance) * 1.6)))
+      card.style.opacity = String(Math.max(0, Math.min(1, (1.5 - distance) * 2)))
     }
     if (!stopped && progress === 1) {
       stopped = true
