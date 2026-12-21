@@ -1,14 +1,15 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { clientRoom, distribute } from '../src/villa/room.js'
-import { huntMatch, STEP } from '../src/villa/match.js'
+import { huntMatch, STEP, DRAW, HIDE } from '../src/villa/match.js'
 import { walk, clear } from '../src/villa/villa.js'
 import { moveAvatar, interpolatePose } from '../src/movement.js'
 
-test('villa uses Lake ground response per render frame, independently of 20Hz ticks', () => {
+test('villa uses Lake ground response per render frame, independently of 20Hz ticks', (t) => {
+  t.mock.method(Math, 'random', () => 0)
   const m = huntMatch({ frameDriven: true })
   m.add(1)
-  for (let i = 0; i < 10 / STEP; i++) m.step()
+  for (let i = 0; i < (HIDE + DRAW) / STEP; i++) m.step()
   m.input(1, { x: 0, z: -1 })
   const ref = { x: 0, z: 0.4, vx: 0, vz: 0, yaw: -0.35 }
   for (let i = 0; i < 60; i++) {
@@ -45,11 +46,12 @@ test('remote poses cross the angle seam and preserve villa coordinates', () => {
   assert.ok(Math.abs(pose.x - 18.15) < 0.0001)
   assert.ok(interpolatePose(track, 270, 0.016, [-22, 22, -48, 34]).x > 18.15)
 })
-test('silence timer resets on a voluntary signal and always rings after 60 seconds', () => {
+test('silence timer resets on a voluntary signal and always rings after 60 seconds', (t) => {
+  t.mock.method(Math, 'random', () => 0)
   const m = huntMatch()
   m.add(1)
   m.add(2)
-  for (let i = 0; i < 10 / STEP; i++) m.step()
+  for (let i = 0; i < (HIDE + DRAW) / STEP; i++) m.step()
   m.input(2, { action: 'signal' })
   assert.equal(m.state(1).signals.length, 1)
   assert.equal(m.state(2).silence, 60)
@@ -77,7 +79,8 @@ test('distributed bots favor the lower RTT and split evenly at equal RTT', () =>
   assert.equal(count(25), 3)
   assert.ok(count(170) > 3)
 })
-test('client handover, sender isolation, signals and round ownership across three browsers', () => {
+test('client handover, sender isolation, signals and round ownership across three browsers', (t) => {
+  t.mock.method(Math, 'random', () => 0)
   const rooms = new Map(),
     last = new Map()
   function join(id) {
@@ -85,20 +88,28 @@ test('client handover, sender isolation, signals and round ownership across thre
     for (const room of rooms.values()) room.join(id)
     rooms.set(
       id,
-      clientRoom(id, peers, (msg) => {
-        const wire = JSON.stringify(msg)
-        assert.ok(wire.length < 4000)
-        if (msg.sync) last.set(id, msg)
-        for (const [other, room] of rooms) if (other !== id) room.receive(id, JSON.parse(wire))
-      }),
+      clientRoom(
+        id,
+        peers,
+        (msg) => {
+          const wire = JSON.stringify(msg)
+          assert.ok(wire.length < 4000)
+          if (msg.sync) last.set(id, msg)
+          for (const [other, room] of rooms) if (other !== id) room.receive(id, JSON.parse(wire))
+        },
+        { round: 1, winner: 1 },
+      ),
     )
   }
   const frame = (id, input = {}) => rooms.get(id).update(0.05, { x: 0, z: 0, ...input })
   join(1)
   join(2)
   join(3)
-  assert.equal(frame(1).actors.length, 1)
-  for (let i = 0; i < 10 / STEP; i++) {
+  const first = frame(1)
+  assert.equal(first.actors.length, 1)
+  assert.deepEqual(frame(2).draw, first.draw)
+  assert.deepEqual(frame(3).draw, first.draw)
+  for (let i = 0; i < (HIDE + DRAW) / STEP; i++) {
     frame(1)
     frame(2)
     frame(3)
@@ -119,15 +130,19 @@ test('client handover, sender isolation, signals and round ownership across thre
   assert.ok(last.get(2).owners.every((pair) => pair[1] !== 1))
   rooms.delete(1)
   for (const room of rooms.values()) room.leave(1)
+  for (const room of rooms.values()) room.receive(0, { draw: { round: 2, winner: 3 } })
   const a = frame(2),
     b = frame(3)
   assert.equal(a.round, b.round)
   assert.equal(a.phase, b.phase)
   assert.equal(a.round, 2)
-  assert.equal(a.phase, 'hide')
+  assert.equal(a.draw.winner, 3)
+  assert.equal(a.phase, 'draw')
+  assert.deepEqual(a.draw, b.draw)
 })
 
-test('new players can occupy caught bot slots without overflowing a relay checkpoint', () => {
+test('new players can occupy caught bot slots without overflowing a relay checkpoint', (t) => {
+  t.mock.method(Math, 'random', () => 0)
   const m = huntMatch({ frameDriven: true, capacity: 8 })
   m.add(1)
   const bot = m.players.get(-1)
@@ -141,4 +156,37 @@ test('new players can occupy caught bot slots without overflowing a relay checkp
   assert.equal(m.players.size, 8)
   assert.ok([...m.players.values()].some((p) => p.id < 0 && p.kind))
   assert.ok(JSON.stringify(m.snapshot()).length < 3000)
+})
+
+test('only server draws can change the hunter, including between rounds', () => {
+  const packets = []
+  const draw = { round: 1, winner: 1 }
+  const room = clientRoom(1, [], (packet) => packets.push(packet), draw)
+  const input = { x: 0, z: 0 }
+  room.receive(2, { draw: { round: 2, winner: 2 } })
+  assert.equal(room.update(0, input).draw.winner, 1)
+  let state
+  for (let i = 0; i < 3500; i++) state = room.update(STEP, input)
+  assert.equal(state.round, 1)
+  assert.equal(state.time, 0)
+  assert.equal(packets.at(-1).nextRound, 1)
+  room.receive(0, { draw: { round: 2, winner: -5 } })
+  room.receive(0, { draw: { round: 1, winner: 1 } })
+  state = room.update(0, input)
+  assert.equal(state.draw.winner, -5)
+  assert.equal(state.time, DRAW)
+  assert.equal(state.round, 2)
+})
+
+test('a coordinator snapshot cannot override the server-selected role', () => {
+  const draw = { round: 1, winner: 2 }
+  const room = clientRoom(2, [{ id: 1 }], () => {}, draw)
+  const match = huntMatch({ networked: true, capacity: 8 })
+  match.startNetworkRound({ round: 1, winner: 1 }, [1, 2])
+  const sync = () => room.receive(1, { sync: match.snapshot(), owners: [], poses: [], round: 1 })
+  sync()
+  assert.equal(room.update(0, {}), null)
+  match.startNetworkRound(draw, [1, 2])
+  sync()
+  assert.equal(room.update(0, {}).draw.winner, 2)
 })

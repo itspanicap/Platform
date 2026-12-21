@@ -4,6 +4,8 @@ import { targets, nearestTarget, props, clear, inReach, distance, walk } from '.
 export const STEP = 0.05
 export const RANGE = 2.25
 export const CAPACITY = 8
+export const DRAW = 4.5
+export const REVEAL = 1.3
 export const HIDE = 10
 export const SEEK = 150
 const SILENCE = 60
@@ -69,12 +71,11 @@ function route(bot, goal) {
   return path
 }
 
-export function huntMatch({ frameDriven = false, capacity = 4 } = {}) {
+export function huntMatch({ frameDriven = false, capacity = 4, networked = false } = {}) {
   const players = new Map()
   let phase,
     time,
     round = 0,
-    nextHunter = 0,
     botPath = [],
     botPlan = 0,
     botTarget = null
@@ -117,22 +118,36 @@ export function huntMatch({ frameDriven = false, capacity = 4 } = {}) {
       wiggle: 3 + Math.random() * 6,
     })
   }
-  function begin() {
+  function begin(draw) {
+    if (networked && !draw) return
+    const previous = list().find((p) => p.hunter)?.id
     for (const p of list()) p.f = -1
     for (const id of players.keys()) if (id < 0) players.delete(id)
     const people = human()
-    const solo = people.length === 1
-    round++
-    const seeker = solo && round % 2 === 0 ? -1 : people[nextHunter++ % people.length].id
-    const bots = solo && seeker < 0 ? 1 : Math.max(0, capacity - people.length)
+    round = draw?.round ?? round + 1
+    const bots = Math.max(0, capacity - people.length)
     for (let i = 1; i <= bots; i++) players.set(-i, { id: -i })
+    // A late handover can have fewer bots than the original draw.
+    const seeker = networked ? draw.winner : pick(list().filter((p) => p.id !== previous)).id
+    if (seeker < 0 && !players.has(seeker)) {
+      players.delete(-bots)
+      players.set(seeker, { id: seeker })
+    }
     let slot = 0
-    for (const p of list()) setup(p, p.id === seeker, p.id === seeker ? 0 : slot++)
-    phase = 'hide'
-    time = HIDE
+    for (const [index, p] of list().entries()) {
+      p.drawSlot = index
+      setup(p, p.id === seeker, p.id === seeker ? 0 : slot++)
+    }
+    phase = 'draw'
+    time = DRAW
     botPath = []
     botPlan = 0
     botTarget = null
+  }
+  function startNetworkRound(draw, ids) {
+    players.clear()
+    for (const id of ids) players.set(id, { id })
+    begin(draw)
   }
   function add(id) {
     const p = { id }
@@ -165,7 +180,7 @@ export function huntMatch({ frameDriven = false, capacity = 4 } = {}) {
       while (players.has(bot)) bot--
       players.set(bot, { ...former, id: bot, vx: 0, vz: 0, dx: 0, dz: 0 })
     }
-    if (human().length && (!list().some((p) => p.hunter) || !hiding().length)) begin()
+    if (!networked && human().length && (!list().some((p) => p.hunter) || !hiding().length)) begin()
   }
   function notify(p, note, duration = 1.45) {
     p.note = note
@@ -267,13 +282,17 @@ export function huntMatch({ frameDriven = false, capacity = 4 } = {}) {
       return
     }
     if (time <= 0) {
-      if (phase === 'hide') {
+      if (phase === 'draw') {
+        phase = 'hide'
+        time = HIDE
+      } else if (phase === 'hide') {
         phase = 'seek'
         time = SEEK
       } else if (phase === 'seek') {
         phase = 'props'
         time = 5
-      } else begin()
+      } else if (networked) time = 0
+      else begin()
     }
     if (phase !== 'seek' && phase !== 'hide') return
     for (const p of list()) {
@@ -325,6 +344,7 @@ export function huntMatch({ frameDriven = false, capacity = 4 } = {}) {
   function state(id) {
     const me = players.get(id)
     const actors = list()
+      .filter((p) => phase !== 'draw' || p === me)
       .filter((p) => !(phase === 'hide' && me.hunter && !p.hunter) && !(p.caught && p.id < 0))
       .map((p) => ({
         id: p.id,
@@ -342,6 +362,15 @@ export function huntMatch({ frameDriven = false, capacity = 4 } = {}) {
       }))
     return {
       type: 'hunt',
+      draw:
+        phase === 'draw'
+          ? {
+              ids: list()
+                .sort((a, b) => a.drawSlot - b.drawSlot)
+                .map((p) => p.id),
+              winner: list().find((p) => p.hunter).id,
+            }
+          : null,
       single: human().length === 1,
       round,
       phase,
@@ -368,11 +397,10 @@ export function huntMatch({ frameDriven = false, capacity = 4 } = {}) {
       round,
       time,
       phase,
-      nextHunter,
       rows: list().map((p) => fields.map((k) => (typeof p[k] === 'number' ? round2(p[k]) : p[k]))),
     }
   }
-  function restore(data, keep) {
+  function restore(data, keep, draw) {
     if (
       !data ||
       !Array.isArray(data.rows) ||
@@ -380,8 +408,7 @@ export function huntMatch({ frameDriven = false, capacity = 4 } = {}) {
       data.rows.length > CAPACITY ||
       !Number.isInteger(data.round) ||
       !Number.isFinite(data.time) ||
-      !Number.isInteger(data.nextHunter) ||
-      !['hide', 'seek', 'hunters', 'props'].includes(data.phase)
+      !['draw', 'hide', 'seek', 'hunters', 'props'].includes(data.phase)
     )
       return false
     const rows = []
@@ -397,13 +424,20 @@ export function huntMatch({ frameDriven = false, capacity = 4 } = {}) {
       }
       rows.push(p)
     }
+    const hunters = rows.filter((p) => p.hunter)
+    if (
+      hunters.length !== 1 ||
+      (networked && (draw?.round !== data.round || hunters[0].id !== draw.winner))
+    )
+      return false
     players.clear()
     for (const p of rows) players.set(p.id, p)
-    ;({ round, time, phase, nextHunter } = data)
+    ;({ round, time, phase } = data)
     botPlan = 0
     return true
   }
   return {
+    startNetworkRound,
     add,
     remove,
     step,
@@ -435,6 +469,7 @@ const motionFields = [
 const fields = [
   'id',
   ...motionFields,
+  'drawSlot',
   'hunter',
   'caught',
   'kind',

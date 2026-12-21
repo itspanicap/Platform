@@ -359,7 +359,7 @@
   }
   #stick,
   #jump,
-  #huntHud > :not(.huntWait) {
+  #huntHud > :not(.huntWait, .huntRoll) {
     display: none;
   }
 }

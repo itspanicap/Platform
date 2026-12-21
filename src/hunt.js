@@ -1,3 +1,4 @@
+import { roulette } from './villa/roulette.js'
 import * as T from 'three'
 import { audio, canvas, input, renderer, sdk, speech } from './game-runtime.js'
 import { connectLake, disconnectLake, sendHunt } from './net.js'
@@ -33,6 +34,12 @@ const actors = new Map(),
   looks = new Map(),
   pool = []
 const hud = huntHud(action)
+const names = new Map()
+const botOutfit = readOutfit()
+const roll = roulette(hud.root, renderer, audio, (id) => ({
+  name: names.get(id),
+  outfit: id === self ? shop.outfit : id < 0 ? botOutfit : readOutfit(looks.get(id)),
+}))
 const { damp, clamp } = T.MathUtils
 const temp = new T.Vector3()
 let state,
@@ -131,9 +138,7 @@ function spawn(p) {
     actor.strike = p.strike
     actor.jump.reset()
     actor.object.rotation.y = p.yaw
-    actor.chibi.dress(
-      p.id === self ? shop.outfit : readOutfit(looks.get(p.id) || { shirt: 'rush', hair: 'quiff' }),
-    )
+    actor.chibi.dress(p.id === self ? shop.outfit : readOutfit(looks.get(p.id)))
     scene.add(actor.shadow)
   }
   actor.object.position.set(p.x, 0, p.z)
@@ -249,8 +254,8 @@ function animate(p, me, dt, reset) {
 const handlers = {
   ready(msg) {
     self = msg.id
-    if (msg.hunt?.relay === 1) {
-      room = clientRoom(self, msg.peers, sendHunt)
+    if (msg.hunt?.relay === 1 && msg.hunt.draw) {
+      room = clientRoom(self, msg.peers, sendHunt, msg.hunt.draw)
       state = room.update(0, { x: 0, z: 0 })
     }
   },
@@ -261,9 +266,11 @@ const handlers = {
     room?.latency(ms)
   },
   clear() {
+    names.clear()
     looks.clear()
   },
   enter(id, name, outfit) {
+    names.set(id, name)
     looks.set(id, outfit)
     room?.join(id)
   },
@@ -273,6 +280,7 @@ const handlers = {
   },
   leave(id) {
     room?.leave(id)
+    names.delete(id)
     looks.delete(id)
     release(id)
   },
@@ -301,6 +309,13 @@ function render(dt) {
   const me = state?.actors.find((a) => a.id === self)
   if (!me) return
   const reset = lastRound !== state.round
+  game.classList.toggle('huntRolling', !!state.draw)
+  if (state.draw) {
+    game.classList.add('huntWaiting')
+    roll(state, self, dt)
+    if (!reset && !needsFrame) return
+  } else if (previousPhase === 'draw') roll(state, self, dt)
+  needsFrame = false
 
   for (const id of actors.keys()) if (!state.actors.some((p) => p.id === id)) release(id)
   updateJolts(reset ? 1 : dt)
@@ -363,7 +378,7 @@ function render(dt) {
       Math.abs(temp.x) < 0.94 && Math.abs(temp.y) < 0.88 && temp.z <= 1,
     ]
   })
-  hud.update(state, me, elapsed, beacons)
+  if (!state.draw) hud.update(state, me, elapsed, beacons)
   if (!speech.hidden) {
     temp.copy(pos)
     temp.y += 2.6
@@ -372,7 +387,9 @@ function render(dt) {
     speech.style.setProperty('--sy', (1 - temp.y) * 50 + 'cqh')
   }
 }
+let needsFrame = true
 function resize() {
+  needsFrame = true
   if (!running) return
   const { width, height } = viewport()
   camera.aspect = width / height
@@ -412,7 +429,8 @@ export async function setPlaying(active, { solo = false } = {}) {
   const ticket = ++session
   running = active
   if (!active) {
-    game.classList.remove('huntWaiting')
+    game.classList.remove('huntWaiting', 'huntRolling')
+    roll({}, self, 0)
     cancelAnimationFrame(loopId)
     audio.stopAll()
     if (!local) disconnectLake()

@@ -1,4 +1,5 @@
 import http from 'node:http'
+import { randomInt } from 'node:crypto'
 import { WebSocketServer } from 'ws'
 import {
   signVerified,
@@ -18,6 +19,7 @@ let currentBuild = process.env.CURRENT_BUILD || BUILD_ID
 
 const ROOM_CAPACITY = 20
 const CAPACITY = 8
+const HUNT_PREPARATION_MS = 14500 // 4.5s draw plus 10s for hiding
 const TICK_MS = Math.round(1000 / 20)
 const MSG_POSE = 2
 const MSG_PEERS_POSE = 3
@@ -113,6 +115,21 @@ function totalOnline() {
   let n = 0
   for (const room of rooms.values()) n += room.size
   return n
+}
+
+// Bot ids are the same negative slots used by the villa clients. No world simulation here.
+function drawHunter(players) {
+  const previous = players.draw
+  const candidates = [...players.values()].filter(p => !p.away).map(p => p.id)
+  for (let i = 1; i <= CAPACITY - players.size; i++) candidates.push(-i)
+  const fresh = candidates.filter(id => id !== previous?.winner)
+  const pool = fresh.length ? fresh : candidates.length ? candidates : [...players.keys()]
+  players.draw = { round: (previous?.round ?? 0) + 1, winner: pool[randomInt(pool.length)] }
+  players.drawTime = Date.now()
+}
+
+function announceDraw(players) {
+  broadcastRoomJson(players, { type: 'hunt', from: 0, packet: { draw: players.draw } })
 }
 
 function pickRoom(requestedRoom, hunt) {
@@ -469,6 +486,8 @@ wss.on('connection', (ws) => {
       }
 
       roomPlayers.set(id, player)
+      const redraw = roomPlayers.hunt && roomPlayers.size === CAPACITY && roomPlayers.draw?.winner < 0
+      if (roomPlayers.hunt && (!roomPlayers.draw || redraw)) drawHunter(roomPlayers)
       if (accountId) {
         recordPlay(accountId)
         accountPresence.set(accountId, {
@@ -480,7 +499,7 @@ wss.on('connection', (ws) => {
       }
       sendJson(ws, {
         type: 'welcome',
-        hunt: roomPlayers.hunt ? { relay: 1 } : undefined,
+        hunt: roomPlayers.hunt ? { relay: 1, draw: roomPlayers.draw } : undefined,
         id,
         room: roomId,
         build: BUILD_ID,
@@ -494,17 +513,28 @@ wss.on('connection', (ws) => {
         { type: 'enter', id, name, verified, outfit },
         id,
       )
+      if (redraw) announceDraw(roomPlayers)
       return
     }
 
     if (msg.type === 'hunt') {
-      // Transport only. Never accept a claimed sender or forward arbitrary event types.
+      // Sender zero is reserved for results issued by this server.
       if (!roomPlayers.hunt || !msg.packet || typeof msg.packet !== 'object') return
       const now = Date.now()
       player.credit = Math.min(40, (player.credit ?? 40) + (now - (player.sentAt ?? now)) * 0.032)
       player.sentAt = now
       if (player.credit < 1) return
       player.credit--
+      if ('draw' in msg.packet) return
+      if ('nextRound' in msg.packet) {
+        const lead = [...roomPlayers.values()].find(p => !p.away)
+        if (lead === player && msg.packet.nextRound === roomPlayers.draw.round &&
+            now - roomPlayers.drawTime >= HUNT_PREPARATION_MS) {
+          drawHunter(roomPlayers)
+          announceDraw(roomPlayers)
+        }
+        return
+      }
       if (typeof msg.packet.away === 'boolean') player.away = msg.packet.away
       const packet = JSON.stringify({ type: 'hunt', from: player.id, packet: msg.packet })
       for (const peer of roomPlayers.values()) {
@@ -581,6 +611,10 @@ wss.on('connection', (ws) => {
       rooms.delete(roomId)
     } else {
       broadcastRoomJson(roomPlayers, { type: 'leave', id: player.id })
+      if (roomPlayers.draw?.winner === player.id) {
+        drawHunter(roomPlayers)
+        announceDraw(roomPlayers)
+      }
     }
   })
 })

@@ -1,3 +1,4 @@
+import { portraitCanvas } from './portrait.js'
 import { previewHeight, returnYaw, posePreview } from './preview.js'
 import { toonSun } from './shadows.js'
 import { clock } from './mesh.js'
@@ -147,45 +148,7 @@ function loop(now) {
 }
 requestAnimationFrame(loop)
 
-const avatarCam = new T.OrthographicCamera(-1.02, 1.02, 1.02, -1.02, 0.1, 40)
-avatarCam.position.set(0, 1.76, 8)
-avatarCam.lookAt(0, 1.76, 0)
-
-// Avatar export must never resize the visible canvas or reset its live pose.
-let portrait
 export async function captureAvatarWebp(quality = 0.74) {
-  if (!portrait) {
-    const model = createChibi()
-    const studio = new T.Scene()
-    studio.add(model.body, toonSun())
-    model.body.rotation.y = -0.14
-    const target = new T.WebGLRenderTarget(256, 256, {
-      samples: 4,
-      colorSpace: T.SRGBColorSpace,
-    })
-    portrait = { model, studio, target }
-  }
-  const { model, studio, target } = portrait
-  model.dress(shop.snapshot().outfit)
-  model.preview(0, 0, 0, true)
-  const previous = renderer.getRenderTarget()
-  const pixels = new Uint8Array(256 * 256 * 4)
-  let read
-  try {
-    renderer.setRenderTarget(target)
-    renderer.render(studio, avatarCam)
-    read = renderer.readRenderTargetPixelsAsync(target, 0, 0, 256, 256, pixels)
-  } finally {
-    renderer.setRenderTarget(previous)
-  }
-  await read
-  const output = document.createElement('canvas')
-  output.width = output.height = 256
-  const ctx = output.getContext('2d')
-  const image = ctx.createImageData(256, 256)
-  const stride = 256 * 4
-  for (let y = 0; y < 256; y++)
-    image.data.set(pixels.subarray(y * stride, (y + 1) * stride), (255 - y) * stride)
-  ctx.putImageData(image, 0, 0)
+  const output = await portraitCanvas(renderer, shop.snapshot().outfit)
   return new Promise(resolve => output.toBlob(resolve, 'image/webp', quality))
 }

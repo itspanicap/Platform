@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { huntMatch, CAPACITY, STEP, SEEK } from '../src/villa/match.js'
+import { huntMatch, CAPACITY, STEP, SEEK, DRAW, HIDE } from '../src/villa/match.js'
 import {
   targets,
   nearestTarget,
@@ -22,7 +22,7 @@ function tick(match, seconds) {
 function solo() {
   const m = huntMatch()
   m.add(1)
-  tick(m, 10)
+  tick(m, DRAW + HIDE)
   return m
 }
 const actor = (m, id = 1) => m.state(id).actors.find((p) => p.id === id)
@@ -99,7 +99,8 @@ test('bot paths reach every disguise in the villa and garden', () => {
     )
 })
 
-test('props time out, roles rotate and the hunter cannot see or move during setup', () => {
+test('props time out, roles rotate and the hunter cannot see or move during setup', (t) => {
+  t.mock.method(Math, 'random', () => 0)
   const m = solo()
   m.add(2)
   assert.equal(m.state(2).left, 3)
@@ -109,7 +110,7 @@ test('props time out, roles rotate and the hunter cannot see or move during setu
   assert.equal(m.state(1).time, 150)
   tick(m, SEEK)
   assert.equal(m.state(1).phase, 'props')
-  tick(m, 5)
+  tick(m, 5 + DRAW)
   assert.equal(m.state(2).phase, 'hide')
   assert.equal(m.state(2).actors.length, 1)
   assert.equal(actor(m, 2).kind, '')
@@ -124,7 +125,8 @@ test('props time out, roles rotate and the hunter cannot see or move during setu
   assert.ok(m.state(1).left > 0)
 })
 
-test('movement is normalized, stops on lost input and props can copy nearby scenery', () => {
+test('movement is normalized, stops on lost input and props can copy nearby scenery', (t) => {
+  t.mock.method(Math, 'random', () => 0)
   const m = solo()
   m.input(1, { x: 1e9, z: 0, jump: true })
   tick(m, 0.1)
@@ -134,7 +136,7 @@ test('movement is normalized, stops on lost input and props can copy nearby scen
   const x = actor(m).x
   tick(m, 0.8)
   assert.equal(actor(m).x, x)
-  tick(m, m.state(1).time + 5)
+  tick(m, m.state(1).time + 5 + DRAW)
   const me = actor(m)
   assert.ok(me.kind)
   const near = props[me.f].slice().sort((a, b) => distance(me, a) - distance(me, b))[0]
@@ -148,7 +150,8 @@ test('movement is normalized, stops on lost input and props can copy nearby scen
   assert.equal(m.state(1).power, 9)
 })
 
-test('radar is private, false checks have a cooldown, spawns fit a full room', () => {
+test('radar is private, false checks have a cooldown, spawns fit a full room', (t) => {
+  t.mock.method(Math, 'random', () => 0)
   const m = solo()
   for (let id = 2; id <= CAPACITY; id++) m.add(id)
   const actors = m.state(1).actors
@@ -214,9 +217,10 @@ test('three full-width lanes per floor stay clear without a dash', () => {
   }
 })
 
-test('outdoor disguises are reachable, copy the outlined model, and survive handover', () => {
+test('outdoor disguises are reachable, copy the outlined model, and survive handover', (t) => {
+  t.mock.method(Math, 'random', () => 0)
   const m = solo()
-  tick(m, m.state(1).time + 5)
+  tick(m, m.state(1).time + 5 + DRAW)
   const player = m.players.get(1)
   for (const obj of targets[0].filter((t) => t.w)) {
     let found
@@ -238,7 +242,8 @@ test('outdoor disguises are reachable, copy the outlined model, and survive hand
   }
 })
 
-test('first hit grants temporary protection and burst, second hit converts the player', () => {
+test('first hit grants temporary protection and burst, second hit converts the player', (t) => {
+  t.mock.method(Math, 'random', () => 0)
   const m = solo()
   m.add(2)
   tick(m, 3)
@@ -274,9 +279,11 @@ test('dash crosses small clutter smoothly but cannot cross stairs sideways or ru
   assert.ok(p.x < 2.6)
 })
 
-test('first hunter is blind and cannot act or swap during preparation', () => {
+test('first hunter is blind and cannot act or swap during preparation', (t) => {
+  t.mock.method(Math, 'random', () => 0)
   const m = huntMatch()
   m.add(1)
+  tick(m, DRAW)
   const start = actor(m)
   assert.equal(m.state(1).time, 10)
   m.input(1, { action: 'swap' })
@@ -287,4 +294,28 @@ test('first hunter is blind and cannot act or swap during preparation', () => {
   assert.equal(m.state(1).phase, 'seek')
   assert.equal(m.state(1).time, SEEK)
   assert.ok(m.state(1).actors.length > 1)
+})
+
+test('shared draw freezes players, allows bot winners and survives a checkpoint', (t) => {
+  t.mock.method(Math, 'random', () => 0.99)
+  const m = huntMatch()
+  m.add(1)
+  m.add(2)
+  const start = m.state(1)
+  assert.equal(start.phase, 'draw')
+  assert.equal(start.time, DRAW)
+  assert.deepEqual(start.draw, m.state(2).draw)
+  assert.equal(start.draw.winner, -3)
+  assert.deepEqual(start.draw.ids, [1, 2, -2, -3])
+  m.input(1, { action: 'power', jump: true, x: 1, z: 0 })
+  tick(m, 2)
+  assert.deepEqual(m.state(1).actors, start.actors)
+  const next = huntMatch()
+  assert.ok(next.restore(m.snapshot(), () => false))
+  assert.deepEqual(next.state(2).draw, start.draw)
+  tick(next, DRAW - 2)
+  assert.equal(next.state(1).phase, 'hide')
+  assert.equal(next.state(1).time, HIDE)
+  assert.equal(actor(next, -3).kind, '')
+  assert.equal(next.state(1).draw, null)
 })

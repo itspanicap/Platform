@@ -17,8 +17,8 @@ export function distribute(bots, clients) {
   return owners
 }
 const bounds = [-22, 22, -48, 34]
-export function clientRoom(self, peers, send) {
-  const match = huntMatch({ frameDriven: true, capacity: CAPACITY })
+export function clientRoom(self, peers, send, draw) {
+  const match = huntMatch({ frameDriven: true, capacity: CAPACITY, networked: true })
   const roster = new Map([
     ...peers.map((p) => [p.id, { away: p.away, ms: 100 }]),
     [self, { ms: 100 }],
@@ -29,6 +29,7 @@ export function clientRoom(self, peers, send) {
     acc = 0,
     poseAge = 0,
     syncAge = 0,
+    retry = 0,
     lastPose = '',
     dirty = true
   const owns = (id) => id === self || owners.get(id) === self
@@ -47,6 +48,13 @@ export function clientRoom(self, peers, send) {
   function elect() {
     leader = active()[0]?.[0] ?? roster.keys().next().value
     if (leader !== self) return
+    // A departing hunter or the last bot slot being filled triggers a fresh server draw.
+    if (draw.winner > 0 ? !roster.has(draw.winner) : roster.size === CAPACITY) return
+    if (match.round !== draw.round) {
+      match.startNetworkRound(draw, roster.keys())
+      tracks.clear()
+      acc = retry = 0
+    }
     for (const id of roster.keys()) if (!match.players.has(id)) match.add(id)
     for (const id of match.players.keys()) if (id > 0 && !roster.has(id)) match.remove(id)
     balance()
@@ -58,6 +66,13 @@ export function clientRoom(self, peers, send) {
     pushPose(tracks.get(p.id), { ...p, y: 0, height: 0, velocity: 0, swim: 0, compression: 0 })
   }
   function receive(from, packet) {
+    if (from === 0) {
+      if (packet.draw?.round > draw.round) {
+        draw = packet.draw
+        elect()
+      }
+      return
+    }
     const peer = roster.get(from)
     if (!peer || !packet || typeof packet !== 'object') return
     if (typeof packet.away === 'boolean') {
@@ -73,7 +88,13 @@ export function clientRoom(self, peers, send) {
       for (const pair of packet.owners)
         if (Array.isArray(pair) && pair[0] < 0 && roster.has(pair[1])) next.set(pair[0], pair[1])
       const round = match.round
-      if (!match.restore(packet.sync, (id) => owns(id) && (id === self || next.get(id) === self)))
+      if (
+        !match.restore(
+          packet.sync,
+          (id) => owns(id) && (id === self || next.get(id) === self),
+          draw,
+        )
+      )
         return
       owners = next
       if (round !== match.round) tracks.clear()
@@ -102,7 +123,6 @@ export function clientRoom(self, peers, send) {
   function update(dt, input) {
     if (!match.players.has(self)) return null
     const host = leader === self
-    const round = match.round
     const { action } = input
     match.input(self, host ? input : { ...input, action: null })
     acc += dt
@@ -111,9 +131,11 @@ export function clientRoom(self, peers, send) {
       acc -= STEP
     }
     match.frame(self, dt, owns)
-    if (host && round !== match.round) {
-      tracks.clear()
-      balance()
+    const state = match.state(self)
+    retry -= dt
+    if (host && !state.time && ['hunters', 'props'].includes(state.phase) && retry <= 0) {
+      retry = 1
+      send({ nextRound: match.round })
     }
     poseAge += dt
     syncAge += dt
@@ -141,7 +163,6 @@ export function clientRoom(self, peers, send) {
       }
       dirty = false
     }
-    const state = match.state(self)
     const now = performance.now()
     for (const p of state.actors) {
       const track = tracks.get(p.id)
