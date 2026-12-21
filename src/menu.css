@@ -2596,12 +2596,43 @@ nav,
   transform-origin: 0 0;
   transform: none;
   transition: none;
-  animation: none;
+  animation: var(--editor-entry, none);
 }
 .frame-editing.sideways #app :is(#chat, .kb-dock, #profile.editing dialog):focus-within {
   left: var(--edge);
   top: calc(var(--game-h) - var(--inset));
   transform: rotate(-90deg);
+}
+/* Animate independently of the rotation that keeps the keyboard UI upright.
+   The standalone name dialog and search/code docks already animate on open. */
+@keyframes editorIn {
+  from {
+    opacity: 0;
+    translate: var(--editor-offset, 0 12px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .frame-editing #app #chat,
+  .frame-editing #app .kb-dock.open,
+  .frame-editing #app #profile.editing dialog {
+    --editor-entry: editorIn 220ms var(--ease) backwards;
+  }
+  .frame-editing.sideways #app {
+    --editor-offset: 12px 0;
+  }
+}
+@media (pointer: coarse) and (prefers-reduced-motion: no-preference) {
+  html:not(.frame-editing) #composer:focus-within {
+    animation: editorIn 220ms var(--ease) backwards;
+  }
+}
+@media (pointer: coarse) and (prefers-reduced-motion: reduce) {
+  #profile.editing dialog {
+    animation: none;
+  }
+  .kb-dock {
+    transition: none;
+  }
 }
 /* A resizing WebView exposes the keyboard edge. Overlay-only hosts
    keep the safe top position when no keyboard measurement is available. */
