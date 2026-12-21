@@ -9,10 +9,10 @@ const round2 = (n) => Math.round(n * 100) / 100
 const active = (p) => !p.hunter && !p.caught
 const spawnSites = [
   [
-    [-3.85, -1.06],
-    [3.38, -2.62],
-    [3.36, 0.74],
-    [-3.61, -4.58],
+    [-3.85, -0.51],
+    [2.13, -2.65],
+    [2.84, 0.42],
+    [-1.27, -2.43],
   ],
   [
     [0, 19],
@@ -23,12 +23,12 @@ const spawnSites = [
     [17, 28],
   ],
   [
-    [34, 0],
-    [49, -10],
-    [62, -10],
-    [70, -3],
-    [38, -10],
-    [52, -21],
+    [0, -18],
+    [-3, -32],
+    [10, -32],
+    [19.6, -25],
+    [-14, -32],
+    [0, -43],
   ],
 ]
 const kinds = [...new Set(props.flat().map((p) => p.kind))]
@@ -38,8 +38,8 @@ let graph
 function route(bot, goal) {
   if (!graph) {
     const nodes = new Map()
-    for (let x = -22; x <= 74; x++)
-      for (let z = -26; z <= 34; z++) {
+    for (let x = -22; x <= 22; x++)
+      for (let z = -48; z <= 34; z++) {
         if (clear(x, z)) nodes.set(x * 100 + z, { x, z })
       }
     for (const [key, n] of nodes)

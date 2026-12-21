@@ -11,14 +11,14 @@ import { buildVilla } from './villa/scene.js'
 import { huntHud } from './villa/hud.js'
 import { huntMatch, RANGE, STEP } from '../server/hunt.js'
 import { equip, particles } from './villa/club.js'
-import { elevation, props, inReach, distance } from '../server/villa.js'
+import { onStairs, elevation, props, inReach, distance } from '../server/villa.js'
 
 const game = document.querySelector('#game')
 const scene = new T.Scene()
 scene.matrixAutoUpdate = false
 const camera = new T.PerspectiveCamera(38, 1, 0.18, 95)
 const fx = particles(scene)
-const { copies, updateWater } = buildVilla(scene)
+const { copies, updateWater, viewer } = buildVilla(scene)
 const actors = new Map(),
   looks = new Map(),
   pool = []
@@ -161,7 +161,7 @@ function animate(p, me, dt, reset) {
     if (before < 0.28 && a.swing >= 0.28) {
       const hit = new T.Vector3(
         x + Math.sin(p.yaw) * 1.12,
-        elevation(x) + 0.64,
+        elevation(x, z) + 0.64,
         z + Math.cos(p.yaw) * 1.12,
       )
       fx.burst(hit, [0xffd323, 0xff9637, 0xffffff], 19, 3.8)
@@ -174,9 +174,12 @@ function animate(p, me, dt, reset) {
     object.rotation.z = p.speed * 0.08 * Math.sin(elapsed * 13)
   }
   a.floor = p.f
-  const lift = elevation(x)
+  const lift = elevation(x, z) + (onStairs(x, z) ? 0.105 : 0)
   pos.set(x, height + lift, z)
-  if (chibi) a.shadow.position.y += lift
+  if (chibi) {
+    a.shadow.position.y += lift
+    a.shadow.rotation.x = onStairs(x, z) ? Math.atan(0.4) : 0
+  }
 }
 function receive(next) {
   state = next
@@ -237,14 +240,19 @@ function render(dt) {
   for (const id of actors.keys()) if (!state.actors.some((p) => p.id === id)) release(id)
   for (const p of state.actors) animate(p, me, dt, reset)
   const pos = actors.get(self).object.position
-  marker.position.set(pos.x, 0.036 + elevation(pos.x), pos.z)
+  marker.position.set(
+    pos.x,
+    (onStairs(pos.x, pos.z) ? 0.22 : 0.036) + elevation(pos.x, pos.z),
+    pos.z,
+  )
+  marker.rotation.x = onStairs(pos.x, pos.z) ? Math.atan(0.4) : 0
   const near =
     me.kind &&
     props[me.f]
       .filter((p) => inReach(me, p, RANGE))
       .sort((a, b) => distance(a, me) - distance(b, me))[0]
   focus.visible = !!near
-  if (near) focus.position.set(near.x, elevation(near.x) + 0.039, near.z)
+  if (near) focus.position.set(near.x, elevation(near.x, near.z) + 0.039, near.z)
   if (state.note && state.note !== previousNote) {
     if (state.note !== 'miss')
       fx.burst(
@@ -254,7 +262,7 @@ function render(dt) {
         4,
       )
     ripple = 0.56
-    pulse.position.set(me.x, elevation(me.x) + 0.052, me.z)
+    pulse.position.set(me.x, elevation(me.x, me.z) + 0.052, me.z)
     pulse.material.color.setHex(state.note === 'miss' ? 0xff8d7b : 0x5effee)
     audio.huntCue(
       ['found', 'copy'].includes(state.note) ? 'pickup' : state.note === 'miss' ? 'wood' : 'send',
@@ -273,9 +281,10 @@ function render(dt) {
   cameraZ = reset ? me.z : damp(cameraZ, me.z + lead * Math.cos(me.yaw), 7.4, dt)
   lastRound = state.round
   const pitch = 0.675 + zoom * 0.225
+  viewer.copy(pos)
   updateWater(elapsed)
   fx.update(dt)
-  const base = elevation(cameraX) + 0.68
+  const base = elevation(cameraX, cameraZ) + 0.68
   const d = (10.4 + zoom * 4.65) * Math.max(1, (1.52 / camera.aspect) ** 0.58)
   camera.position.set(cameraX, base + d * Math.sin(pitch), cameraZ + d * Math.cos(pitch))
   camera.lookAt(cameraX, base, cameraZ)

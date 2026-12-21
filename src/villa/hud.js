@@ -1,5 +1,5 @@
 import { t } from '../i18n.js'
-import { walls } from '../../server/villa.js'
+import { walls, onStairs } from '../../server/villa.js'
 import './hud.css'
 
 const notes = {
@@ -23,7 +23,7 @@ export function huntHud(action) {
     <div class="huntBar">
       <i></i><strong></strong><time></time><i class="parcel"></i><b></b>
     </div>
-    <div class="huntMap"><canvas width="400" height="260"></canvas><span></span></div>
+    <div class="huntMap"><canvas width="200" height="348"></canvas><span></span></div>
     <div class="huntPrompt"></div>
     <div class="huntResult" role="status" hidden></div>
     <div class="huntActions">
@@ -40,20 +40,20 @@ export function huntHud(action) {
   use.onclick = () => action('use')
   const ctx = map.firstChild.getContext('2d')
   function drawMap(me, scan, tick) {
-    ctx.setTransform(4, 0, 0, 4, 96, 114)
-    ctx.clearRect(-24, -29, 102, 67)
+    ctx.setTransform(4, 0, 0, 4, 100, 201)
+    ctx.clearRect(-25, -51, 51, 89)
     ctx.fillStyle = '#618c59'
     ctx.fillRect(-22, 16, 44, 18)
     ctx.fillStyle = '#00dbff'
     ctx.fillRect(-5.5, 21.5, 13, 9)
     ctx.fillStyle = '#79718f'
     ctx.fillRect(-22, -16, 44, 32)
-    ctx.fillRect(30, -26, 44, 32)
+    ctx.fillRect(-22, -48, 44, 32)
     ctx.fillStyle = '#fff'
     for (const [x, z, w, d] of walls)
       ctx.fillRect(x - w / 2, z - d / 2, Math.max(w, 0.65), Math.max(d, 0.65))
     ctx.fillStyle = '#ffcb28'
-    for (let i = 22; i < 30; i += 1.5) ctx.fillRect(i, -2, 1.05, 4)
+    for (let i = -16; i < -6; i += 1.5) ctx.fillRect(-3.4, i, 6.8, 1.12)
     function dot(x, z, r, c) {
       ctx.fillStyle = c
       ctx.beginPath()
@@ -89,7 +89,7 @@ export function huntHud(action) {
     text(count, String(s.left))
     text(
       map.lastChild,
-      t(me.z > 16 ? 'Двор' : me.x > 22 && me.x < 30 ? 'Лестница' : me.f ? '2 этаж' : '1 этаж'),
+      t(me.z > 16 ? 'Двор' : onStairs(me.x, me.z) ? 'Лестница' : me.f ? '2 этаж' : '1 этаж'),
     )
     drawMap(me, s.scan, tick)
     button(use, hide ? 'Копировать' : 'Удар', hide ? 'wand' : 'club', s.cool, wait || end)

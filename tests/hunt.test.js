@@ -14,20 +14,30 @@ function solo() {
 const actor = (m, id = 1) => m.state(id).actors.find((p) => p.id === id)
 
 test('stairs connect both wings continuously and the yard is open', () => {
-  const p = { x: 0, z: 0.4, f: 0 }
-  for (const sign of [1, -1]) {
-    for (let i = 0; i < 34; i++) {
-      const before = p.x
-      walk(p, sign, 0, 1)
-      assert.ok(Math.abs(p.x - before - sign) < 1e-6)
-      assert.ok(Math.abs(elevation(p.x) - elevation(before)) <= 0.500001)
+  const p = { x: 0, z: 0, f: 0 }
+  for (const sign of [-1, 1]) {
+    for (let i = 0; i < 18; i++) {
+      const before = p.z
+      walk(p, 0, sign, 1)
+      assert.ok(Math.abs(p.z - before - sign) < 1e-6)
+      assert.ok(Math.abs(elevation(p.x, p.z) - elevation(p.x, before)) <= 0.500001)
     }
-    assert.equal(p.f, Number(sign === 1))
-    assert.equal(elevation(p.x), p.f * 4)
+    assert.equal(p.f, Number(sign === -1))
+    assert.equal(elevation(p.x, p.z), p.f * 4)
   }
   walk(p, 0, 19, 1)
   assert.ok(p.z > 19)
   assert.equal(inReach({ x: -6.6, z: -10 }, { x: -5.4, z: -10 }, 2), false)
+})
+
+test('rails prevent sideways climbs and hits across the flight', () => {
+  const p = { x: 0, z: -10, f: 0 }
+  walk(p, 8, 0, 1)
+  assert.ok(p.x < 3)
+  assert.equal(elevation(p.x, p.z), 1.6)
+  assert.equal(elevation(4, p.z), 0)
+  assert.equal(inReach(p, { x: 4, z: -10 }, 2.25), false)
+  assert.ok(!clear(9, -16))
 })
 
 test('bot paths reach every disguise in the villa and garden', () => {
@@ -140,7 +150,7 @@ test('a hunter can find all three props on both floors', (t) => {
   move(0, 1, 63)
   check(1)
   move(0, -1, 63)
-  move(1, 0, 115)
+  move(0, -1, 62)
   assert.equal(actor(m).f, 1)
   check(0)
   assert.equal(m.state(1).phase, 'hunters')
