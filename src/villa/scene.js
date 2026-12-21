@@ -97,7 +97,17 @@ function floorMap(f) {
   if (f) rug(0, -2.65, 8.34, 5.93, '#434270', '#a6cbfc')
   else rug(-3.41, -3.8, 4.6, 6.21, '#5471af', '#a6cbfc')
   if (f) for (const z of [-6.65, 6.65]) rug(-9.8, z, 6.7, 6, '#498eaa', '#9ee4e9')
-  else rug(-9.53, 6.63, 6.8, 5.45, '#49a9a7', '#b8fff6')
+  else rug(-10, 8.98, 6.8, 5.45, '#49a9a7', '#b8fff6')
+  if (f) {
+    rug(-18, -9.73, 6.75, 6.2, '#885586', '#ffcba3')
+    rug(18, -11.46, 6.85, 6.92, '#405995', '#9fe2ef')
+    rug(0, 6.56, 7.94, 5.22, '#825d99', '#fbd9c9')
+    rug(18, 9.96, 6.65, 5.62, '#385366', '#b9dbc1')
+  } else {
+    rug(10, -12.98, 6.32, 4.7, '#485288', '#98e5eb')
+    rug(18, -10.14, 6.6, 6.44, '#63559d', '#ffd8ad')
+    rug(-18, 9.24, 6.59, 6.53, '#4d919b', '#ffd994')
+  }
   if (!f) rug(-9.15, -12.24, 1.66, 3.08, '#477880', '#f7d097')
   c.translate(-wings[f][0], -wings[f][1])
   for (const [x, z, w, d] of [...walls, ...furniture[f].map((a) => a.slice(1))]) {
@@ -149,7 +159,7 @@ export function buildVilla(scene) {
   const viewer = new T.Vector3()
   box(garden, 0x77c648, 0, -0.36, -7, 110, 0.5, 130)
   for (let i = -4; i <= 4; i++) {
-    place(garden, 'trees', i * 5, -0.35, -51 + Math.sin(i), 1.6, i)
+    place(garden, 'trees', i * 5, -0.35, -54 + Math.sin(i), 1.6, i)
     place(garden, 'bushes', i * 5, 0, 35, 2.2)
   }
   for (const side of [-1, 1]) {
@@ -256,8 +266,10 @@ export function buildVilla(scene) {
         f * height,
       ),
     )
-    for (const [name, x, z, , , yaw] of furniture[f]) {
+    for (const [name, x, z, , depth, yaw] of furniture[f]) {
       const unit = group(level, x, z, yaw)
+      if (name === 'sink' && !f) unit.scale.z = depth / 4
+      if (name === 'shelf') unit.scale.z = depth / 4.1
       if (name === 'planter') {
         box(unit, white, 0, 0.32, 0, 2.38, 0.68, 5.25, 0.14)
         box(unit, 0x634032, 0, 0.67, 0, 2.12, 0.06, 4.99, 0.03)

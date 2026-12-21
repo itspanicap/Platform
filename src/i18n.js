@@ -1,5 +1,7 @@
 import { local as localStorage } from './storage.js'
 const en = {
+  'Свернуть карту': 'Collapse map',
+  'Развернуть карту': 'Expand map',
   'Лестница':'Stairs',
   'Двор':'Garden',
   'Удар':'Hit',

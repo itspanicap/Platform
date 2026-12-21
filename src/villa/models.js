@@ -274,7 +274,7 @@ export function furnish(g, name, f, place) {
           1.265 + i * 0.105,
           0.05,
           4.1,
-          0.106,
+          0.103,
           0.045,
         )
       place(g, 'pots', -2.69, 0.93, 0, 0.72)
@@ -398,7 +398,7 @@ export function furnish(g, name, f, place) {
           i * 0.353 - 1.55,
           1.47,
           0.17,
-          0.364,
+          0.346,
           0.04,
         ).rotation.x = i < 4 ? 0.41 : 0
       box(g, white, 0, 1.33, -1.27, 1.18, 0.29, 0.62, 0.13).rotation.x = 0.4
@@ -411,6 +411,20 @@ export function furnish(g, name, f, place) {
         box(g, white, 0.99 * s, 1.25, -1.41, 1.73, 0.46, 1.04, 0.22).rotation.x = 0.14
       box(g, 0x957cf2, 0, 1.02, 0.71, 4.44, 0.37, 3.1, 0.18)
       box(g, 0xcac1ff, 0, 1.17, -0.55, 4.46, 0.21, 0.6, 0.1)
+      box(g, f ? 0x524789 : 0x246378, 0, 1.227, 1.59, 4.42, 0.12, 0.83, 0.05)
+      for (const z of [1.33, 1.84]) box(g, 0xffca7e, 0, 1.291, z, 4.32, 0.014, 0.049)
+      for (const sign of [-1, 1])
+        box(
+          g,
+          sign < 0 ? 0xffab69 : 0xffdc86,
+          sign * 0.43,
+          1.47,
+          -1.1,
+          0.78,
+          0.28,
+          0.64,
+          0.12,
+        ).rotation.y = sign * 0.21
       break
     case 'desk':
       legs(g, 2.51, 0.48, 1.22)
@@ -447,27 +461,68 @@ export function furnish(g, name, f, place) {
         )
       box(g, oak, -0.42, 1.27, 0.53, 3.18, 0.055, 0.055).rotation.y = 0.24
       break
-    case 'shelf':
-      box(g, navy, -0.47, 1.36, 0, 0.12, 2.71, 4.15)
+    case 'shelf': {
+      // The back fits between the two end panels. Shelf boards terminate inside the frame.
+      box(g, navy, -0.445, 1.36, 0, 0.11, 2.52, 3.84)
+      for (const sign of [-1, 1]) box(g, navy, 0, 1.36, sign * 1.985, 1, 2.64, 0.13, 0.035)
+      const colors = [0x2d8f94, white, 0xe58151, 0xf4b441, 0x566399, pink]
       for (let i = 0; i <= 3; i++) {
-        box(g, oak, 0, 0.17 + i * 0.82, 0, 1, 0.13, 4.15)
-        if (i < 3)
-          for (let j = 0; j < 18; j++)
-            box(
-              g,
-              [white, pink, aqua, gold, navy][(j + i * 3) % 5],
-              0,
-              0.51 + i * 0.82,
-              j * 0.22 - 1.86,
-              0.75,
-              0.56 + (j % 3) * 0.06,
-              0.2,
-            )
+        const y = 0.16 + i * 0.82
+        box(g, oak, 0.055, y, 0, 0.89, 0.12, 3.84, 0.016)
+        if (i === 3) break
+        for (let j = 0; j < 15; j++) {
+          const h = 0.45 + ((i * 3 + j * 7) % 5) * 0.049
+          const z = (j - 7) * 0.245
+          if (j >= 10 && i === 1) continue
+          box(g, colors[(j * 5 + i * 3) % 6], 0.015, y + 0.06 + h / 2, z, 0.66, h, 0.223, 0.013)
+          if (j % 3 === 0) box(g, 0xffdb92, 0.349, y + 0.18, z, 0.014, 0.042, 0.19)
+        }
+        if (i === 1)
+          for (let j = 0; j < 3; j++)
+            box(g, colors[j], 0.016, y + 0.136 + j * 0.16, 1.27, 0.68, 0.15, 0.88, 0.016)
+      }
+      for (let i = 0; i < 3; i++)
+        box(
+          g,
+          [navy, 0xd4744a, white][i],
+          0,
+          2.74 + i * 0.13,
+          0.86,
+          0.62,
+          0.12,
+          1.05,
+          0.025,
+        ).rotation.y = i * 0.11
+      tube(g, white, 0, 2.87, -1.11, 0.255, 0.38, 0.19)
+      for (let i = 0; i < 7; i++) {
+        const a = i * 2.4
+        oval(
+          g,
+          i % 2 ? 0x49bf70 : 0x79ce48,
+          0.17 * Math.sin(a),
+          3.14,
+          0.17 * Math.cos(a) - 1.11,
+          0.09,
+          0.29,
+          0.084,
+        ).rotation.set(0.89, a, 0, 'YXZ')
       }
       break
+    }
     case 'sink':
       box(g, oak, 0, 0.58, 0, 1.28, 1.16, 3.88, 0.04)
       box(g, white, 0, 1.22, 0, 1.39, 0.18, 4, 0.07)
+      for (const z of [-1, 1]) {
+        tube(g, navy, -0.56, 1.62, z, 0.043, 0.64)
+        box(g, navy, -0.42, 1.91, z, 0.36, 0.078, 0.084, 0.03)
+        box(g, 0x366d82, 0.64, 0.64, z, 0.06, 0.96, 1.87, 0.028)
+        box(g, 0xffcb89, 0.685, 1, z, 0.05, 0.065, 0.51)
+      }
+      box(g, navy, -0.69, 2.26, 0, 0.095, 1.54, 3.71, 0.042)
+      box(g, 0xa2dbed, -0.629, 2.26, 0, 0.04, 1.38, 3.54, 0.018)
+      for (const z of [-1.78, 1.78]) box(g, 0xffefbe, -0.58, 2.26, z, 0.07, 1.4, 0.067, 0.029)
+      for (const sign of [-1, 1])
+        box(g, sign > 0 ? white : aqua, 0, 1.38 + (sign + 1) * 0.072, 0, 0.82, 0.136, 0.63, 0.053)
       for (const z of [-1, 1]) {
         tube(g, white, 0, 1.41, z, 0.53, 0.28, 0.4)
         tube(g, 0x9de3fa, 0, 1.56, z, 0.462, 0.02)
@@ -476,6 +531,13 @@ export function furnish(g, name, f, place) {
     case 'tub':
       box(g, white, 0, 0.64, 0, 4.8, 1.29, 2.52, 0.62)
       box(g, 0x69edfa, 0, 1.24, 0, 4.03, 0.16, 1.76, 0.08)
+      box(g, oak, 1.06, 1.452, 0, 0.84, 0.095, 2.46, 0.04)
+      for (const z of [-0.66, -0.15]) {
+        tube(g, z < -0.4 ? pink : 0x25b9bd, 1.05, 1.68, z, 0.148, 0.36)
+        tube(g, white, 1.05, 1.9, z, 0.083, 0.09)
+      }
+      tube(g, white, 1.1, 1.6, 0.56, 0.21, 0.2)
+      oval(g, gold, 1.1, 1.77, 0.56, 0.069, 0.15, 0.069)
       for (let i = 0; i < 24; i++)
         oval(g, white, 1.79 * Math.cos(i), 1.3, 0.64 * Math.sin(i * 5), 0.07 + (i % 4) * 0.06)
       break

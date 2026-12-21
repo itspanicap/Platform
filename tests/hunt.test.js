@@ -1,7 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { huntMatch, CAPACITY, STEP } from '../server/hunt.js'
-import { stairs, slope, elevation, clear, walk, inReach, distance, props } from '../server/villa.js'
+import {
+  furniture,
+  walls,
+  stairs,
+  slope,
+  elevation,
+  clear,
+  walk,
+  inReach,
+  distance,
+  props,
+} from '../server/villa.js'
 
 function tick(match, seconds) {
   for (let i = 0; i < Math.round(seconds / STEP); i++) match.step()
@@ -40,6 +51,25 @@ test('rails prevent sideways climbs and hits across the flight', () => {
   assert.ok(!clear(9, -16))
   assert.ok(clear(3, -9))
   assert.equal(elevation(0, -9), 0)
+})
+
+test('shelves stay inside wall runs and leave the office entrance and garden doors clear', () => {
+  for (const [name, x, z, w, d] of furniture.flat()) {
+    if (name !== 'shelf') continue
+    assert.ok(
+      walls.some(
+        ([a, b, c, e]) =>
+          e > c &&
+          Math.abs(x - a) >= (w + c) / 2 - 0.001 &&
+          Math.abs(x - a) < (w + c) / 2 + 0.2 &&
+          Math.abs(z - b) + d / 2 <= e / 2,
+      ),
+      JSON.stringify({ x, z }),
+    )
+  }
+  for (let x = 5; x < 11; x += 0.25) assert.ok(clear(x, -6.5), String(x))
+  for (const x of [-17, 0, 17])
+    for (let z = 14; z <= 18; z += 0.25) assert.ok(clear(x, z), JSON.stringify({ x, z }))
 })
 
 test('bot paths reach every disguise in the villa and garden', () => {

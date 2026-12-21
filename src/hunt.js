@@ -57,6 +57,7 @@ function action(key) {
 }
 addEventListener('keydown', (e) => {
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey || e.target.closest('input')) return
+  if (e.code === 'KeyG' && running && !game.inert && !sdk.suspended) hud.toggleMap()
   if (e.code === 'KeyE') action('use')
   if (e.code === 'KeyQ') action('power')
 })
@@ -348,6 +349,7 @@ export async function setPlaying(active, { solo = false } = {}) {
     if (!local) disconnectLake()
     for (const id of actors.keys()) release(id)
     local = state = null
+    hud.collapseMap()
     hud.root.hidden = true
     game.classList.remove('solo')
     speech.hidden = true
