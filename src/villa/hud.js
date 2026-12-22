@@ -29,7 +29,11 @@ export function huntHud(action) {
     </div>
     <button type="button" class="huntMap"><canvas></canvas><span></span></button>
     <div class="huntPrompt"></div>
-    <div class="huntResult" role="status" hidden><strong></strong><b hidden></b><span></span></div>
+    <div class="huntResult" role="status" hidden>
+      <strong></strong>
+      <b hidden><i class="huntToken" aria-hidden="true"></i><span></span></b>
+      <span></span><time></time>
+    </div>
     <div class="huntActions">
       <button><i></i><span></span><kbd>Q</kbd><b></b></button>
       <button><i></i><span></span><kbd>E</kbd><b></b></button>
@@ -39,6 +43,8 @@ export function huntHud(action) {
   document.querySelector('#hud').append(root)
   const [bar, map, hint, result, buttons, countdown, signal] = root.children
   const [icon, role, timer, , count] = bar.children
+  const [winner, prize, nextRound, remaining] = result.children
+  const motion = matchMedia('(prefers-reduced-motion: no-preference)')
   const hearts = document.createElement('span')
   hearts.className = 'huntHearts'
   root.append(hearts)
@@ -136,17 +142,28 @@ export function huntHud(action) {
       !wait &&
       s.phase !== 'hide' &&
       s.time < s.seekDuration - 7
+    bar.hidden = end
+    if (end) hint.hidden = true
     result.hidden = !end
     result.classList.toggle('hunters', s.phase === 'hunters')
     result.classList.toggle('props', s.phase === 'props')
     if (end) {
       text(
-        result.firstChild,
+        winner,
         t(s.phase === 'hunters' ? 'Охотники победили!' : 'Предметы победили!'),
       )
-      result.children[1].hidden = !earned
-      text(result.children[1], '+' + winTokens + ' ' + t('жетонов'))
-      text(result.lastChild, String(seconds))
+      prize.hidden = !earned
+      text(prize.lastChild, '+' + winTokens + ' ' + t('жетонов'))
+      text(nextRound, t(seconds ? 'Новый раунд через' : 'Новый раунд…'))
+      remaining.hidden = !seconds
+      if (remaining.textContent !== String(seconds)) {
+        text(remaining, String(seconds))
+        if (motion.matches && seconds)
+          remaining.animate(
+            [{ scale: '0.76' }, { scale: '1.13', offset: 0.38 }, { scale: '1' }],
+            { duration: 320, easing: 'ease-out' },
+          )
+      }
     }
   }
   function damage(x, y, hp) {

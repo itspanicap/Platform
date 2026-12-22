@@ -342,3 +342,41 @@ test('bots travel to cover and rejoin as mobile hunters after capture', (t) => {
   assert.equal(bot.respawn, 0)
   assert.ok(bot.speed > 0)
 })
+
+test('most props blend in beside matching objects and wait until exposed', (t) => {
+  t.mock.method(Math, 'random', () => 0.37)
+  const match = huntMatch({ networked: true, capacity: CAPACITY })
+  const draw = { round: 1, winner: 1 }
+  match.startNetworkRound(draw, [1])
+  tick(match, DRAW + HIDE + 0.5)
+  const bots = [...match.players.values()].filter((p) => p.id < 0)
+  const checkpoint = match.snapshot()
+  let runners = 0
+  for (const bot of bots) {
+    assert.ok(props[bot.f].some((item) => item.kind === bot.kind && distance(bot, item) < 2.6))
+    assert.ok(clear(bot.x, bot.z))
+    // Branch the same round once per bot to test transfer to a new owner, too.
+    const next = huntMatch({ networked: true, capacity: CAPACITY })
+    assert.ok(next.restore(checkpoint, () => false, draw))
+    const hunter = next.players.get(1)
+    const target = next.players.get(bot.id)
+    Object.assign(hunter, { x: bot.x, z: bot.z, f: bot.f })
+    tick(next, 1)
+    if (target.power) {
+      runners++
+      assert.ok(distance(bot, target) > 1)
+      continue
+    }
+    tick(next, 30)
+    assert.ok(distance(bot, target) < 0.03)
+    assert.equal(target.power, 0)
+    next.input(1, { action: 'use' })
+    assert.equal(target.hp, 1)
+    tick(next, 0.7)
+    assert.ok(distance(bot, target) > 1)
+    Object.assign(hunter, { x: 0, z: 0.4, f: 0 })
+    tick(next, 9)
+    assert.equal(target.speed, 0)
+  }
+  assert.ok(runners > 0 && runners < bots.length / 2)
+})

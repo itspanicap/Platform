@@ -217,14 +217,31 @@
       color: #8aff59;
       filter: drop-shadow(0 0.08em 0.35em #5cff3666);
     }
-    span {
-      font-size: 1.3em;
+    b {
+      display: flex;
+      align-items: center;
+      gap: 0.2em;
+      font-size: 1.45em;
+      font-weight: 1000;
+      color: #74fff3;
+    }
+    > span {
+      margin-top: 0.7em;
+      font-size: 1.32em;
+      letter-spacing: 0.035em;
+    }
+    time {
+      font-size: 4.3em;
       font-variant-numeric: tabular-nums;
-      padding: 0.14em 0.72em;
-      border-radius: 999px;
-      background: #151128d9;
-      border: 0.11em solid #ffffff45;
-      color: #fff;
+      line-height: 1;
+      color: #ffda40;
+      filter: drop-shadow(0 0.06em #120e24);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      &,
+      strong {
+        animation: none;
+      }
     }
   }
   .huntActions {
@@ -435,8 +452,10 @@
     font-size: 6em;
     line-height: 1;
     color: #ffda40;
-    -webkit-text-stroke:0; text-shadow:0.075em 0.000em #121020,0.065em 0.037em #121020,0.038em 0.065em #121020,0.000em 0.075em #121020,-0.037em 0.065em #121020,-0.065em 0.037em #121020,-0.075em 0.000em #121020,-0.065em -0.037em #121020,-0.038em -0.065em #121020,-0.000em -0.075em #121020,0.038em -0.065em #121020,0.065em -0.038em #121020;
   }
+}
+#game #huntHud :is(.huntWait strong, .huntResult time) {
+    -webkit-text-stroke:0; text-shadow:0.075em 0.000em #121020,0.065em 0.037em #121020,0.038em 0.065em #121020,0.000em 0.075em #121020,-0.037em 0.065em #121020,-0.065em 0.037em #121020,-0.075em 0.000em #121020,-0.065em -0.037em #121020,-0.038em -0.065em #121020,-0.000em -0.075em #121020,0.038em -0.065em #121020,0.065em -0.038em #121020;
 }
 
 #game #huntHud .huntDamage {

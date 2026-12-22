@@ -7,6 +7,25 @@ import { renderThumbnail } from '../portrait.js'
 import { club } from './club.js'
 import './store.css'
 
+// Stamp the rendered silhouette once at thumbnail resolution. This keeps
+// the same round ink contour as the action icons at any display size.
+function outlined(image) {
+  const canvas = document.createElement('canvas')
+  const r = 6
+  canvas.width = canvas.height = image.width + 2 * r
+  const ctx = canvas.getContext('2d')
+  for (let i = 0; i < 24; i++) {
+    const a = (i * Math.PI) / 12
+    ctx.drawImage(image, r + Math.cos(a) * r, r + Math.sin(a) * r)
+  }
+  ctx.globalCompositeOperation = 'source-in'
+  ctx.fillStyle = '#110e21'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  ctx.globalCompositeOperation = 'source-over'
+  ctx.drawImage(image, r, r)
+  return canvas
+}
+
 async function previews(renderer, cards) {
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10)
   camera.position.z = 4
@@ -20,7 +39,7 @@ async function previews(renderer, cards) {
       model.position.set(-0.51, -0.51, 0)
       studio.add(model)
       const canvas = await renderThumbnail(renderer, studio, camera, target)
-      card.prepend(canvas)
+      card.prepend(outlined(canvas))
       studio.remove(model)
     }
   } finally {

@@ -15,6 +15,7 @@ import { buildVilla, propShadow } from './villa/scene.js'
 import { huntHud } from './villa/hud.js'
 import { huntMatch, roundRewards, STEP, RANGE } from './villa/match.js'
 import { clientRoom } from './villa/room.js'
+import { disguiseExit, hunterRise, respawnTime } from './villa/transform.js'
 import { equip, particles } from './villa/club.js'
 import {
   stairs,
@@ -147,6 +148,7 @@ function spawn(p) {
         jump: jumpMotion(),
       }
     }
+    actor.appearing = false
     actor.swing = 1
     actor.strike = p.strike
     actor.jump.reset()
@@ -165,15 +167,14 @@ function spawn(p) {
 }
 function animate(p, me, dt, reset, end) {
   let a = actors.get(p.id)
-  if (a?.kind && p.respawn > 1 && !reset) {
-    const t = 1 - (p.respawn - 1) / 0.45
-    a.object.scale
-      .copy(a.baseScale)
-      .multiplyScalar(Math.max(0.01, 1 + 0.3 * Math.sin(t * Math.PI) - t * t))
+  const remaining = respawnTime(reset ? 0 : a?.remaining, p.respawn, dt)
+  if (a?.kind && remaining > 1 && !reset) {
+    a.remaining = remaining
+    const exit = disguiseExit(remaining)
+    a.object.scale.copy(a.baseScale).multiplyScalar(exit.scale)
     a.object.rotation.y += dt * 10
-    a.object.position.y =
-      elevation(a.object.position.x, a.object.position.z) + Math.sin(t * Math.PI) * 0.85
-    a.shadow.scale.setScalar(1 - t)
+    a.object.position.y = elevation(a.object.position.x, a.object.position.z) + exit.height
+    a.shadow.scale.setScalar(exit.shadow)
     return
   }
   if (a?.kind && p.respawn) fx.burst(a.object.position, [0xff5858, 0xffdb46, 0xffffff], 36, 3)
@@ -182,6 +183,7 @@ function animate(p, me, dt, reset, end) {
     a = null
   }
   a ||= spawn(p)
+  a.remaining = remaining
   const { object, chibi } = a,
     pos = object.position
   object.visible = true
@@ -196,7 +198,7 @@ function animate(p, me, dt, reset, end) {
   const flight = a.jump.step(dt, p.jump > 0 && (!a.wasJumping || p.jump > a.wasJumping), false)
   a.wasJumping = p.jump
   if (chibi) {
-    const rise = T.MathUtils.smoothstep(1 - p.respawn, 0.3, 0.84)
+    const rise = hunterRise(remaining)
     object.scale
       .copy(a.baseScale)
       .multiplyScalar(0.001 + 0.999 * rise + 0.16 * Math.sin(Math.PI * rise))
@@ -232,7 +234,7 @@ function animate(p, me, dt, reset, end) {
     impact = before < 0.245 && a.swing >= 0.245
     if (flight.landed) fx.burst(pos, [0xfff1ce, 0xffffff], 8, 1.9)
     height = flight.height
-    moveShadow(a.shadow, x, z, height, 1)
+    moveShadow(a.shadow, x, z, height, 1, rise)
   } else {
     if (reset) a.recoil = 0
     else if (a.hp > p.hp) a.recoil = 0.65

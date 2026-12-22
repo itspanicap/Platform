@@ -1,5 +1,7 @@
 import { local as localStorage } from './storage.js'
 const en = {
+  'Новый раунд через': 'Next round in',
+  'Новый раунд…': 'Next round…',
   'Биты': 'Bats',
   'Магазин бит': 'Bat shop',
   'Классика': 'Classic',
