@@ -14,6 +14,8 @@ const en = {
   'Выбрана': 'Equipped',
   'Выбрать': 'Equip',
   'Реклама': 'Watch ad',
+  'Купить жетоны за': 'Buy tokens for',
+  'на балансе': 'available',
   'Обменять': 'Exchange',
   'на': 'for',
   'Можно купить': 'Ready to buy',

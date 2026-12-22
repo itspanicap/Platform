@@ -5,6 +5,7 @@ import { shop } from '../wardrobe.js'
 import { toonSun } from '../shadows.js'
 import { renderThumbnail } from '../portrait.js'
 import { club } from './club.js'
+import coinCat from './coin-cat.webp'
 import './store.css'
 
 // Stamp the rendered silhouette once at thumbnail resolution. This keeps
@@ -51,12 +52,16 @@ const token = '<i class="huntToken" aria-hidden="true"></i>'
 export function createBatStore(root, renderer) {
   const wallet = document.createElement('button')
   wallet.className = 'huntWallet'
-  wallet.innerHTML = '<i class="club"></i><span></span>' + token + '<b></b>'
-  root.append(wallet)
+  wallet.innerHTML = '<i class="club"></i><span></span>'
+  const balance = document.createElement('div')
+  balance.className = 'huntBalance'
+  balance.innerHTML = token + '<b></b>'
+  root.append(wallet, balance)
   const panel = document.createElement('section')
   panel.id = 'batStore'
   panel.hidden = true
   panel.innerHTML = `
+    <div class="batContent">
     <header><h2></h2><strong>${token}<span></span></strong><button>×</button></header>
     <p></p>
     <div class="batCards">${bats
@@ -64,20 +69,27 @@ export function createBatStore(root, renderer) {
       .join('')}</div>
     <div class="batGoal" role="status"></div>
     <footer><button></button><button></button></footer>
-    <div class="batConfirm" hidden><b></b><button></button><button></button></div>`
+    </div>
+    <div class="batConfirm" hidden>
+      <img class="tv-cat" src="${coinCat}" alt="">
+      <h2></h2>
+      <div class="prize"><i></i><div><strong></strong><small></small></div></div>
+      <div class="reward-actions"><button></button><button></button></div>
+    </div>`
   document.querySelector('#profile dialog').append(panel)
-  const [header, hint, grid, goal, footer, confirm] = panel.children
+  const [content, confirm] = panel.children
+  const [header, hint, grid, goal, footer] = content.children
   const [ad, exchangeButton] = footer.children
-  const [question, cancel, accept] = confirm.children
+  const [cancel, accept] = confirm.querySelectorAll('button')
   const cards = [...grid.children]
   let loaded = false,
     online = false
   function update() {
     const { tokens, owned, bat } = shop.hunt
-    wallet.lastChild.textContent = number(tokens)
+    balance.lastChild.textContent = number(tokens)
     wallet.querySelector('span').textContent = t('Биты')
     wallet.title = t('Магазин бит')
-    wallet.setAttribute('aria-label', wallet.title + ' · ' + number(tokens) + ' ' + t('жетонов'))
+    balance.title = number(tokens) + ' ' + t('жетонов')
     if (panel.hidden) return
     header.firstChild.textContent = t('Магазин бит')
     header.querySelector('span').textContent = number(tokens)
@@ -95,7 +107,8 @@ export function createBatStore(root, renderer) {
         ? selected
           ? '✓ ' + t('Выбрана')
           : t('Выбрать')
-        : t('Купить') + ' ' + token + ' ' + price
+        : token + number(price)
+      card.setAttribute('aria-label', t(name) + ', ' + (unlocked ? card.lastChild.textContent : t('Купить') + ' ' + price + ' ' + t('жетонов')))
     })
     const next = bats.find(({ id }) => !owned.includes(id))
     goal.textContent = !next
@@ -107,38 +120,35 @@ export function createBatStore(root, renderer) {
         number(tokens) +
         ' / ' +
         next.price
-    ad.innerHTML = t('Реклама') + ' · +' + adTokens + token
+    ad.innerHTML = `<i class="batTV"></i>${t('Реклама')} +${adTokens}${token}`
     exchangeButton.innerHTML = `<i></i>${exchange.cost} Meow Coins → ${exchange.tokens}${token}`
     ad.disabled = !online
-    exchangeButton.disabled = !online || shop.balance < exchange.cost
-    // No reason to spend platform currency after the collection is complete.
-    footer.hidden = !next || !confirm.hidden
+    exchangeButton.disabled = !online
+    footer.hidden = !next
     if (!online && next) goal.textContent += ' · ' + t('Реклама и обмен доступны в сети')
-    else if (shop.balance < exchange.cost)
-      exchangeButton.innerHTML =
-        t('Не хватает') + ' ' + (exchange.cost - shop.balance) + ' Meow Coins'
-    question.textContent =
-      t('Обменять') +
-      ' ' +
-      exchange.cost +
-      ' Meow Coins ' +
-      t('на') +
-      ' ' +
-      exchange.tokens +
-      ' ' +
-      t('жетонов') +
-      '?'
+    confirm.querySelector('h2').textContent = t('Купить жетоны за') + ' ' + exchange.cost + ' Meow Coins?'
+    confirm.querySelector('strong').textContent = '+' + exchange.tokens + ' ' + t('жетонов')
+    confirm.querySelector('small').textContent = number(shop.balance) + ' Meow Coins ' + t('на балансе')
     cancel.textContent = t('Отмена')
-    accept.textContent = t('Обменять')
-    accept.disabled = exchangeButton.disabled
+    const missing = exchange.cost - shop.balance
+    accept.innerHTML = missing > 0
+      ? t('Не хватает') + ' <i></i>' + missing
+      : t('Купить') + ' <i></i>' + exchange.cost
+    accept.disabled = exchangeButton.disabled || missing > 0 || !next
   }
   shop.watch(update)
   for (const card of cards) card.onclick = () => shop.selectBat(card.dataset.bat)
   function confirming(value) {
-    footer.hidden = value
+    content.hidden = value
     confirm.hidden = !value
-    grid.inert = value
+    panel.parentElement.setAttribute('aria-label', value ? confirm.querySelector('h2').textContent : t('Магазин бит'))
     if (value) cancel.focus()
+    else exchangeButton.focus()
+  }
+  confirm.onkeydown = (event) => {
+    if (event.key !== 'Escape') return
+    event.preventDefault()
+    confirming(false)
   }
   exchangeButton.onclick = () => confirming(true)
   cancel.onclick = () => confirming(false)

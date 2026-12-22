@@ -70,6 +70,7 @@
     }
   }
   &,
+  .huntWallet,
   .huntActions button {
     font-weight: 1000;
     text-transform: uppercase;
@@ -251,6 +252,7 @@
     display: flex;
     gap: 1em;
   }
+  .huntWallet,
   .huntActions button {
     --a: #5efffa;
     --b: #0093ff;
@@ -433,7 +435,7 @@
   }
   #stick,
   #jump,
-  #huntHud > :not(.huntWait, .huntRoll, .huntWallet) {
+  #huntHud > :not(.huntWait, .huntRoll, .huntWallet, .huntBalance) {
     display: none;
   }
 }
