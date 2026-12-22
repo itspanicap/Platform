@@ -1,17 +1,19 @@
 #game #huntHud button.huntWallet {
   position: absolute;
-  top: calc(var(--top) + 3.8em);
+  top: calc(var(--top) + 6.15em);
   left: var(--left);
-  width: 3.5em;
-  height: 3.5em;
-  border-radius: 0.95em;
+  width: 4.7em;
+  height: 4.7em;
+  border-radius: 1.16em;
 }
 #game #huntHud .huntBalance {
   position: absolute;
-  left: calc(var(--left) + 4.15em);
-  top: calc(var(--top) + 4.45em);
+  left: var(--left);
+  top: calc(var(--top) + 3.35em);
   pointer-events: none;
   display: flex;
+  min-width: 4.7em;
+  justify-content: center;
   align-items: center;
   gap: 0.22em;
   b {

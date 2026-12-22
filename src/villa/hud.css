@@ -36,7 +36,7 @@
   .huntSignal {
     position:absolute;
     left:calc(var(--left) + 1.3em);
-    top:39%;
+    top: max(39%, calc(var(--top) + 12.15em));
     width:4.25em;
     aspect-ratio:1;
     padding:.24em;
