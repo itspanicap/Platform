@@ -799,13 +799,6 @@ export function gardenDecor(scene, place) {
   }
   for (let i = 0; i < 3; i++)
     box(deck, 0x8df6ff, -3.39, -0.43 - i * 0.57, 22.46, 1.16, 0.035, 0.17, 0.017)
-  for (const [x, z] of [
-    [-13.76, 23.65],
-    [-12.44, 29.52],
-  ]) {
-    place(deck, 'pizza', x - 0.48, 1.05, z, 0.83)
-    place(deck, 'iced', x + 0.63, 1.05, z, 0.65)
-  }
   bake(deck)
 }
 

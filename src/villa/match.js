@@ -417,6 +417,7 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
               winner: list().find((p) => p.hunter).id,
             }
           : null,
+      won: (phase === 'hunters' && me.hunter) || (phase === 'props' && active(me)),
       single: human().length === 1,
       round,
       phase,
@@ -543,4 +544,19 @@ export function validPose(p) {
     Math.abs(p.yaw) < 1e5 &&
     (p.f === 0 || p.f === 1)
   )
+}
+
+// Only the original seeker and surviving props can win. Getting caught
+// changes the player's abilities, but must not turn an elimination into a win.
+export function roundRewards(grant) {
+  let played = 0, settled = 0, earned = false
+  return ({ round, phase, won }) => {
+    if (phase === 'seek' || phase === 'hide') played = round
+    if (phase !== 'hunters' && phase !== 'props') return false
+    if (round > settled) {
+      settled = round
+      earned = round === played && won && grant()
+    }
+    return round === settled && earned
+  }
 }

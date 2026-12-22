@@ -1,0 +1,148 @@
+import * as T from 'three'
+import { adTokens, bats, exchange, winTokens } from '../../server/hunt-economy.js'
+import { t, number } from '../i18n.js'
+import { shop } from '../wardrobe.js'
+import { toonSun } from '../shadows.js'
+import { renderThumbnail } from '../portrait.js'
+import { club } from './club.js'
+import './store.css'
+
+async function previews(renderer, cards) {
+  const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 10)
+  camera.position.z = 4
+  const studio = new T.Scene()
+  studio.add(toonSun())
+  const target = new T.WebGLRenderTarget(256, 256, { samples: 4, colorSpace: T.SRGBColorSpace })
+  try {
+    for (const card of cards) {
+      const model = club(card.dataset.bat)
+      model.rotation.set(0.16, -0.23, -0.79, 'ZXY')
+      model.position.set(-0.51, -0.51, 0)
+      studio.add(model)
+      const canvas = await renderThumbnail(renderer, studio, camera, target)
+      card.prepend(canvas)
+      studio.remove(model)
+    }
+  } finally {
+    target.dispose()
+  }
+}
+
+const token = '<i class="huntToken" aria-hidden="true"></i>'
+export function createBatStore(root, renderer) {
+  const wallet = document.createElement('button')
+  wallet.className = 'huntWallet'
+  wallet.innerHTML = '<i class="club"></i><span></span>' + token + '<b></b>'
+  root.append(wallet)
+  const panel = document.createElement('section')
+  panel.id = 'batStore'
+  panel.hidden = true
+  panel.innerHTML = `
+    <header><h2></h2><strong>${token}<span></span></strong><button>×</button></header>
+    <p></p>
+    <div class="batCards">${bats
+      .map(({ id }) => `<button data-bat="${id}"><b></b><span></span></button>`)
+      .join('')}</div>
+    <div class="batGoal" role="status"></div>
+    <footer><button></button><button></button></footer>
+    <div class="batConfirm" hidden><b></b><button></button><button></button></div>`
+  document.querySelector('#profile dialog').append(panel)
+  const [header, hint, grid, goal, footer, confirm] = panel.children
+  const [ad, exchangeButton] = footer.children
+  const [question, cancel, accept] = confirm.children
+  const cards = [...grid.children]
+  let loaded = false,
+    online = false
+  function update() {
+    const { tokens, owned, bat } = shop.hunt
+    wallet.lastChild.textContent = number(tokens)
+    wallet.querySelector('span').textContent = t('Биты')
+    wallet.title = t('Магазин бит')
+    wallet.setAttribute('aria-label', wallet.title + ' · ' + number(tokens) + ' ' + t('жетонов'))
+    if (panel.hidden) return
+    header.firstChild.textContent = t('Магазин бит')
+    header.querySelector('span').textContent = number(tokens)
+    header.lastChild.setAttribute('aria-label', t('Закрыть'))
+    hint.textContent =
+      '+' + winTokens + ' ' + t('жетонов за победу') + ' · ' + t('Сила удара у всех бит одинаковая')
+    cards.forEach((card, i) => {
+      const { id, name, price } = bats[i]
+      const selected = bat === id
+      const unlocked = owned.includes(id)
+      card.querySelector('b').textContent = t(name)
+      card.ariaPressed = selected
+      card.disabled = selected || (!unlocked && price > tokens)
+      card.lastChild.innerHTML = unlocked
+        ? selected
+          ? '✓ ' + t('Выбрана')
+          : t('Выбрать')
+        : t('Купить') + ' ' + token + ' ' + price
+    })
+    const next = bats.find(({ id }) => !owned.includes(id))
+    goal.textContent = !next
+      ? t('Все биты собраны!')
+      : (tokens >= next.price ? t('Можно купить') : t('Копишь на')) +
+        ' «' +
+        t(next.name) +
+        '» · ' +
+        number(tokens) +
+        ' / ' +
+        next.price
+    ad.innerHTML = t('Реклама') + ' · +' + adTokens + token
+    exchangeButton.innerHTML = `<i></i>${exchange.cost} Meow Coins → ${exchange.tokens}${token}`
+    ad.disabled = !online
+    exchangeButton.disabled = !online || shop.balance < exchange.cost
+    // No reason to spend platform currency after the collection is complete.
+    footer.hidden = !next || !confirm.hidden
+    if (!online && next) goal.textContent += ' · ' + t('Реклама и обмен доступны в сети')
+    else if (shop.balance < exchange.cost)
+      exchangeButton.innerHTML =
+        t('Не хватает') + ' ' + (exchange.cost - shop.balance) + ' Meow Coins'
+    question.textContent =
+      t('Обменять') +
+      ' ' +
+      exchange.cost +
+      ' Meow Coins ' +
+      t('на') +
+      ' ' +
+      exchange.tokens +
+      ' ' +
+      t('жетонов') +
+      '?'
+    cancel.textContent = t('Отмена')
+    accept.textContent = t('Обменять')
+    accept.disabled = exchangeButton.disabled
+  }
+  shop.watch(update)
+  for (const card of cards) card.onclick = () => shop.selectBat(card.dataset.bat)
+  function confirming(value) {
+    footer.hidden = value
+    confirm.hidden = !value
+    grid.inert = value
+    if (value) cancel.focus()
+  }
+  exchangeButton.onclick = () => confirming(true)
+  cancel.onclick = () => confirming(false)
+  accept.onclick = () => {
+    if (confirm.hidden || accept.disabled) return
+    confirming(false)
+    shop.exchangeMeow()
+  }
+  return {
+    wallet,
+    update,
+    show(connected, close, watch) {
+      online = connected
+      panel.hidden = false
+      ad.onclick = watch
+      header.lastChild.onclick = close
+      confirming(false)
+      update()
+      header.lastChild.focus()
+      if (!loaded) {
+        loaded = true
+        previews(renderer, cards).catch(console.error)
+      }
+    },
+  }
+}

@@ -1,0 +1,21 @@
+// Shared by the account service and the game. Only cosmetic choices go to peers.
+export const bats = [
+  { id: 'classic', name: 'Классика', price: 0 },
+  { id: 'frost', name: 'Ледник', price: 50 },
+  { id: 'candy', name: 'Карамель', price: 125 },
+  { id: 'nova', name: 'Сверхновая', price: 250 },
+]
+export const winTokens = 25
+export const adTokens = 20
+export const exchange = { cost: 10, tokens: 100 }
+
+export function readHunt(data) {
+  const owned = bats
+    .filter(({ id, price }) => !price || (Array.isArray(data?.owned) && data.owned.includes(id)))
+    .map(({ id }) => id)
+  return {
+    tokens: Number.isSafeInteger(data?.tokens) && data.tokens >= 0 ? data.tokens : 0,
+    owned,
+    bat: owned.includes(data?.bat) ? data.bat : 'classic',
+  }
+}

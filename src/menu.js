@@ -1,3 +1,4 @@
+import { adTokens } from '../server/hunt-economy.js'
 import { local as localStorage, session as sessionStorage } from './storage.js'
 import { setupSocial, lastSeen } from './social.js'
 import { bindLanguage, language, t, number } from './i18n.js'
@@ -95,6 +96,13 @@ const games = [['Lake Park', 'lake.png'], ['Prop Hunt', 'hunt-simple.webp']]
 const inVilla = () => new URLSearchParams(location.search).get('game') === 'hunt'
 const practice = () => inVilla() && new URLSearchParams(location.search).has('solo')
 function startGame() {
+  if (moduleGame.store) {
+    moduleGame.store.update()
+    moduleGame.store.wallet.onclick = () => {
+      closeChat()
+      showPanel('bats')
+    }
+  }
   return moduleGame.setPlaying(true, {
     silentConnect: true,
     solo: connection !== 'ready' || practice(),
@@ -850,6 +858,7 @@ for (const [code, label, flag] of [
   locales.append(button)
   button.onclick = () => {
     setLanguage(button.dataset.lang)
+    moduleGame?.store?.update()
     renderLink()
     expandLanguages(false, true)
     refreshSettings(true, true)
@@ -901,7 +910,8 @@ input.form.addEventListener('pointerdown', (e) => {
 })
 let closing = false
 platform().ready()
-let viewing, countdown, offerStatus, adChecking = false
+let viewing, countdown, offerStatus, adChecking = false, huntAd = false
+let adAttempt = 0
 function setWatchBusy(busy) {
   adChecking = busy
   const button = $('#watch')
@@ -913,7 +923,7 @@ function updateWatch() {
   const button = $('#watch')
   const label = button.querySelector('span:not(.btn-orbit)')
   if (button.hidden || panel.hidden || $('#reward').hidden || closing) return
-  if (isVerified()) {
+  if (!huntAd && isVerified()) {
     button.classList.remove('cooldown')
     button.removeAttribute('aria-disabled')
     label.textContent = t('Получить')
@@ -945,15 +955,16 @@ function offer(status = 'idle') {
   $('#offer').hidden = playing && standalone
   $('#promo').hidden = !$('#offer').hidden
   $('#prompt').textContent = {
-    idle: t('Посмотреть рекламу за монеты?'),
+    idle: t(huntAd ? 'Посмотреть рекламу за жетоны?' : 'Посмотреть рекламу за монеты?'),
     playing: t('Загружаем рекламу…'),
-    rewarded: t('Монеты начислены!'),
+    rewarded: t(huntAd ? 'Жетоны начислены!' : 'Монеты начислены!'),
     cancelled: t('Просмотр прерван. Попробовать ещё?'),
     failed: t('Реклама пока недоступна. Попробуй позже.'),
   }[status]
   $('.prize small').textContent = earned ? t('Получено') : t('Получишь')
   $('.prize strong').textContent =
-    '+' + (isVerified() ? 100 : adCoins) + ' Meow Coins'
+    huntAd ? '+' + adTokens + ' ' + t('жетонов')
+      : '+' + (isVerified() ? 100 : adCoins) + ' Meow Coins'
   $('#watch').hidden = playing
   updateWatch()
   $('#skip').textContent = earned
@@ -963,16 +974,19 @@ function offer(status = 'idle') {
       : t('Отмена')
 }
 $('#watch').onclick = async () => {
-  if (isVerified()) {
+  if (!huntAd && isVerified()) {
     shop.grantBonus(100)
     offer('rewarded')
     return
   }
   if (viewing || adChecking || closing || shop.waitSeconds) return
+  const attempt = ++adAttempt
+  const placement = huntAd ? 'hunt_tokens' : 'menu_coins'
   setWatchBusy(true)
   let adSessionId = ''
   try {
-    const start = await account.startAd()
+    const start = await account.startAd(placement)
+    if (attempt !== adAttempt) return
     if (closing || panel.hidden || $('#reward').hidden) {
       setWatchBusy(false)
       return
@@ -984,6 +998,7 @@ $('#watch').onclick = async () => {
     }
     adSessionId = start.adSessionId
   } catch {
+    if (attempt !== adAttempt) return
     setWatchBusy(false)
     if (!closing && !panel.hidden && !$('#reward').hidden) offer('failed')
     return
@@ -994,7 +1009,7 @@ $('#watch').onclick = async () => {
   offer('playing')
   $('#skip').focus()
   const result = await ads.rewarded({
-    placement: 'menu_coins',
+    placement,
     progress: $('#promo progress'),
     signal: request.signal,
     grant: async () => {
@@ -1050,27 +1065,34 @@ function showPanel(mode, switching = false) {
   const prefs = settings || accountDirect
   prefsEl.hidden = !prefs
   const exit = mode === 'exit'
-  const reward = mode === 'reward'
+  const bats = mode === 'bats'
+  huntAd = mode === 'huntReward'
+  const reward = mode === 'reward' || huntAd
+  $('#reward').classList.toggle('huntPrize', huntAd)
+  const store = $('#batStore')
+  if (store) store.hidden = !bats
   const disconnected = mode === 'disconnected'
   $('#pauseSettings').hidden = !exit
   social.room(exit && !game.classList.contains('solo'))
   $('#leave').hidden = !exit
   $('#disconnected').hidden = !disconnected
   $('#reward').hidden = !reward
-  $('#profile dialog > form').hidden = exit || reward || prefs || disconnected
+  $('#profile dialog > form').hidden = exit || reward || prefs || disconnected || bats
   $('#profile dialog').setAttribute(
     'aria-label',
     accountDirect
       ? t('Аккаунт')
       : settings
         ? t('Настройки')
-        : reward
-          ? t('Meow Coins за рекламу')
-          : exit
-            ? t('Выйти из игры?')
-            : disconnected
-              ? t('Соединение прервано')
-              : t('Сменить никнейм'),
+        : bats
+          ? t('Магазин бит')
+          : reward
+            ? t(huntAd ? 'Жетоны за рекламу' : 'Meow Coins за рекламу')
+            : exit
+              ? t('Выйти из игры?')
+              : disconnected
+                ? t('Соединение прервано')
+                : t('Сменить никнейм'),
   )
   panel.classList.toggle('editing', mode === 'name')
   panel.hidden = false
@@ -1094,6 +1116,13 @@ function showPanel(mode, switching = false) {
       $('#settingsDone').focus()
     }
     syncPrefsHeight(false)
+  } else if (bats) {
+    if (!switching) moduleGame.confirmExit()
+    moduleGame.store.show(
+      connection === 'ready',
+      () => closeProfile(),
+      () => showPanel('huntReward', true),
+    )
   } else if (reward) {
     offer()
     $(shop.waitSeconds ? '#skip' : '#watch').focus()
@@ -1138,11 +1167,14 @@ async function closeProfile(resume = true) {
   if (resume && route === 'play' && !$('#preferences').hidden) {
     return switchPausePanel('exit')
   }
-  closing = true
   clearTimeout(countdown)
+  adAttempt++
   setWatchBusy(false)
   viewing?.abort()
   viewing = null
+  if (huntAd && resume && route === 'play') return showPanel('bats', true)
+  closing = true
+  const bats = $('#batStore')?.hidden === false
   const exit = !$('#leave').hidden
   const wasDisconnected = !$('#disconnected').hidden
   panel.classList.add('closing')
@@ -1153,7 +1185,12 @@ async function closeProfile(resume = true) {
   panel.classList.remove('closing')
   closing = false
   lobby.inert = game.inert = false
-  if (exit && resume && route === 'play') moduleGame.setPlaying(true)
+  if ((exit || bats) && resume && route === 'play') moduleGame.setPlaying(true)
+  if (bats) {
+    $('#batStore').hidden = true
+    if (resume) moduleGame.store.wallet.focus()
+    return
+  }
   if (resume && !wasDisconnected)
     $(
       !$('#preferences').hidden
@@ -1413,6 +1450,7 @@ account = createAccountClient({
     }
     shop.replace({
       balance: save.balance,
+      hunt: save.hunt,
       nextAd: save.nextAd,
       owned: save.owned,
       outfit: save.outfit,

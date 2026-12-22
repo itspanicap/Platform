@@ -1,3 +1,4 @@
+import { winTokens } from '../../server/hunt-economy.js'
 import { t } from '../i18n.js'
 import { minimap } from './minimap.js'
 import { onStairs } from './villa.js'
@@ -28,7 +29,7 @@ export function huntHud(action) {
     </div>
     <button type="button" class="huntMap"><canvas></canvas><span></span></button>
     <div class="huntPrompt"></div>
-    <div class="huntResult" role="status" hidden><strong></strong><span></span></div>
+    <div class="huntResult" role="status" hidden><strong></strong><b hidden></b><span></span></div>
     <div class="huntActions">
       <button><i></i><span></span><kbd>Q</kbd><b></b></button>
       <button><i></i><span></span><kbd>E</kbd><b></b></button>
@@ -74,7 +75,7 @@ export function huntHud(action) {
     el.disabled = blocked || cool > 0
     text(el.lastChild, cool > 0 ? String(Math.ceil(cool)) : '')
   }
-  function update(s, me, tick, beacons) {
+  function update(s, me, tick, beacons, earned) {
     const hide = Boolean(me.kind),
       wait = s.phase === 'hide' && !hide
     const end = s.phase === 'hunters' || s.phase === 'props'
@@ -143,6 +144,8 @@ export function huntHud(action) {
         result.firstChild,
         t(s.phase === 'hunters' ? 'Охотники победили!' : 'Предметы победили!'),
       )
+      result.children[1].hidden = !earned
+      text(result.children[1], '+' + winTokens + ' ' + t('жетонов'))
       text(result.lastChild, String(seconds))
     }
   }

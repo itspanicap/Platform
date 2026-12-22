@@ -25,6 +25,10 @@ export async function portraitCanvas(renderer, outfit) {
   const { model, studio, target } = portrait
   model.dress(outfit)
   model.preview(0, 0, 0, true)
+  return renderThumbnail(renderer, studio, avatarCam, target)
+}
+
+export async function renderThumbnail(renderer, studio, camera, target) {
   const alpha = renderer.getClearAlpha()
   const previous = renderer.getRenderTarget()
   const pixels = new Uint8Array(256 * 256 * 4)
@@ -32,7 +36,7 @@ export async function portraitCanvas(renderer, outfit) {
   try {
     renderer.setClearAlpha(0)
     renderer.setRenderTarget(target)
-    renderer.render(studio, avatarCam)
+    renderer.render(studio, camera)
     read = renderer.readRenderTargetPixelsAsync(target, 0, 0, 256, 256, pixels)
   } finally {
     renderer.setRenderTarget(previous)

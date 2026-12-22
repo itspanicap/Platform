@@ -416,7 +416,7 @@
   }
   #stick,
   #jump,
-  #huntHud > :not(.huntWait, .huntRoll) {
+  #huntHud > :not(.huntWait, .huntRoll, .huntWallet) {
     display: none;
   }
 }

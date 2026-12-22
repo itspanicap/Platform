@@ -336,7 +336,12 @@ export function buildVilla(scene) {
         }
         bake(unit)
       } else if (['boxes', 'picnic', 'bar', 'palm'].includes(name)) {
-        place(unit, name, 0, 0, 0, name === 'boxes' ? 0.7 : 1.27)
+        const [model] = place(unit, name, 0, 0, 0, name === 'boxes' ? 0.7 : 1.27).children
+        if (name === 'picnic') {
+          // Local to the rotated tabletop, just above the highest warped plank.
+          place(model, 'pizza', -0.34, 0.975, 0, 0.57)
+          place(model, 'iced', 0.44, 0.975, 0, 0.45)
+        }
       } else {
         furnish(unit, name, f, place)
         if (name === 'pool') {

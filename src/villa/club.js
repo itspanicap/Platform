@@ -1,8 +1,59 @@
 import * as T from 'three'
-import { group, bake, tube, oval } from './models.js'
+import { group, bake, tube, oval, box } from './models.js'
 
-export function club() {
+const trailsByBat = {
+  classic: [0xff9226, 0xfff7ad, 0xffffff],
+  frost: [0x168fff, 0x55ffff, 0xffffff],
+  candy: [0xff317b, 0xffb6dc, 0xffffff],
+  nova: [0x8d42ff, 0xffbf28, 0xfff4bc],
+}
+const models = new Map()
+export function club(id = 'classic') {
+  if (!models.has(id)) models.set(id, buildClub(id))
+  return models.get(id).clone()
+}
+function buildClub(id) {
   const g = group()
+  if (id !== 'classic') {
+    const [base, accent, light] = trailsByBat[id]
+    tube(g, 0x242042, 0, 0.22, 0, 0.094, 0.9)
+    for (let i = 0; i < 6; i++)
+      tube(g, i % 2 ? base : accent, 0, -0.18 + i * 0.077, 0, 0.1, 0.074).rotation.z = 0.16
+    oval(g, accent, 0, -0.27, 0, 0.14, 0.08, 0.14)
+    tube(g, accent, 0, 0.43, 0, 0.17, 0.12)
+    if (id === 'frost') {
+      tube(g, base, 0, 0.88, 0, 0.24, 0.81, 0.13)
+      for (let i = 0; i < 6; i++) {
+        const crystal = group(g, 0, 0, i * Math.PI / 3)
+        box(crystal, i % 2 ? light : accent, 0, 1.1, 0.21, 0.17, 0.91, 0.17, 0.04)
+          .rotation.set(0.18, Math.PI / 4, 0)
+      }
+      oval(g, base, 0, 1.47, 0, 0.27, 0.2, 0.27)
+    } else if (id === 'candy') {
+      tube(g, light, 0, 0.92, 0, 0.25, 0.92, 0.12)
+      for (let i = 0; i < 5; i++) {
+        const r = 0.16 + i * 0.026
+        tube(g, base, 0, 0.57 + i * 0.18, 0, r, 0.095, r - 0.012).rotation.z = 0.3
+      }
+      oval(g, base, 0, 1.42, 0, 0.31, 0.24, 0.31)
+      for (const side of [-1, 1])
+        oval(g, accent, side * 0.2, 1.56, 0, 0.12, 0.18, 0.12).rotation.z = -side * 0.5
+      for (const side of [-1, 1]) oval(g, light, side * 0.1, 1.46, 0.279, 0.04, 0.06, 0.04)
+    } else {
+      tube(g, 0x391561, 0, 0.99, 0, 0.29, 1.05, 0.14)
+      oval(g, base, 0, 1.49, 0, 0.31, 0.18, 0.31)
+      for (const y of [0.62, 1.42])
+        tube(g, accent, 0, y, 0, y < 1 ? 0.2 : 0.32, 0.1)
+      for (let i = 0; i < 4; i++) {
+        const star = group(g, 0, 0, i * Math.PI / 2)
+        box(star, base, 0, 1.03, 0.21, 0.29, 0.29, 0.09, 0.04).rotation.z = Math.PI / 4
+        for (const angle of [0, Math.PI / 2])
+          oval(star, light, 0, 1.03, 0.26, 0.057, 0.18, 0.04).rotation.z = angle
+        oval(star, accent, 0, 1.61, 0.21, 0.07, 0.16, 0.07).rotation.x = 0.28
+      }
+    }
+    return bake(g)
+  }
   tube(g, 0x884023, 0, 0.14, 0, 0.096, 0.76, 0.072)
   for (let i = 0; i < 5; i++)
     tube(g, i % 2 ? 0xa82340 : 0xf6394f, 0, -0.14 + i * 0.086, 0, 0.098, 0.09).rotation.z = 0.15
@@ -24,7 +75,7 @@ export function club() {
 export function equip(body) {
   const arm = body.getObjectByName('UpperArm.R'),
     elbow = body.getObjectByName('Elbow.R')
-  const bat = club()
+  const bat = group()
   elbow.add(bat)
   bat.position.set(-0.132, -0.163, 0)
   const chest = body.getObjectByName('Chest')
@@ -35,7 +86,7 @@ export function equip(body) {
     inverse = new T.Quaternion(),
     rotation = new T.Quaternion()
   // Sample the bat's path in body space so fast swings still draw a continuous ribbon.
-  const trails = [0xff9226, 0xfff7ad, 0xffffff].map((color, i) => {
+  const trails = trailsByBat.classic.map((color, i) => {
     const geometry = new T.BufferGeometry()
     const coords = new T.BufferAttribute(new Float32Array(26 * 3), 3)
     geometry.setAttribute('position', coords)
@@ -93,6 +144,16 @@ export function equip(body) {
       pos.needsUpdate = true
     }
   }
+  let skin
+  update.select = (id = 'classic') => {
+    if (skin?.name === id) return
+    skin?.removeFromParent()
+    skin = club(id)
+    skin.name = id
+    bat.add(skin)
+    trails.forEach((trail, i) => trail.material.color.setHex(trailsByBat[id][i]))
+  }
+  update.select()
   update.tip = tip
   return update
 }

@@ -1,3 +1,4 @@
+import { adTokens, readHunt } from './hunt-economy.js'
 import crypto from 'node:crypto'
 import { ensureDb, getPool, isDbConfigured, withTx } from './db.js'
 import { signVerified, validateNickname, verifyToken } from './moderation.js'
@@ -246,6 +247,7 @@ export function sanitizeSave(raw, existing = null) {
     nickname: randomNickname(),
     verified: false,
     balance: 10,
+    hunt: readHunt(),
     nextAd: 0,
     outfit: {},
     owned: [],
@@ -312,7 +314,8 @@ export function sanitizeSave(raw, existing = null) {
   let language = base.language
   if (raw.language === 'en' || raw.language === 'ru') language = raw.language
 
-  return { nickname, verified, balance, nextAd, outfit, owned, favorites, language }
+  const hunt = readHunt(raw.hunt ?? base.hunt)
+  return { nickname, verified, balance, nextAd, hunt, outfit, owned, favorites, language }
 }
 
 export function formatTransferCode(raw) {
@@ -345,6 +348,7 @@ function rowToSave(row) {
     verifiedToken: verified && row.nickname === 'Nodey' ? signVerified('Nodey') : '',
     balance: Number(row.balance) || 0,
     nextAd: Number(row.next_ad) || 0,
+    hunt: readHunt(row.hunt),
     outfit: row.outfit || {},
     owned: Array.isArray(row.owned) ? row.owned : [],
     favorites: Array.isArray(row.favorites) ? row.favorites : [],
@@ -384,8 +388,8 @@ async function getAccountPayload(client, accountId, env, initialSave = null) {
     }
     saveRes = await client.query(
       `INSERT INTO account_saves
-         (account_id, env, nickname, verified, balance, next_ad, outfit, owned, favorites, language)
-       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10)
+         (account_id, env, nickname, verified, balance, next_ad, outfit, owned, favorites, language, hunt)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10, $11::jsonb)
        RETURNING *`,
       [
         accountId,
@@ -398,6 +402,7 @@ async function getAccountPayload(client, accountId, env, initialSave = null) {
         JSON.stringify(clean.owned),
         JSON.stringify(clean.favorites),
         clean.language,
+        JSON.stringify(clean.hunt),
       ],
     )
   }
@@ -580,6 +585,7 @@ export function createAuthHandler({ env, readBody }) {
                      owned = $8::jsonb,
                      favorites = $9::jsonb,
                      language = $10,
+                     hunt = $11::jsonb,
                      version = version + 1,
                      updated_at = now()
                WHERE account_id = $1 AND env = $2
@@ -595,14 +601,15 @@ export function createAuthHandler({ env, readBody }) {
                 JSON.stringify(clean.owned),
                 JSON.stringify(clean.favorites),
                 clean.language,
+                JSON.stringify(clean.hunt),
               ],
             )
             savedRow = up.rows[0]
           } else {
             const ins = await client.query(
               `INSERT INTO account_saves
-                 (account_id, env, nickname, verified, balance, next_ad, outfit, owned, favorites, language)
-               VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10)
+                 (account_id, env, nickname, verified, balance, next_ad, outfit, owned, favorites, language, hunt)
+               VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9::jsonb, $10, $11::jsonb)
                RETURNING *`,
               [
                 accountId,
@@ -615,6 +622,7 @@ export function createAuthHandler({ env, readBody }) {
                 JSON.stringify(clean.owned),
                 JSON.stringify(clean.favorites),
                 clean.language,
+                JSON.stringify(clean.hunt),
               ],
             )
             savedRow = ins.rows[0]
@@ -650,6 +658,8 @@ export function createAuthHandler({ env, readBody }) {
           sendJson(res, 401, { error: 'unauthorized' })
           return true
         }
+        const rawText = await readBody(req, 2048)
+        const hunt = !!rawText && JSON.parse(rawText)?.placement === 'hunt_tokens'
         const pool = getPool()
         const client = await pool.connect()
         try {
@@ -677,6 +687,7 @@ export function createAuthHandler({ env, readBody }) {
           }
           const adSessionId = crypto.randomBytes(16).toString('hex')
           pendingAds.set(adSessionId, {
+            hunt,
             accountId,
             env,
             expiresAt: now + AD_SESSION_TTL_MS,
@@ -732,28 +743,26 @@ export function createAuthHandler({ env, readBody }) {
             }
           }
           const nextAd = now + AD_COOLDOWN_MS
-          let savedRow
-          if (curRes.rows[0]) {
-            const up = await client.query(
-              `UPDATE account_saves
-                  SET balance = balance + $3,
-                      next_ad = $4,
-                      version = version + 1,
-                      updated_at = now()
-                WHERE account_id = $1 AND env = $2
-                RETURNING *`,
-              [accountId, env, AD_REWARD_COINS, nextAd],
-            )
-            savedRow = up.rows[0]
-          } else {
-            const ins = await client.query(
-              `INSERT INTO account_saves (account_id, env, balance, next_ad)
-               VALUES ($1, $2, $3, $4)
-               RETURNING *`,
-              [accountId, env, 10 + AD_REWARD_COINS, nextAd],
-            )
-            savedRow = ins.rows[0]
+          const hunt = readHunt(curRes.rows[0]?.hunt)
+          if (pending.hunt) {
+            if (!Number.isSafeInteger(hunt.tokens + adTokens))
+              return { status: 400, data: { error: 'balance_limit' } }
+            hunt.tokens += adTokens
           }
+          const coins = pending.hunt ? 0 : AD_REWARD_COINS
+          const result = await client.query(
+            `INSERT INTO account_saves (account_id, env, balance, next_ad, hunt)
+             VALUES ($1, $2, 10 + $3, $4, $5::jsonb)
+             ON CONFLICT (account_id, env) DO UPDATE
+                SET balance = account_saves.balance + $3,
+                    next_ad = $4,
+                    hunt = EXCLUDED.hunt,
+                    version = account_saves.version + 1,
+                    updated_at = now()
+              RETURNING *`,
+            [accountId, env, coins, nextAd, JSON.stringify(hunt)],
+          )
+          const savedRow = result.rows[0]
           const save = rowToSave(savedRow)
           return {
             status: 200,

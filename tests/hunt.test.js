@@ -110,6 +110,8 @@ test('props time out, roles rotate and the hunter cannot see or move during setu
   assert.equal(m.state(1).time, 150)
   tick(m, SEEK)
   assert.equal(m.state(1).phase, 'props')
+  assert.equal(m.state(1).won, false)
+  assert.equal(m.state(2).won, true)
   tick(m, 5 + DRAW)
   assert.equal(m.state(2).phase, 'hide')
   assert.equal(m.state(2).actors.length, 1)
@@ -203,6 +205,8 @@ test('a hunter can find all three props on both floors', (t) => {
   assert.equal(actor(m).f, 1)
   check(0)
   assert.equal(m.state(1).phase, 'hunters')
+  assert.equal(m.state(1).won, true)
+  assert.equal(m.state(2).won, false)
 })
 
 test('three full-width lanes per floor stay clear without a dash', () => {

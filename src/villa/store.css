@@ -1,0 +1,205 @@
+#game #huntHud .huntWallet {
+  position: absolute;
+  left: var(--left);
+  top: calc(var(--top) + 3.7em);
+  display: flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.14em 0.75em 0.14em 0.2em;
+  font-weight: 1000;
+  border-radius: 1.3em;
+  border: 0.15em solid #110e20;
+  background: linear-gradient(#433267, #241c40);
+  box-shadow:
+    inset 0 0.12em #ffffff38,
+    0 0.13em #110e20;
+  .club {
+    width: 2em;
+    height: 2em;
+  }
+  b {
+    color: #70fff3;
+  }
+}
+#game #huntHud i.huntToken,
+#batStore i.huntToken,
+#reward.huntPrize .prize i {
+  display: inline-grid;
+  place-items: center;
+  width: 1.1em;
+  height: 1.1em;
+  background: linear-gradient(145deg, #c4fff3, #34e9da 60%, #0fa6ca);
+  box-shadow:
+    inset 0 0 0 0.09em #befff9,
+    0 0.1em #087192;
+  border-radius: 50%;
+  &::after {
+    content: '';
+    width: 56%;
+    aspect-ratio: 1;
+    background: #10688d;
+    clip-path: polygon(
+      50% 0,
+      65% 32%,
+      100% 37%,
+      74% 62%,
+      81% 100%,
+      50% 82%,
+      19% 100%,
+      26% 62%,
+      0 37%,
+      35% 32%
+    );
+  }
+}
+#reward.huntPrize .prize i {
+  font-size: 2.6em;
+}
+#reward.huntPrize .prize strong,
+#game #huntHud .huntResult b {
+  color: #74fff3;
+}
+#profile dialog:has(#batStore:not([hidden])) {
+  width: 40em;
+  padding: 1.3em;
+  font:
+    900 min(2.25cqw, 3.72cqh)/1.16 'Nunito Variable',
+    sans-serif;
+  background: radial-gradient(ellipse at top, #453862, #211c35 76%);
+  border: 0.14em solid #736293;
+  border-radius: 1.7em;
+  corner-shape: round;
+}
+#profile #batStore {
+  header,
+  footer,
+  .batConfirm,
+  header strong,
+  .batCards span {
+    display: flex;
+    align-items: center;
+    gap: 0.5em;
+  }
+  h2 {
+    margin: 0 auto 0 0;
+    font-weight: 1000;
+  }
+  p,
+  .batGoal {
+    color: #cdc6e7;
+    text-align: center;
+    font-size: 0.94em;
+    margin: 0.85em 0;
+  }
+  header strong {
+    background: #151229;
+    border-radius: 2em;
+    padding: 0.4em 0.75em;
+    color: #72ffef;
+  }
+  header button {
+    flex: none;
+    padding: 0;
+    width: 1.62em;
+    height: 1.62em;
+    font-size: 1.45em;
+    background: #ffffff26;
+  }
+  button:focus-visible {
+    outline: 0.14em solid white;
+    outline-offset: 0.08em;
+  }
+  .batCards {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 0.55em;
+    button {
+      --tone: #ffb550;
+      display: grid;
+      grid-template-rows: 6.4em auto auto;
+      gap: 0.3em;
+      justify-items: center;
+      justify-content: stretch;
+      padding: 0.35em 0.38em 0.6em;
+      background: radial-gradient(
+        ellipse at 50% 28%,
+        color-mix(in srgb, var(--tone) 42%, #231c38),
+        #17142b 72%
+      );
+      border-radius: 1.15em;
+      border: 0.14em solid #ffffff26;
+    }
+    [data-bat='frost'] {
+      --tone: #35dcff;
+    }
+    [data-bat='candy'] {
+      --tone: #ff6299;
+    }
+    [data-bat='nova'] {
+      --tone: #aa61ff;
+    }
+    canvas {
+      grid-row: 1;
+      height: 100%;
+      filter: drop-shadow(0 0.3em 0.22em #11081d88);
+    }
+    b {
+      grid-row: 2;
+    }
+    span {
+      font-size: 0.88em;
+      width: 100%;
+      justify-content: center;
+      gap: 0.25em;
+      padding: 0.52em 0;
+      border-radius: 2em;
+      background: #7853ea;
+    }
+    :disabled span {
+      background: #ffffff14;
+      color: #d2cde8;
+    }
+    [aria-pressed='true'] {
+      border-color: #68f7da;
+    }
+    [aria-pressed='true'] span {
+      background: #184848;
+      color: #80ffe1;
+    }
+  }
+  .batGoal {
+    color: #83f7e4;
+  }
+  footer button,
+  .batConfirm button {
+    padding: 0.82em 0.25em;
+    gap: 0.36em;
+    font-weight: 900;
+  }
+  footer button:first-child::before {
+    content: '';
+    border: 0.43em solid transparent;
+    border-left: 0.7em solid white;
+    border-right: none;
+  }
+  footer button:first-child,
+  .batConfirm button:last-child {
+    background: #7653e2;
+  }
+  footer button:last-child {
+    background: #55412e;
+    color: #ffda80;
+  }
+  footer i:not(.huntToken) {
+    width: 1.32em;
+    aspect-ratio: 1;
+    background: url('../meow.webp') center/contain no-repeat;
+  }
+  footer button:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  .batConfirm b {
+    flex: 2.5;
+  }
+}

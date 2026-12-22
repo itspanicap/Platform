@@ -1,3 +1,5 @@
+import { bats } from '../server/hunt-economy.js'
+import { createBatStore } from './villa/store.js'
 import { roulette } from './villa/roulette.js'
 import * as T from 'three'
 import { audio, canvas, input, renderer, sdk, speech } from './game-runtime.js'
@@ -11,7 +13,7 @@ import { playerShadow, moveShadow } from './spring.js'
 
 import { buildVilla, propShadow } from './villa/scene.js'
 import { huntHud } from './villa/hud.js'
-import { huntMatch, STEP, RANGE } from './villa/match.js'
+import { huntMatch, roundRewards, STEP, RANGE } from './villa/match.js'
 import { clientRoom } from './villa/room.js'
 import { equip, particles } from './villa/club.js'
 import {
@@ -34,6 +36,13 @@ const actors = new Map(),
   looks = new Map(),
   pool = []
 const hud = huntHud(action)
+export const store = createBatStore(hud.root, renderer)
+const peerBats = new Map()
+let room, reward, lastBat
+shop.watch(() => {
+  if (room && lastBat !== shop.hunt.bat) sendHunt({ bat: shop.hunt.bat })
+  lastBat = shop.hunt.bat
+})
 const names = new Map()
 const botOutfit = readOutfit()
 const roll = roulette(hud.root, renderer, audio, (id) => ({
@@ -87,7 +96,6 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyE') action('use')
   if (e.code === 'KeyQ') action('power')
 })
-let room
 const presses = new Map()
 canvas.addEventListener('pointerdown', (e) => {
   if (e.pointerType === 'touch' && gamePoint(e, viewport())[0] < viewport().width / 2) return
@@ -219,6 +227,7 @@ function animate(p, me, dt, reset, end) {
     }
     const before = a.swing
     a.swing += dt
+    a.club.select(p.id === self ? shop.hunt.bat : peerBats.get(p.id))
     a.club(a.swing)
     impact = before < 0.245 && a.swing >= 0.245
     if (flight.landed) fx.burst(pos, [0xfff1ce, 0xffffff], 8, 1.9)
@@ -277,9 +286,11 @@ const handlers = {
     if (msg.hunt?.relay === 1 && msg.hunt.draw) {
       room = clientRoom(self, msg.peers, sendHunt, msg.hunt.draw)
       state = room.update(0, { x: 0, z: 0 })
+      sendHunt({ bat: shop.hunt.bat })
     }
   },
   hunt({ from, packet }) {
+    if (packet?.bat && bats.some(({ id }) => id === packet.bat)) peerBats.set(from, packet.bat)
     room?.receive(from, packet)
   },
   latency(ms) {
@@ -288,11 +299,13 @@ const handlers = {
   clear() {
     names.clear()
     looks.clear()
+    peerBats.clear()
   },
   enter(id, name, outfit) {
     names.set(id, name)
     looks.set(id, outfit)
     room?.join(id)
+    if (room && shop.hunt.bat !== 'classic') sendHunt({ bat: shop.hunt.bat })
   },
   outfit(id, outfit) {
     looks.set(id, outfit)
@@ -302,6 +315,7 @@ const handlers = {
     room?.leave(id)
     names.delete(id)
     looks.delete(id)
+    peerBats.delete(id)
     release(id)
   },
 }
@@ -399,7 +413,7 @@ function render(dt) {
     const k = Math.max(1, Math.abs(x) / 0.86, Math.abs(y) / 0.74)
     return [50 + (50 * x) / k, 50 + (50 * y) / k, k > 1 ? Math.atan2(y, x * camera.aspect) : null]
   })
-  if (!state.draw) hud.update(state, me, elapsed, beacons)
+  if (!state.draw) hud.update(state, me, elapsed, beacons, reward(state))
   if (!speech.hidden) {
     temp.copy(pos)
     temp.y += 2.6
@@ -465,6 +479,7 @@ export async function setPlaying(active, { solo = false } = {}) {
     document.querySelector('#messages').replaceChildren()
     return true
   }
+  reward = roundRewards(shop.winHunt)
   input.configure('jump')
   resize()
   if (!solo) {

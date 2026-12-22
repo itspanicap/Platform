@@ -214,6 +214,7 @@ async function main() {
                 'moderation.js',
                 'db.js',
                 'auth.js',
+                'hunt-economy.js',
               ]) {
                 await uploadFile(
                   sftp,

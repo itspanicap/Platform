@@ -1,3 +1,4 @@
+import { bats, exchange, readHunt, winTokens } from '../server/hunt-economy.js'
 import { local as localStorage } from './storage.js'
 export const faceSlots = ['eyeStyle', 'brows', 'mark', 'moustache', 'beard']
 
@@ -185,6 +186,7 @@ const purchaseKey = (id) => formerGifts.has(id) ? id + 'Paid' : id
 // A fitting is temporary. Only confirmed purchases and owned pieces
 // enter the saved outfit. Old saves keep the items being worn.
 export function createWardrobe(saved, persist, now = Date.now) {
+  let hunt = readHunt(saved?.hunt)
   let nextAd = Number.isSafeInteger(saved?.nextAd) ? saved.nextAd : 0
   let balance =
     Number.isSafeInteger(saved?.balance) && saved.balance >= 0
@@ -230,11 +232,40 @@ export function createWardrobe(saved, persist, now = Date.now) {
     }
   }
   function update(save = false) {
-    if (save) persist({ ...outfit, balance, nextAd, owned: [...owned].map(purchaseKey) })
+    if (save) persist({ ...outfit, balance, nextAd, hunt, owned: [...owned].map(purchaseKey) })
     const look = current()
     for (const apply of listeners) apply(look)
   }
   return {
+    get hunt() {
+      return hunt
+    },
+    winHunt() {
+      if (!Number.isSafeInteger(hunt.tokens + winTokens)) return false
+      hunt = { ...hunt, tokens: hunt.tokens + winTokens }
+      update(true)
+      return true
+    },
+    exchangeMeow() {
+      if (balance < exchange.cost || !Number.isSafeInteger(hunt.tokens + exchange.tokens)) return false
+      balance -= exchange.cost
+      hunt = { ...hunt, tokens: hunt.tokens + exchange.tokens }
+      update(true)
+      return true
+    },
+    selectBat(id) {
+      const bat = bats.find((item) => item.id === id)
+      if (!bat || hunt.bat === id) return false
+      const owned = hunt.owned.includes(id)
+      if (!owned && hunt.tokens < bat.price) return false
+      hunt = readHunt({
+        tokens: hunt.tokens - (owned ? 0 : bat.price),
+        owned: owned ? hunt.owned : [...hunt.owned, id],
+        bat: id,
+      })
+      update(true)
+      return true
+    },
     get balance() {
       return balance
     },
@@ -263,6 +294,7 @@ export function createWardrobe(saved, persist, now = Date.now) {
         return
       if (Number.isSafeInteger(data.nextAd))
         nextAd = Math.max(nextAd, data.nextAd)
+      if (data.hunt) hunt = readHunt(data.hunt)
       balance = data.balance
       loadPieces(data)
       if (fitting && owned.has(fitting.id)) fitting = null
@@ -276,6 +308,7 @@ export function createWardrobe(saved, persist, now = Date.now) {
           ? next.balance
           : 10
       nextAd = Number.isSafeInteger(next.nextAd) && next.nextAd >= 0 ? next.nextAd : 0
+      hunt = readHunt(next.hunt)
       loadPieces(next)
       fitting = null
       fittingVariant = {}
@@ -284,6 +317,7 @@ export function createWardrobe(saved, persist, now = Date.now) {
     snapshot() {
       return {
         balance,
+        hunt,
         nextAd,
         owned: [...owned].map(purchaseKey),
         outfit: { ...outfit },

@@ -90,8 +90,11 @@ export function createAccountClient({ applySave, collectLocalSave }) {
   setSessionToken(state.token)
   let suppressSave = false
   let saveTimer = null
+  let pendingSave
   let revision = 0
   let lastSaveSig = ''
+  const offlineKey = SESSION_KEY + '-offline-hunt'
+  let lastHunt = shop.hunt
   let googleTokenClient = null
   let googlePending = null
 
@@ -102,6 +105,7 @@ export function createAccountClient({ applySave, collectLocalSave }) {
       Boolean(save.verified),
       Number(save.balance) || 0,
       Number(save.nextAd) || 0,
+      save.hunt || {},
       save.outfit || {},
       save.owned || [],
       save.favorites || [],
@@ -157,6 +161,7 @@ export function createAccountClient({ applySave, collectLocalSave }) {
       verifiedToken: verifiedToken(),
       balance: snap.balance,
       nextAd: snap.nextAd,
+      hunt: snap.hunt,
       outfit: snap.outfit,
       owned: snap.owned,
       favorites: local.favorites,
@@ -164,7 +169,13 @@ export function createAccountClient({ applySave, collectLocalSave }) {
     }
   }
 
-  async function pushSaveNow() {
+  // Serialize writes so a slower earlier save cannot undo a purchase.
+  function pushSaveNow() {
+    pendingSave = pendingSave ? pendingSave.then(writeSave) : writeSave()
+    return pendingSave
+  }
+
+  async function writeSave() {
     clearTimeout(saveTimer)
     saveTimer = null
     if (suppressSave || !state.token || !state.dbReady) return
@@ -257,7 +268,18 @@ export function createAccountClient({ applySave, collectLocalSave }) {
       if (state.token) {
         try {
           const me = await reqJson('auth/me', { token: state.token })
+          // A returning guest can play with bots before the server is available.
+          // Only replay those changes onto the same account and unchanged save.
+          let offline
+          try {
+            offline = JSON.parse(localStorage.getItem(offlineKey))
+          } catch { /* Storage may be unavailable. */ }
+          const resume = offline?.id === me.account.id &&
+            JSON.stringify(offline.base) === JSON.stringify(me.save.hunt)
+          if (resume) me.save.hunt = shop.hunt
           applyCloudPayload(me, { forceReplace: true })
+          if (resume) await pushSaveNow()
+          if (offline && state.syncState === 'saved') localStorage.removeItem(offlineKey)
         } catch (err) {
           if (err.status === 401) {
             state.token = ''
@@ -450,10 +472,15 @@ export function createAccountClient({ applySave, collectLocalSave }) {
     return res
   }
 
-  async function startAd() {
+  async function startAd(placement) {
     if (!state.dbReady) throw new Error('offline')
     if (!state.token) await ensureGuest()
+    // A successful claim restores the whole profile, including recent bat purchases.
+    await pendingSave
+    if (saveTimer || state.syncState === 'error') await pushSaveNow()
+    if (state.syncState !== 'saved') throw new Error('sync_pending')
     const res = await reqJson('ads/start', {
+      body: { placement },
       method: 'POST',
       token: state.token,
     })
@@ -489,7 +516,17 @@ export function createAccountClient({ applySave, collectLocalSave }) {
   }
 
   // Auto-sync wardrobe changes to PostgreSQL
-  shop.onPersist(() => scheduleSave(550))
+  shop.onPersist(({ hunt }) => {
+    if (hunt !== lastHunt && !suppressSave && !state.dbReady && state.token) {
+      try {
+        const id = readStoredSession()?.accountId
+        if (id && !localStorage.getItem(offlineKey))
+          localStorage.setItem(offlineKey, JSON.stringify({ id, base: lastHunt }))
+      } catch { /* Keep the in-memory game available. */ }
+    }
+    lastHunt = hunt
+    scheduleSave(550)
+  })
 
   // Flush pending save before tab closes if possible
   addEventListener('pagehide', () => {
