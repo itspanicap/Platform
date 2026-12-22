@@ -77,7 +77,7 @@ export function batch(root, joints, deforming, palette) {
   }
 }
 
-export function collection() {
+export function collection({ separateBoxes = false } = {}) {
   const { models, animate, moving, catTailGeo } = makeModels()
   const joints = new Set(moving)
   const palette = new Map()
@@ -90,7 +90,8 @@ export function collection() {
         if (mat.map) mat.map.colorSpace = T.SRGBColorSpace
       }
     })
-    batch(root, joints, catTailGeo, palette)
+    // Keep the flaps and labels with each individual disguise in Prop Hunt.
+    if (!separateBoxes || root !== models.boxes) batch(root, joints, catTailGeo, palette)
   }
   for (const joint of joints) batch(joint, joints, catTailGeo, palette)
   return { models, animate, joints }

@@ -127,7 +127,7 @@ function floorMap(f) {
   if (!f) rug(-9.15, -12.24, 1.66, 3.08, '#477880', '#f7d097')
   c.translate(-wings[f][0], -wings[f][1])
   // These have model contacts or a painted canopy shadow already.
-  const ownShadow = new Set(['boxes', 'picnic', 'bar', 'dinner', 'palm', 'parasol', 'sunshade'])
+  const ownShadow = new Set(['picnic', 'bar', 'dinner', 'palm', 'parasol', 'sunshade'])
   const footprints = furniture[f].filter(([kind]) => !ownShadow.has(kind)).map((a) => a.slice(1))
   for (const [x, z, w, d, yaw = 0] of [
     ...walls.filter((a) => a[4] === f).map((a) => a.slice(0, 4)),
@@ -161,7 +161,7 @@ function floorMap(f) {
 }
 
 export function buildVilla(scene) {
-  const { models } = collection()
+  const { models } = collection({ separateBoxes: true })
   const copies = {},
     selectable = new Map()
   const garden = group(scene)
@@ -176,6 +176,15 @@ export function buildVilla(scene) {
     pivot.add(model)
     return pivot
   }
+  // The park asset contains six different cartons under one scaled parent.
+  const sizes = [1.05, 1, 1.38, 1, 1.38, 1.07]
+  models.boxes.children.forEach((box, i) => {
+    const model = box.clone()
+    model.position.set(0, 0, 0)
+    model.rotation.y = 0
+    model.scale.setScalar(sizes[i])
+    copies['carton' + (i + 1)] = model
+  })
   for (const p of props.flat()) {
     if (copies[p.kind]) continue
     if (p.kind === 'cat' || p.kind === 'bin') {
@@ -335,8 +344,8 @@ export function buildVilla(scene) {
           }
         }
         bake(unit)
-      } else if (['boxes', 'picnic', 'bar', 'palm'].includes(name)) {
-        const [model] = place(unit, name, 0, 0, 0, name === 'boxes' ? 0.7 : 1.27).children
+      } else if (['picnic', 'bar', 'palm'].includes(name)) {
+        const [model] = place(unit, name, 0, 0, 0, 1.27).children
         if (name === 'picnic') {
           // Local to the rotated tabletop, just above the highest warped plank.
           place(model, 'pizza', -0.34, 0.975, 0, 0.57)

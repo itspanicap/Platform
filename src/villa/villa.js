@@ -56,8 +56,7 @@ export const furniture = [
     ['island', -10, -8.55, 4.16, 1.5],
     ['dinner', -10, 10.57, 3.8, 2.55],
     ['shelf', -20.92, -11, 1, 4.1],
-    ['bench', -17.8, -9.17, 4.45, 1.1],
-    ['boxes', -17, -14, 4, 2],
+    ['bench', -19.02, -9.17, 2.55, 1.1],
     ['desk', 10, -15, 5.6, 1.36],
     ['chair', 9.47, -12.74, 1.4, 1.4, 0.34],
     ['shelf', 6.93, -10.64, 1, 4.1],
@@ -119,7 +118,13 @@ export const props = [
     ['plant', -20.66, 4.3],
     ['case', -19.1, 14.62],
     ['light', -20.73, 12.05],
-    ['parcel', -17.04, -12.35],
+    // Keep the centre aisle open from the hall to the back row.
+    ['carton1', -20.08, -14.36],
+    ['carton2', -17.84, -14.36],
+    ['carton4', -15.52, -14.36],
+    ['carton3', -19.2, -12.4],
+    ['carton5', -15.4, -12.34],
+    ['carton6', -19.15, -10.74],
     ['bin', -20.25, -6.7],
     ['case', -16.7, -4.31],
     ['speaker', 15.18, -13.31],
@@ -141,7 +146,7 @@ export const props = [
     ['plant', 12.73, -8.69],
     ['stool', 19.83, 12.35],
     ['stool', 18.54, 12.35],
-    ['parcel', -16, -11],
+    ['parcel', -15.42, -10.55],
     ['pouf', -19.94, -4.75],
     ['ball', 2.96, 20],
     ['ball', -7, 29],
@@ -294,12 +299,13 @@ const blocks = [
 const small = props.flat().map(({ kind, x, z }) => ({
   x,
   z,
-  r: ['light', 'ball', 'cat', 'vacuum'].includes(kind) ? 0.41 : 0.53,
+  r: kind.startsWith('carton') ? 0.72 : ['light', 'ball', 'cat', 'vacuum'].includes(kind) ? 0.41 : 0.53,
 }))
 function obstacle(x, z) {
   for (const p of small) if ((x - p.x) ** 2 + (z - p.z) ** 2 < p.r * p.r) return p
 }
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
+const radius = 0.32
 export function clear(x, z, ignoreProps = false) {
   const inside = Math.abs(x) < 21.42 && z >= -48 && z <= 33.35
   return (
@@ -307,7 +313,7 @@ export function clear(x, z, ignoreProps = false) {
     !blocks.some(([cx, cz, w, d]) => {
       const a = Math.max(0, Math.abs(x - cx) - w / 2),
         b = Math.max(0, Math.abs(z - cz) - d / 2)
-      return a * a + b * b < 0.32 ** 2
+      return a * a + b * b < radius ** 2
     }) &&
     (ignoreProps || !obstacle(x, z))
   )
@@ -324,6 +330,23 @@ export function inReach(a, b, range) {
       s = d / 2 / Math.abs(dz)
     return Math.max(0, u - r, v - s) <= Math.min(1, u + r, v + s)
   })
+}
+// Project a blocked step onto the nearest face or rounded corner.
+// Only accept forward progress, so a tight gap cannot alternate between two contacts.
+function slideBlock(p, x, z, dash) {
+  for (const [cx, cz, w, d] of blocks) {
+    const a = Math.max(0, Math.abs(x - cx) - w / 2),
+      b = Math.max(0, Math.abs(z - cz) - d / 2)
+    if ((!a && !b) || a * a + b * b >= radius ** 2) continue
+    const push = (radius + 1e-6) / Math.hypot(a, b) - 1
+    const u = x + Math.sign(x - cx) * a * push,
+      v = z + Math.sign(z - cz) * b * push
+    if ((u - p.x) * (x - p.x) + (v - p.z) * (z - p.z) <= 0 || !clear(u, v, dash)) continue
+    p.x = u
+    p.z = v
+    return true
+  }
+  return false
 }
 export function walk(p, dx, dz, dt) {
   const count = Math.ceil((Math.max(Math.abs(dx), Math.abs(dz)) * dt) / 0.13)
@@ -347,15 +370,18 @@ export function walk(p, dx, dz, dt) {
         sign = vx * dz - vz * dx < 0 ? -1 : 1
       for (const side of [sign, -sign]) {
         const a = angle + side * delta
-        const u = prop.x + (prop.r + 0.001) * Math.cos(a),
-          v = prop.z + (prop.r + 0.001) * Math.sin(a)
-        if (clear(u, v)) {
+        const u = prop.x + (prop.r + 1e-6) * Math.cos(a),
+          v = prop.z + (prop.r + 1e-6) * Math.sin(a)
+        if ((u - p.x) * dx + (v - p.z) * dz > 0 && clear(u, v)) {
           p.x = u
           p.z = v
           break
         }
       }
-    } else {
+    } else if (clear(x, z, dash)) {
+      p.x = x
+      p.z = z
+    } else if (!slideBlock(p, x, z, dash)) {
       if (clear(x, p.z, dash)) p.x = x
       if (clear(p.x, z, dash)) p.z = z
     }

@@ -380,3 +380,52 @@ test('most props blend in beside matching objects and wait until exposed', (t) =
   }
   assert.ok(runners > 0 && runners < bots.length / 2)
 })
+
+test('held input slides past a wall end and stays still when wedged against a plant', () => {
+  for (const fps of [30, 60, 120]) {
+    const p = { x: 14.56, z: -7.745 }
+    for (let i = 0; i < fps / 2; i++) {
+      walk(p, -1, -3, 1 / fps)
+      assert.ok(clear(p.x, p.z))
+    }
+    assert.ok(p.z < -8.5)
+    const wedged = { x: -21.16522, z: 4.46347 }
+    assert.ok(clear(wedged.x, wedged.z))
+    for (let i = 0; i < fps; i++) {
+      const before = wedged.z
+      walk(wedged, 0, -5, 1 / fps)
+      assert.ok(wedged.z <= before)
+      assert.ok(clear(wedged.x, wedged.z))
+    }
+  }
+})
+
+test('pantry aisle stays open both ways and each carton is a separate disguise', (t) => {
+  for (const x of [-17.4, -17, -16.5]) {
+    const p = { x, z: -6.9 }
+    walk(p, 0, -6.1, 1)
+    assert.ok(Math.abs(p.z + 13) < 1e-6)
+    walk(p, 0, 6.1, 1)
+    assert.ok(Math.abs(p.z + 6.9) < 1e-6)
+    assert.equal(p.x, x)
+  }
+  t.mock.method(Math, 'random', () => 0)
+  const m = solo()
+  m.add(2)
+  const player = m.players.get(2)
+  const cartons = props[0].filter((obj) => obj.kind.startsWith('carton'))
+  assert.equal(new Set(cartons.map((obj) => obj.kind)).size, 6)
+  for (const obj of cartons) {
+    const back = obj.z < -14
+    const x = obj.x + (back ? 0 : Math.sign(-17 - obj.x) * 0.9)
+    const z = obj.z + (back ? 0.9 : 0)
+    assert.ok(clear(x, z), obj.kind)
+    Object.assign(player, { x, z, f: 0, cool: 0 })
+    assert.equal(nearestTarget(player), obj)
+    m.input(2, { action: 'use' })
+    assert.equal(player.kind, obj.kind)
+    const other = huntMatch()
+    assert.ok(other.restore(m.snapshot(), () => false))
+    assert.equal(actor(other, 2).kind, obj.kind)
+  }
+})
