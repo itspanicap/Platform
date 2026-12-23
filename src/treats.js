@@ -10,15 +10,20 @@ import { viewport } from './display.js'
 import { encodePose, TICK_HZ } from './protocol.js'
 import { catBadge, connectLake, disconnectLake, reconnectLake, sendPose } from './net.js'
 import { pushSpeechBubble } from './chat.js'
-import { language } from './i18n.js'
 import {
-  BIOME1_END_Z,
+  LANDING_FLOOR_Y,
   PULLUP_BAR_1,
   RUNWAY_START_Z,
+  STAND_Z,
+  STARTING_STRENGTH,
   THROW_LINE_HALF_W,
   THROW_LINE_Z,
-  biome1PathCenterX,
+  TREAT_1,
+  computeFlightLuck,
+  computeThrowDistance,
   createGroundCollider,
+  getRunwayDistanceFromZ,
+  getXpForNextLevel,
   rollTestCreature,
 } from './treats/catalog.js'
 import { animateCreature, createCreatureById } from './treats/models.js'
@@ -40,6 +45,16 @@ scene.add(hero.body)
 const shadow = playerShadow(scene, hero.body)
 const jump = jumpMotion()
 const { damp, clamp } = T.MathUtils
+const lerp = (a, b, u) => a + (b - a) * u
+const clamp01 = (v) => Math.max(0, Math.min(1, v))
+const smoothstep = (v) => {
+  const u = clamp01(v)
+  return u * u * (3 - 2 * u)
+}
+const easeInOutQuad = (v) => {
+  const u = clamp01(v)
+  return u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2
+}
 
 function easeOutBack(u) {
   const k = clamp(u, 0, 1) - 1
@@ -76,7 +91,7 @@ function setPeerLabel(label, name, verified) {
   if (verified) label.append(catBadge())
 }
 
-// Multiplayer peers (same low-overhead 20Hz binary pose sync as Lake Park, isolated to Throw Treats rooms)
+// Multiplayer peers (isolated Throw Treats rooms using Meowbo's 20Hz pose protocol)
 function createPeers() {
   const peers = new Map()
   const pool = []
@@ -177,7 +192,7 @@ function createPeers() {
     },
   }
 
-  function update(time, dt, ...localArgs) {
+  function update(time, dt, hideOthers, ...localArgs) {
     const now = performance.now()
     if (now - lastSend >= 1000 / TICK_HZ) {
       lastSend = now
@@ -215,7 +230,7 @@ function createPeers() {
       const animSpeed = Math.max(sm.speed, moveSpeed)
       const animHeight = sm.height > 0.015 ? sm.height : 0
       const yawDelta = sm.yaw - body.rotation.y
-      moveShadow(pShadow, sm.x, sm.z, animHeight, 1, peer.fade)
+      moveShadow(pShadow, sm.x, sm.z, animHeight, 1, hideOthers ? 0 : peer.fade)
       chibi.animate(
         time,
         dt,
@@ -239,8 +254,9 @@ function createPeers() {
       body.scale.setScalar(popScale)
       pos.set(sm.x, sm.y + popLift, sm.z)
       body.rotation.y = sm.yaw
-      body.visible = true
-      peer.label.style.opacity = peer.fade.toFixed(2)
+      body.visible = !hideOthers
+      pShadow.visible = !hideOthers
+      peer.label.style.opacity = hideOthers ? '0' : peer.fade.toFixed(2)
     }
     for (const id of toDestroy) destroyPeer(id)
   }
@@ -266,9 +282,8 @@ function createPeers() {
         }
       }
       if (!bubble.hidden) {
-        if (offscreen) {
-          bubble.style.opacity = '0'
-        } else {
+        if (offscreen) bubble.style.opacity = '0'
+        else {
           bubble.style.opacity = ''
           updateBubble(bubble, peer.bubbleState, chibi.body.position, dt)
         }
@@ -316,39 +331,99 @@ addEventListener('resize', () => {
 const CAM_MAX_PITCH = Math.atan2(0.74, 0.673)
 const CAM_MIN_PITCH = 0.4
 
-// Local player & vertical slice state
+// ==================== EXACT THROW TIMELINE & PHYSICS CONSTANTS (from throwController.ts) ====================
+const TIMELINE = {
+  T_LOCK_HOLD: 0.44,
+  T_FRONT_ARRIVE: 0.9,
+  T_HOP_START: 1.24,
+  T_RELEASE: 1.5,
+  T_RECOVER: 2.15,
+}
+const T_HIDE_UI = 0.78
+const T_CHASE_START = 1.72
+const STOPPED_CUTSCENE_DELAY = 0.45
+const CUT_FADE_DURATION = 0.26
+const CUTSCENE_APPROACH_DURATION = 3.4
+const CUTSCENE_REVEAL_PULLBACK_DURATION = 1.85
+const POWER_SPEED = 1.15
+const MAX_POWER_BONUS = 20
+const RAINBOW_POWER_THRESHOLD = 19
+const INTRO_DELAY = 0.22
+
+// Player & economy state
 let x = 0,
   y = 0,
-  z = 11.2,
+  z = 2.4,
   yaw = Math.PI,
   vx = 0,
   vz = 0,
   camX = 0,
-  camZ = 11.2,
+  camZ = 2.4,
   camTilt = 1,
   camTiltTarget = 1,
   t = 0
 
-let strength = 10
+let strength = STARTING_STRENGTH
+let strengthLevel = 1
+let strengthXp = 0
 let cash = 0
 let cashAccum = 0
 
-// Interactive modes: 'free' | 'workout' | 'throwAim' | 'throwFlight' | 'throwReveal'
+// Interactive mode: 'free' | 'workout' | 'arena'
 let mode = 'free'
-let activePrompt = null
 let activeBar = null
 let workoutPull = 0
-let powerPhase = 0
-let throwState = null
+let activePrompt = null
+let lineCooldown = 0
+
+// Arena & Throw state machine (1:1 port of lineStand.ts + throwController.ts)
+let arenaSub = 'entering' // 'entering' | 'idle' | 'animating' | 'fade_to_approach' | 'cutscene_approach' | 'fade_to_reveal' | 'cutscene_reveal' | 'exiting'
+let fadeTimer = 0
+let introTimer = 0
+let powerTime = 0
+let powerNorm = 0
+let caughtPowerBonus = 1
+let isMaxPowerThrow = false
+let animTime = 0
+let hidPowerMeter = false
+let firedChaseStart = false
+let firedRelease = false
+let firedLandBurst = false
+let stoppedTimer = 0
+let cutsceneTime = 0
+
+// Flying cookie physics state (exact 3D ballistic + quaternion tumble + flat landing)
+const cookiePos = new T.Vector3()
+const cookieVel = new T.Vector3()
+const cookieQuat = new T.Quaternion()
+const cookieAngVel = new T.Vector3()
+const tmpAxis = new T.Vector3()
+const tmpQuat = new T.Quaternion()
+const tmpUp = new T.Vector3()
+const worldUp = new T.Vector3(0, 1, 0)
+let activeGravity = 28
+let cookieActive = false
+
+// Cutscene camera & creature rig
+const arenaCamPos = new T.Vector3()
+const arenaCamLook = new T.Vector3()
+const idleCamPos = new T.Vector3(0.68, 1.95, STAND_Z + 3.15)
+const idleCamLook = new T.Vector3(0.68, 1.1, STAND_Z - 10.0)
+const startCamPos = new T.Vector3()
+const startCamLook = new T.Vector3()
+const approachStartPos = new T.Vector3()
+const creatureStandPos = new T.Vector3()
+let approachDirX = 0.57
+let approachDirZ = -0.82
+let revealSideSign = 1
+let activeCreatureDef = null
 let revealRig = null
-let revealTimer = 0
-let savedReturnPos = { x: 0, z: THROW_LINE_Z + 2.2 }
 
 const pivot = vec()
-const camTargetPos = vec()
-const camTargetLook = vec()
 
-const ru = () => language === 'ru'
+function computePowerBonus(norm) {
+  return Math.max(1, Math.min(MAX_POWER_BONUS, Math.round(1 + clamp01(norm) * (MAX_POWER_BONUS - 1))))
+}
 
 function clearRevealRig() {
   if (revealRig) {
@@ -357,111 +432,345 @@ function clearRevealRig() {
   }
 }
 
-function exitActionMode() {
-  if (mode === 'free') return false
-  clearRevealRig()
+function cleanupThrowObjects() {
+  cookieActive = false
   worldData.flyingCookie.visible = false
-  if (mode === 'workout' && activeBar) {
-    // Step cleanly in front of the birch bar
-    x = activeBar.x + Math.sin(activeBar.yaw) * 1.65
-    z = activeBar.z - Math.cos(activeBar.yaw) * 1.65
-    y = 0
-  } else if (mode !== 'free') {
-    x = savedReturnPos.x
-    z = savedReturnPos.z
-    y = 0
-  }
-  vx = vz = 0
-  activeBar = null
-  throwState = null
-  mode = 'free'
-  hud.setModeOverlay(null)
-  return true
+  worldData.trail.clear()
+  worldData.landParticles.clear()
+  clearRevealRig()
 }
 
+function enterArena() {
+  if (mode !== 'free' || hud.isIndexOpen) return
+  mode = 'arena'
+  arenaSub = 'entering'
+  fadeTimer = 0
+  vx = vz = 0
+  canvas.dispatchEvent(new Event('suspendinput'))
+  hud.setPrompt('')
+  hud.setArenaActive(true)
+  hud.setTapCatcherActive(false)
+  hud.setPowerMeterVisible(false, false, false, true)
+  hud.setScreenFade(true)
+}
+
+function startExitArena() {
+  if (mode !== 'arena' || arenaSub === 'exiting') return
+  arenaSub = 'exiting'
+  fadeTimer = 0
+  hud.setTapCatcherActive(false)
+  hud.setPowerMeterVisible(false, false, false, true)
+  hud.setPowerResult(false)
+  hud.setCinemaBarsVisible(false)
+  hud.setVignetteVisible(false)
+  hud.setFlightHudVisible(false)
+  hud.setSkipHintVisible(false)
+  hud.hideRevealSequence()
+  hud.setScreenFade(true)
+}
+
+function finishExitArena() {
+  cleanupThrowObjects()
+  hero.body.visible = true
+  shadow.visible = true
+  x = 0
+  y = 0
+  z = THROW_LINE_Z + 2.6
+  yaw = 0
+  vx = vz = 0
+  camX = x
+  camZ = z
+  lineCooldown = 0.75
+  mode = 'free'
+  hud.setArenaActive(false)
+  hud.setScreenFade(false)
+}
+
+function startThrow() {
+  if (mode !== 'arena' || arenaSub !== 'idle' || introTimer > 0) return
+  caughtPowerBonus = computePowerBonus(powerNorm)
+  isMaxPowerThrow = caughtPowerBonus >= RAINBOW_POWER_THRESHOLD
+
+  arenaSub = 'animating'
+  animTime = 0
+  hidPowerMeter = false
+  firedChaseStart = false
+  firedRelease = false
+  firedLandBurst = false
+  stoppedTimer = 0
+  cookieActive = false
+
+  startCamPos.copy(idleCamPos)
+  startCamLook.copy(idleCamLook)
+  arenaCamPos.copy(idleCamPos)
+  arenaCamLook.copy(idleCamLook)
+
+  hud.setCinemaBarsVisible(true)
+  hud.setFlightHudVisible(false)
+  hud.setSkipHintVisible(false)
+  hud.hideRevealSequence()
+  hud.setPowerResult(true, caughtPowerBonus)
+  hud.setPowerMeterVisible(true, false, false, false)
+}
+
+function releaseCookie() {
+  cookiePos.set(0.35, 1.45, STAND_Z - 0.65)
+  const totalPower = Math.max(1, strength + caughtPowerBonus)
+  const targetDist = computeThrowDistance(totalPower)
+  const flightTime = Math.min(13.5, 0.78 + Math.pow(targetDist, 0.54) * 0.22)
+  const targetLandZ = RUNWAY_START_Z - targetDist
+  const landY = LANDING_FLOOR_Y + TREAT_1.landingHalfHeight
+  const arcHeight = Math.min(26.0, 3.2 + Math.sqrt(targetDist) * 1.15)
+  const peakY = Math.max(cookiePos.y, landY) + arcHeight
+  const hUp = Math.max(0.5, peakY - cookiePos.y)
+  const hDown = Math.max(0.5, peakY - landY)
+  const rootSum = Math.sqrt(hUp) + Math.sqrt(hDown)
+
+  activeGravity = (2 * rootSum * rootSum) / (flightTime * flightTime)
+  cookieVel.set(
+    (Math.random() - 0.5) * 0.9,
+    Math.sqrt(2 * activeGravity * hUp),
+    (targetLandZ - cookiePos.z) / flightTime,
+  )
+  cookieQuat.identity()
+  cookieAngVel.set(
+    13.5 + (Math.random() - 0.5) * 3.0,
+    -5.5 + (Math.random() - 0.5) * 3.0,
+    3.5 + (Math.random() - 0.5) * 3.0,
+  )
+
+  worldData.flyingCookie.visible = true
+  worldData.flyingCookie.scale.setScalar(1.08)
+  worldData.flyingCookie.position.copy(cookiePos)
+  worldData.flyingCookie.quaternion.copy(cookieQuat)
+  worldData.trail.reset(cookiePos.x, cookiePos.y, cookiePos.z, TREAT_1.trailColor)
+
+  cookieActive = true
+  stoppedTimer = 0
+  firedLandBurst = false
+}
+
+function updateCookiePhysics(dt) {
+  if (!cookieActive) return
+  cookieVel.y -= activeGravity * dt
+  cookiePos.addScaledVector(cookieVel, dt)
+
+  const angSpeed = cookieAngVel.length()
+  if (angSpeed > 1e-4) {
+    tmpAxis.copy(cookieAngVel).divideScalar(angSpeed)
+    tmpQuat.setFromAxisAngle(tmpAxis, angSpeed * dt)
+    cookieQuat.premultiply(tmpQuat).normalize()
+  }
+
+  // Clamp inside tunnel walls
+  cookiePos.x = clamp(cookiePos.x, -8.2, 8.2)
+  const groundY = cookiePos.z < RUNWAY_START_Z ? LANDING_FLOOR_Y : 0
+  const floorContactY = groundY + TREAT_1.landingHalfHeight
+  let grounded = false
+
+  if (cookiePos.y <= floorContactY) {
+    grounded = true
+    if (!firedLandBurst) {
+      firedLandBurst = true
+      const impact = Math.abs(cookieVel.y) + Math.hypot(cookieVel.x, cookieVel.z) * 0.25
+      worldData.landParticles.spawn(cookiePos.x, groundY, cookiePos.z, impact)
+    }
+    cookieVel.set(0, 0, 0)
+    cookiePos.y = floorContactY
+
+    // Strongly settle flat onto topUp face (exact Chocolate Cookie landingMode: "topUp")
+    tmpUp.set(0, 1, 0).applyQuaternion(cookieQuat)
+    tmpQuat.setFromUnitVectors(tmpUp, worldUp)
+    const targetFlat = tmpQuat.multiply(cookieQuat).normalize()
+    const alignAlpha = 1 - Math.exp(-22 * TREAT_1.flatMagnetStrength * dt)
+    cookieQuat.slerp(targetFlat, alignAlpha).normalize()
+    cookieAngVel.multiplyScalar(Math.pow(0.01, dt))
+
+    if (tmpUp.y > 0.98) {
+      cookieAngVel.set(0, 0, 0)
+      stoppedTimer += dt
+    }
+  }
+
+  if (!grounded) {
+    cookieAngVel.multiplyScalar(Math.pow(0.84, dt))
+    const heightAbove = cookiePos.y - floorContactY
+    if (cookieVel.y < 0 && heightAbove < 6.5) {
+      tmpUp.set(0, 1, 0).applyQuaternion(cookieQuat)
+      tmpQuat.setFromUnitVectors(tmpUp, worldUp)
+      const targetFlat = tmpQuat.multiply(cookieQuat).normalize()
+      const prox = clamp01(1 - heightAbove / 6.5)
+      cookieQuat.slerp(targetFlat, 1 - Math.exp(-(4.5 + prox * 9.5) * dt)).normalize()
+      cookieAngVel.x *= Math.pow(0.18, dt)
+      cookieAngVel.z *= Math.pow(0.18, dt)
+    }
+  }
+
+  worldData.flyingCookie.position.copy(cookiePos)
+  worldData.flyingCookie.quaternion.copy(cookieQuat)
+  worldData.trail.update(
+    cookiePos.x,
+    cookiePos.y,
+    cookiePos.z,
+    cookieVel.lengthSq(),
+    isMaxPowerThrow ? 0.24 : 0.21,
+    isMaxPowerThrow ? animTime * 0.55 : null,
+  )
+}
+
+function fastForwardCookieToLanding() {
+  const targetY = LANDING_FLOOR_Y + TREAT_1.landingHalfHeight
+  if (cookiePos.y > targetY && activeGravity > 0) {
+    const dy = cookiePos.y - targetY
+    const disc = cookieVel.y * cookieVel.y + 2 * activeGravity * dy
+    const rem = (cookieVel.y + Math.sqrt(Math.max(0, disc))) / activeGravity
+    if (rem > 0 && Number.isFinite(rem)) {
+      cookiePos.x = clamp(cookiePos.x + cookieVel.x * rem, -7.5, 7.5)
+      cookiePos.z = Math.max(RUNWAY_START_Z - 57, cookiePos.z + cookieVel.z * rem)
+      cookiePos.y = targetY
+    }
+  }
+  cookieQuat.identity()
+  cookieVel.set(0, 0, 0)
+  cookieAngVel.set(0, 0, 0)
+  stoppedTimer = STOPPED_CUTSCENE_DELAY
+  firedLandBurst = true
+  animTime = Math.max(animTime, TIMELINE.T_RECOVER)
+  worldData.flyingCookie.position.copy(cookiePos)
+  worldData.flyingCookie.quaternion.copy(cookieQuat)
+  worldData.trail.clear()
+}
+
+function startApproachCutscene() {
+  worldData.trail.clear()
+  const dist = getRunwayDistanceFromZ(cookiePos.z)
+  const luck = computeFlightLuck(dist) * TREAT_1.luckMult
+  activeCreatureDef = rollTestCreature(luck)
+
+  const side = cookiePos.x > 0 ? -1 : 1
+  approachDirX = side * 0.52
+  approachDirZ = -0.85
+  revealSideSign = -side
+
+  const standDist = 1.5
+  const startDist = 9.2
+  approachStartPos.set(
+    clamp(cookiePos.x + approachDirX * startDist, -8.5, 8.5),
+    LANDING_FLOOR_Y,
+    cookiePos.z + approachDirZ * startDist,
+  )
+  creatureStandPos.set(
+    cookiePos.x + approachDirX * standDist,
+    LANDING_FLOOR_Y,
+    cookiePos.z + approachDirZ * standDist,
+  )
+
+  arenaSub = 'cutscene_approach'
+  cutsceneTime = 0
+  hud.setCinemaBarsVisible(false)
+  hud.setFlightHudVisible(false)
+  hud.setVignetteVisible(true)
+  hud.setSkipHintVisible(true)
+  hud.setScreenFade(false)
+}
+
+function startRevealCutscene() {
+  arenaSub = 'cutscene_reveal'
+  cutsceneTime = 0
+  hud.setVignetteVisible(false)
+  hud.setCinemaBarsVisible(false)
+  hud.setFlightHudVisible(false)
+
+  clearRevealRig()
+  revealRig = createCreatureById(activeCreatureDef.id)
+  revealRig.root.position.copy(creatureStandPos)
+  revealRig.root.rotation.y = Math.atan2(
+    cookiePos.x - creatureStandPos.x,
+    cookiePos.z - creatureStandPos.z,
+  )
+  scene.add(revealRig.root)
+
+  hud.startRevealSequence(activeCreatureDef)
+  hud.setSkipHintVisible(true)
+  hud.setScreenFade(false)
+}
+
+function handleArenaTap() {
+  if (mode !== 'arena') return
+  if (arenaSub === 'idle' && introTimer <= 0) {
+    startThrow()
+  } else if (arenaSub === 'animating' && firedChaseStart && cookieActive && stoppedTimer < STOPPED_CUTSCENE_DELAY) {
+    fastForwardCookieToLanding()
+    arenaSub = 'fade_to_approach'
+    cutsceneTime = 0
+    hud.setFlightHudVisible(false)
+    hud.setSkipHintVisible(false)
+    hud.setScreenFade(true)
+  } else if (arenaSub === 'cutscene_approach' && cutsceneTime >= 0.08) {
+    arenaSub = 'fade_to_reveal'
+    cutsceneTime = 0
+    hud.setSkipHintVisible(false)
+    hud.setScreenFade(true)
+  } else if (arenaSub === 'cutscene_reveal') {
+    if (!hud.isRevealFinished()) {
+      hud.skipRevealSequence()
+    } else if (hud.isRevealReadyToContinue()) {
+      startExitArena()
+    }
+  }
+}
+
+// ==================== PULL-UP BAR WORKOUT ====================
 function enterWorkout(bar) {
   activeBar = bar
   mode = 'workout'
   workoutPull = 0
   x = bar.x
   z = bar.z
-  y = 0.65
+  y = 0.62
   yaw = bar.yaw
   vx = vz = 0
   canvas.dispatchEvent(new Event('suspendinput'))
   hud.setPrompt('')
-  hud.setModeOverlay('workout')
+  hud.setPullupState(true, strengthLevel, strengthXp)
+}
+
+function exitWorkout() {
+  if (mode !== 'workout') return false
+  if (activeBar) {
+    x = activeBar.x + Math.sin(activeBar.yaw) * 1.55
+    z = activeBar.z - Math.cos(activeBar.yaw) * 1.55
+  }
+  y = 0
+  vx = vz = 0
+  activeBar = null
+  mode = 'free'
+  hud.setPullupState(false)
+  return true
 }
 
 function doPullupRep() {
   if (mode !== 'workout') return
   workoutPull = 1
   strength += PULLUP_BAR_1.xpPerRep
+  strengthXp += PULLUP_BAR_1.xpPerRep
+  while (strengthXp >= getXpForNextLevel(strengthLevel)) {
+    strengthXp -= getXpForNextLevel(strengthLevel)
+    strengthLevel++
+  }
   hud.setStats(strength, cash)
-}
-
-function enterThrowAim() {
-  savedReturnPos = { x: clamp(x, -11, 11), z: THROW_LINE_Z + 2.2 }
-  mode = 'throwAim'
-  powerPhase = 0
-  x = 0
-  y = 0
-  z = THROW_LINE_Z + 0.55
-  yaw = Math.PI
-  vx = vz = 0
-  canvas.dispatchEvent(new Event('suspendinput'))
-  hud.setPrompt('')
-  hud.setModeOverlay('throwAim', 0.5)
-}
-
-function launchThrow() {
-  if (mode !== 'throwAim') return
-  const powerNorm = 0.5 + 0.5 * Math.sin(powerPhase)
-  const reach = clamp(16 + strength * 0.65 + powerNorm * 34, 16, 56)
-  const startZ = THROW_LINE_Z - 0.8
-  const endZ = Math.max(BIOME1_END_Z + 6, startZ - reach)
-  const startX = 0
-  const endX = biome1PathCenterX(endZ)
-  const duration = 1.05 + powerNorm * 0.55
-  const peakY = 4.2 + powerNorm * 4.8
-
-  throwState = {
-    startX,
-    startZ,
-    endX,
-    endZ,
-    peakY,
-    duration,
-    elapsed: 0,
-    powerNorm,
-  }
-  worldData.flyingCookie.visible = true
-  worldData.flyingCookie.position.set(startX, 1.5, startZ)
-  worldData.flyingCookie.scale.setScalar(1.05)
-  mode = 'throwFlight'
-  hud.setModeOverlay(null)
-}
-
-function triggerPrompt() {
-  if (!activePrompt || mode !== 'free' || hud.isIndexOpen) return
-  if (activePrompt.type === 'bar') {
-    enterWorkout(activePrompt.bar)
-  } else if (activePrompt.type === 'throw') {
-    enterThrowAim()
-  } else if (activePrompt.type === 'table') {
-    // Quick treat snack boost on the Treats Table
-    strength += 1
-    hud.setStats(strength, cash)
-  }
+  hud.setPullupState(true, strengthLevel, strengthXp)
 }
 
 const hud = createTreatsHud(renderer, {
-  onPrompt: triggerPrompt,
-  onOverlayTap() {
-    if (mode === 'workout') doPullupRep()
-    else if (mode === 'throwAim') launchThrow()
+  onPrompt() {
+    if (activePrompt?.type === 'bar' && mode === 'free') enterWorkout(activePrompt.bar)
   },
-  onOverlayExit: exitActionMode,
+  onArenaTap: handleArenaTap,
+  onExitArena: () => {
+    if (mode === 'arena' && arenaSub === 'idle') startExitArena()
+  },
+  onExitPullup: exitWorkout,
 })
 
 function isTyping() {
@@ -471,84 +780,254 @@ function isTyping() {
 
 addEventListener('keydown', (e) => {
   if (!running || e.defaultPrevented || isTyping()) return
-  if (e.code === 'KeyR') {
+  if (e.code === 'KeyR' && mode === 'free') {
     e.preventDefault()
     hud.toggleIndex()
-  } else if (e.code === 'KeyE') {
-    if (activePrompt && mode === 'free' && !hud.isIndexOpen) {
-      e.preventDefault()
-      triggerPrompt()
-    }
+  } else if (e.code === 'KeyE' && mode === 'free' && !hud.isIndexOpen && activePrompt?.type === 'bar') {
+    e.preventDefault()
+    enterWorkout(activePrompt.bar)
   } else if (e.code === 'KeyQ') {
-    if (mode === 'workout' || mode === 'throwAim') {
+    if (mode === 'workout') {
       e.preventDefault()
-      exitActionMode()
+      exitWorkout()
+    } else if (mode === 'arena' && arenaSub === 'idle') {
+      e.preventDefault()
+      startExitArena()
     }
   } else if (e.code === 'Space') {
     if (mode === 'workout') {
       e.preventDefault()
       doPullupRep()
-    } else if (mode === 'throwAim') {
+    } else if (mode === 'arena') {
       e.preventDefault()
-      launchThrow()
+      handleArenaTap()
     }
-  } else if (e.code >= 'Digit1' && e.code <= 'Digit5' && !hud.isIndexOpen) {
+  } else if (e.code >= 'Digit1' && e.code <= 'Digit5' && mode === 'free' && !hud.isIndexOpen) {
     hud.selectSlot(Number(e.code.slice(5)) - 1)
   }
 })
 
-function evaluateProximity() {
-  if (mode !== 'free' || hud.isIndexOpen) {
-    activePrompt = null
-    hud.setPrompt('')
-    return
+canvas.addEventListener('pointerdown', (e) => {
+  if (running && mode === 'workout' && e.button === 0) {
+    doPullupRep()
   }
+})
 
-  // 1. Glowing Throw Line
-  if (Math.abs(z - THROW_LINE_Z) < 2.6 && Math.abs(x) < THROW_LINE_HALF_W) {
-    activePrompt = { type: 'throw' }
-    hud.setPrompt(ru() ? 'Бросить печенье' : 'Throw Cookie')
-    return
-  }
-
-  // 2. Nearest Pull-Up Bar
-  let nearestBar = null
-  let bestBarDist = 2.7
-  for (const bar of worldData.pullupBars) {
-    const d = Math.hypot(x - bar.x, z - bar.z)
-    if (d < bestBarDist) {
-      bestBarDist = d
-      nearestBar = bar
+function updateArena(dt) {
+  if (arenaSub === 'entering') {
+    fadeTimer += dt
+    if (fadeTimer >= 0.26) {
+      x = 0
+      y = 0
+      z = STAND_Z
+      yaw = Math.PI
+      hero.body.position.set(x, y, z)
+      hero.body.rotation.y = yaw
+      moveShadow(shadow, x, z, 0, 1)
+      arenaCamPos.copy(idleCamPos)
+      arenaCamLook.copy(idleCamLook)
+      arenaSub = 'idle'
+      introTimer = INTRO_DELAY
+      powerTime = 0
+      powerNorm = 0
+      hud.setTapCatcherActive(true)
+      hud.setScreenFade(false)
     }
+    return
   }
-  if (nearestBar) {
-    activePrompt = { type: 'bar', bar: nearestBar }
-    hud.setPrompt(
-      ru()
-        ? `Подтягиваться (+${PULLUP_BAR_1.xpPerRep})`
-        : `Pull Up (+${PULLUP_BAR_1.xpPerRep})`,
+
+  if (arenaSub === 'exiting') {
+    fadeTimer += dt
+    if (fadeTimer >= 0.28) finishExitArena()
+    return
+  }
+
+  if (arenaSub === 'idle') {
+    if (introTimer > 0) {
+      introTimer = Math.max(0, introTimer - dt)
+      if (introTimer === 0) hud.setPowerMeterVisible(true, true, true, false)
+    } else {
+      powerTime += dt
+      const linear = 1 - Math.abs(((powerTime * POWER_SPEED) % 2) - 1)
+      // Exact Throw a cookie curve: slower near bottom (0), accelerating faster toward top (1)
+      powerNorm = 0.25 * linear + 0.75 * linear * linear
+      hud.updatePowerMeter(powerNorm, computePowerBonus(powerNorm), dt)
+    }
+    // Hold cookie visibly in front of right hand during ready stance
+    worldData.flyingCookie.visible = true
+    worldData.flyingCookie.scale.setScalar(0.65)
+    worldData.flyingCookie.position.set(0.36, 0.92 + Math.sin(t * 2.4) * 0.03, STAND_Z - 0.35)
+    worldData.flyingCookie.rotation.set(0.35, t * 0.8, 0.2)
+    arenaCamPos.copy(idleCamPos)
+    arenaCamLook.copy(idleCamLook)
+    hero.animate(t, dt, 0, false, 0, 0, 0, 0, { height: 0, velocity: 0, compression: 0, ground: 1 })
+    return
+  }
+
+  if (arenaSub === 'animating') {
+    animTime += dt
+    if (!hidPowerMeter && animTime >= T_HIDE_UI) {
+      hidPowerMeter = true
+      hud.setPowerResult(false)
+      hud.setPowerMeterVisible(false, false, false, false)
+    }
+    if (!firedRelease && animTime >= TIMELINE.T_RELEASE) {
+      firedRelease = true
+      releaseCookie()
+    }
+    if (!firedChaseStart && animTime >= T_CHASE_START) {
+      firedChaseStart = true
+      hero.body.visible = false
+      shadow.visible = false
+      hud.setCinemaBarsVisible(false)
+      hud.setFlightHudVisible(true)
+      hud.setSkipHintVisible(true)
+    }
+
+    // Wind-up hop during pre-release
+    if (!firedRelease) {
+      const hop = animTime >= TIMELINE.T_HOP_START
+        ? Math.sin(clamp01((animTime - TIMELINE.T_HOP_START) / (TIMELINE.T_RELEASE - TIMELINE.T_HOP_START)) * Math.PI) * 0.45
+        : 0
+      hero.body.position.set(0, hop, STAND_Z)
+      worldData.flyingCookie.position.set(0.36, 1.05 + hop + Math.min(0.4, animTime * 0.35), STAND_Z - 0.4)
+    }
+
+    updateCookiePhysics(dt)
+
+    // Exact Throw a cookie camera choreography (start -> front orbit -> launch -> 43° chase)
+    if (animTime < TIMELINE.T_LOCK_HOLD) {
+      const u = smoothstep(animTime / TIMELINE.T_LOCK_HOLD)
+      arenaCamPos.lerp(vec(startCamPos.x, startCamPos.y - 0.08 * u, startCamPos.z - 0.18 * u), 1 - Math.exp(-10 * dt))
+      arenaCamLook.lerp(startCamLook, 1 - Math.exp(-10 * dt))
+    } else if (animTime < TIMELINE.T_FRONT_ARRIVE) {
+      const u = easeInOutQuad((animTime - TIMELINE.T_LOCK_HOLD) / (TIMELINE.T_FRONT_ARRIVE - TIMELINE.T_LOCK_HOLD))
+      const theta = lerp(0.2, Math.PI + 0.16, u)
+      const dist = lerp(3.1, 3.45, u)
+      const h = lerp(1.85, 1.65, u)
+      arenaCamPos.lerp(vec(Math.sin(theta) * dist, h, STAND_Z + Math.cos(theta) * dist), 1 - Math.exp(-15 * dt))
+      arenaCamLook.lerp(vec(0, 1.05, STAND_Z), 1 - Math.exp(-15 * dt))
+    } else if (animTime < T_CHASE_START) {
+      const u = easeInOutQuad((animTime - TIMELINE.T_FRONT_ARRIVE) / (T_CHASE_START - TIMELINE.T_FRONT_ARRIVE))
+      const theta = lerp(Math.PI + 0.16, Math.PI * 1.68, u)
+      const dist = lerp(3.45, 4.4, u)
+      const h = lerp(1.65, 2.05, u)
+      arenaCamPos.lerp(vec(Math.sin(theta) * dist, h, STAND_Z - 0.7 * u + Math.cos(theta) * dist), 1 - Math.exp(-14 * dt))
+      if (cookieActive) arenaCamLook.lerp(cookiePos, 1 - Math.exp(-14 * dt))
+      else arenaCamLook.lerp(vec(0, 1.25, STAND_Z - 1.1 * u), 1 - Math.exp(-14 * dt))
+    } else {
+      const spd = cookieVel.length()
+      const spdRatio = clamp01(spd / 26)
+      const back = 4.6 + spdRatio * 1.1
+      const up = 4.2 + spdRatio * 1.0
+      arenaCamPos.lerp(
+        vec(cookiePos.x, Math.max(LANDING_FLOOR_Y + 3.6, cookiePos.y + up), cookiePos.z + back),
+        1 - Math.exp(-11 * dt),
+      )
+      arenaCamLook.lerp(vec(cookiePos.x, cookiePos.y, cookiePos.z - 0.6), 1 - Math.exp(-14 * dt))
+    }
+
+    if (firedChaseStart && cookieActive) {
+      const dist = getRunwayDistanceFromZ(cookiePos.z)
+      hud.updateFlightHud(computeFlightLuck(dist) * TREAT_1.luckMult)
+    }
+
+    if (animTime >= TIMELINE.T_RECOVER && cookieActive && stoppedTimer >= STOPPED_CUTSCENE_DELAY) {
+      arenaSub = 'fade_to_approach'
+      cutsceneTime = 0
+      hud.setFlightHudVisible(false)
+      hud.setSkipHintVisible(false)
+      hud.setScreenFade(true)
+    }
+    return
+  }
+
+  if (arenaSub === 'fade_to_approach') {
+    cutsceneTime += dt
+    updateCookiePhysics(dt)
+    if (cutsceneTime >= CUT_FADE_DURATION) startApproachCutscene()
+    return
+  }
+
+  if (arenaSub === 'cutscene_approach') {
+    cutsceneTime += dt
+    const u = clamp01(cutsceneTime / CUTSCENE_APPROACH_DURATION)
+    const travel = 1 - Math.pow(1 - u, 1.85)
+    const bobFade = 1 - smoothstep((u - 0.78) / 0.22)
+    const isPenguin = activeCreatureDef.animType === 'penguin'
+    const cycle = cutsceneTime * (isPenguin ? 8.2 : 10.5)
+    const bobY = (isPenguin ? Math.abs(Math.sin(cycle)) * 0.16 : Math.max(0, Math.sin(cycle)) * 0.28) * bobFade
+    const sway = (isPenguin ? Math.sin(cycle) * 0.2 : Math.cos(cycle * 0.5) * 0.08) * bobFade
+    const rightX = -approachDirZ
+    const rightZ = approachDirX
+
+    arenaCamPos.set(
+      lerp(approachStartPos.x, creatureStandPos.x, travel) + rightX * sway,
+      LANDING_FLOOR_Y + activeCreatureDef.povEyeHeight + bobY,
+      lerp(approachStartPos.z, creatureStandPos.z, travel) + rightZ * sway,
     )
+    arenaCamLook.set(cookiePos.x, cookiePos.y + 0.12, cookiePos.z)
+
+    if (cutsceneTime >= CUTSCENE_APPROACH_DURATION) {
+      arenaSub = 'fade_to_reveal'
+      cutsceneTime = 0
+      hud.setSkipHintVisible(false)
+      hud.setScreenFade(true)
+    }
     return
   }
 
-  // 3. Nearest Treats Table
-  for (const tbl of worldData.tables) {
-    if (Math.hypot(x - tbl.x, z - tbl.z) < 2.6) {
-      activePrompt = { type: 'table', table: tbl }
-      hud.setPrompt(ru() ? 'Шоколадное печенье' : 'Chocolate Cookie')
-      return
-    }
+  if (arenaSub === 'fade_to_reveal') {
+    cutsceneTime += dt
+    if (cutsceneTime >= CUT_FADE_DURATION) startRevealCutscene()
+    return
   }
 
-  activePrompt = null
-  hud.setPrompt('')
+  if (arenaSub === 'cutscene_reveal') {
+    cutsceneTime += dt
+    const rawU = clamp01(cutsceneTime / CUTSCENE_REVEAL_PULLBACK_DURATION)
+    const u = 1 - Math.pow(1 - rawU, 2.35)
+    const burst = hud.getRevealBurstProgress()
+    const burstEase = 1 - Math.pow(1 - burst, 3)
+    const fovPull = burst > 0 ? burstEase * 0.52 + Math.sin(burst * Math.PI) * 0.14 : 0
+
+    const bodyMidY = Math.max(0.55, (activeCreatureDef.labelOffsetY ?? 1.8) * 0.38)
+    const focusBlend = lerp(0.1, 0.55, u)
+    const fx = lerp(cookiePos.x, creatureStandPos.x, focusBlend)
+    const fy = LANDING_FLOOR_Y + lerp(0.42, bodyMidY, u)
+    const fz = lerp(cookiePos.z, creatureStandPos.z, focusBlend)
+
+    const toCookieX = -approachDirX
+    const toCookieZ = -approachDirZ
+    const sideX = revealSideSign * toCookieZ
+    const sideZ = revealSideSign * -toCookieX
+    const orbit = lerp(0.16, 0.36, u)
+    const dx = Math.cos(orbit) * sideX + Math.sin(orbit) * toCookieX
+    const dz = Math.cos(orbit) * sideZ + Math.sin(orbit) * toCookieZ
+    const dist = lerp(1.45, 3.25, u) + fovPull
+
+    arenaCamLook.set(fx, fy, fz)
+    arenaCamPos.set(fx + dx * dist, LANDING_FLOOR_Y + lerp(0.84, bodyMidY + 0.78, u) + burstEase * 0.14, fz + dz * dist)
+
+    if (revealRig) {
+      animateCreature(revealRig, t, 0)
+      if (burst > 0 && burst < 1) {
+        const b = Math.sin(burst * Math.PI) * 0.12 * (1 - burst * 0.35)
+        revealRig.root.scale.set(1 - b * 0.4, 1 + b, 1 - b * 0.4)
+      } else {
+        revealRig.root.scale.setScalar(1)
+      }
+    }
+  }
 }
 
 function frame(dt) {
   t += dt
   clock.value = t
+  hud.tick(dt)
+  if (lineCooldown > 0) lineCooldown = Math.max(0, lineCooldown - dt)
 
-  // Passive starter income from the 3 showcase pets on Plot 2 ($6/s)
+  // Passive cash income from starter pets on Plot 2 ($6/s)
   cashAccum += dt * 6
   if (cashAccum >= 6) {
     const whole = Math.floor(cashAccum)
@@ -557,21 +1036,21 @@ function frame(dt) {
     hud.setStats(strength, cash)
   }
 
-  const [dx, dz, jumpNow] = mode === 'free' && !hud.isIndexOpen ? input() : [0, 0, false]
-  const td = mode === 'free' && !hud.isIndexOpen ? input.tiltDelta() : 0
-  if (td) camTiltTarget = clamp(camTiltTarget + td, 0, 1)
-  camTilt = dt > 0 ? damp(camTilt, camTiltTarget, 11, dt) : camTiltTarget
-
   let speed = 0
   let flight = { height: 0, velocity: 0, compression: 0, ground: 1 }
 
   if (mode === 'free') {
+    const [dx, dz, jumpNow] = !hud.isIndexOpen ? input() : [0, 0, false]
+    const td = !hud.isIndexOpen ? input.tiltDelta() : 0
+    if (td) camTiltTarget = clamp(camTiltTarget + td, 0, 1)
+    camTilt = dt > 0 ? damp(camTilt, camTiltTarget, 11, dt) : camTiltTarget
+
     if (dx || dz || jumpNow) sdk.playing()
     const beforeX = x,
       beforeZ = z,
       oldYaw = yaw
     const motion = { x, z, vx, vz, yaw }
-    moveAvatar(motion, dx, dz, dt, walkGround, 6.2)
+    moveAvatar(motion, dx, dz, dt, walkGround, 6.4)
     speed = motion.speed
     ;({ x, z, vx, vz, yaw } = motion)
     flight = jump.step(dt, jumpNow, false)
@@ -592,10 +1071,32 @@ function frame(dt) {
     )
     camX = damp(camX, x + 0.114 * vx, 7.4, dt)
     camZ = damp(camZ, z + 0.114 * vz, 7.4, dt)
+
+    // Auto-enter Throw Arena when crossing the glowing Throw Line (exact lineStand.ts behavior!)
+    if (lineCooldown <= 0 && z <= THROW_LINE_Z + 0.15 && Math.abs(x) <= THROW_LINE_HALF_W) {
+      enterArena()
+    } else {
+      // Check nearest Pull-up Bar proximity prompt
+      let nearest = null
+      let bestD = 2.5
+      for (const bar of worldData.pullupBars) {
+        const d = Math.hypot(x - bar.x, z - bar.z)
+        if (d < bestD) {
+          bestD = d
+          nearest = bar
+        }
+      }
+      if (nearest) {
+        activePrompt = { type: 'bar', bar: nearest }
+        hud.setPrompt('PULL UP (+5)')
+      } else {
+        activePrompt = null
+        hud.setPrompt('')
+      }
+    }
   } else if (mode === 'workout' && activeBar) {
     workoutPull = Math.max(0, workoutPull - dt * 3.1)
-    const lift = Math.sin(workoutPull * Math.PI) * 0.56
-    y = 0.62 + lift
+    y = 0.62 + Math.sin(workoutPull * Math.PI) * 0.56
     hero.body.position.set(x, y, z)
     hero.body.rotation.y = yaw
     moveShadow(shadow, x, z, y, 1)
@@ -607,55 +1108,12 @@ function frame(dt) {
     })
     camX = damp(camX, x, 8, dt)
     camZ = damp(camZ, z, 8, dt)
-  } else if (mode === 'throwAim') {
-    powerPhase += dt * 3.4
-    const powerNorm = 0.5 + 0.5 * Math.sin(powerPhase)
-    hud.setModeOverlay('throwAim', powerNorm)
-    hero.body.position.set(x, 0, z)
-    hero.body.rotation.y = yaw
-    moveShadow(shadow, x, z, 0, 1)
-    hero.animate(t, dt, 0, false, 0, 0, 0, 0, flight)
-  } else if (mode === 'throwFlight' && throwState) {
-    throwState.elapsed += dt
-    const u = clamp(throwState.elapsed / throwState.duration, 0, 1)
-    const cz = throwState.startZ + (throwState.endZ - throwState.startZ) * u
-    const cx = biome1PathCenterX(cz)
-    const cy = 1.15 + Math.sin(u * Math.PI) * throwState.peakY
-    worldData.flyingCookie.position.set(cx, cy, cz)
-    worldData.flyingCookie.rotation.x += dt * 11
-    worldData.flyingCookie.rotation.y += dt * 6
-    hero.animate(t, dt, 0, false, 0, 0, 0, 0, flight)
-
-    if (u >= 1) {
-      worldData.flyingCookie.visible = false
-      const rolled = rollTestCreature(throwState.powerNorm)
-      clearRevealRig()
-      revealRig = createCreatureById(rolled.id)
-      revealRig.root.position.set(throwState.endX, 0, throwState.endZ)
-      revealRig.root.rotation.y = 0 // face South (+Z) toward camera!
-      revealRig.root.scale.setScalar(0.01)
-      scene.add(revealRig.root)
-      hud.showReveal(rolled)
-      revealTimer = 0
-      mode = 'throwReveal'
-    }
-  } else if (mode === 'throwReveal') {
-    revealTimer += dt
-    if (revealRig) {
-      const pop = easeOutBack(Math.min(1, revealTimer / 0.36))
-      revealRig.root.scale.setScalar(Math.max(0.01, pop * 1.25))
-      animateCreature(revealRig, t, 0)
-    }
-    hero.animate(t, dt, 0, false, 0, 0, 0, 0, flight)
-    if (revealTimer >= 2.15) {
-      exitActionMode()
-    }
+  } else if (mode === 'arena') {
+    updateArena(dt)
   }
 
-  evaluateProximity()
-  hud.setBiomeBanner(z < RUNWAY_START_Z + 2 || mode === 'throwFlight' || mode === 'throwReveal')
-  worldData.update(t, camera.position.x, camera.position.z)
-  peers.update(t, dt, x, y, z, yaw, speed, 0, flight)
+  worldData.update(t, dt, camera.position.x, camera.position.y, camera.position.z)
+  peers.update(t, dt, mode === 'arena', x, y, z, yaw, speed, 0, flight)
   render(dt)
 }
 
@@ -670,41 +1128,23 @@ function render(dt = 0) {
       camera.updateProjectionMatrix()
     }
     const pitch = CAM_MIN_PITCH + (CAM_MAX_PITCH - CAM_MIN_PITCH) * u
-    const dist = (mode === 'workout' ? distance * 0.72 : distance) * (0.39 + 0.61 * u ** 0.85)
+    const dist = (mode === 'workout' ? distance * 0.7 : distance) * (0.39 + 0.61 * u ** 0.85)
     const pivotY = (mode === 'workout' ? 1.55 : 1.08) - 0.36 * u
     pivot.set(camX, pivotY, camZ)
-    camera.position.set(
-      camX,
-      pivotY + dist * sin(pitch),
-      camZ + dist * cos(pitch),
-    )
+    camera.position.set(camX, pivotY + dist * sin(pitch), camZ + dist * cos(pitch))
     camera.lookAt(pivot)
-  } else if (mode === 'throwAim') {
-    if (Math.abs(camera.fov - 46) > 0.05) {
-      camera.fov = damp(camera.fov, 46, 6, dt || 0.016)
+  } else {
+    if (Math.abs(camera.fov - 50) > 0.05) {
+      camera.fov = 50
       camera.updateProjectionMatrix()
     }
-    camTargetPos.set(0, 5.2, THROW_LINE_Z + 8.5)
-    camTargetLook.set(0, 2.2, THROW_LINE_Z - 26)
-    camera.position.lerp(camTargetPos, 1 - Math.exp(-6 * (dt || 0.016)))
-    camera.lookAt(camTargetLook)
-  } else if (mode === 'throwFlight' && throwState) {
-    const p = worldData.flyingCookie.position
-    camTargetPos.set(p.x * 0.65, Math.max(3.6, p.y + 2.4), p.z + 9.2)
-    camTargetLook.set(p.x, Math.max(1.2, p.y * 0.8), p.z - 4.5)
-    camera.position.lerp(camTargetPos, 1 - Math.exp(-9 * (dt || 0.016)))
-    camera.lookAt(camTargetLook)
-  } else if (mode === 'throwReveal' && revealRig) {
-    const p = revealRig.root.position
-    camTargetPos.set(p.x + 1.4, 2.45, p.z + 4.8)
-    camTargetLook.set(p.x, 0.95, p.z)
-    camera.position.lerp(camTargetPos, 1 - Math.exp(-7 * (dt || 0.016)))
-    camera.lookAt(camTargetLook)
+    camera.position.copy(arenaCamPos)
+    camera.lookAt(arenaCamLook)
   }
 
   renderer.render(scene, camera)
   peers.projectLabels(dt)
-  if (!speech.hidden) {
+  if (!speech.hidden && mode !== 'arena') {
     updateBubble(speech, heroBubbleState, hero.body.position, dt)
   } else {
     heroBubbleState.world = null
@@ -728,8 +1168,10 @@ export function handleEscape() {
     hud.closeIndex()
     return true
   }
-  if (mode !== 'free') {
-    return exitActionMode()
+  if (mode === 'workout') return exitWorkout()
+  if (mode === 'arena' && arenaSub === 'idle') {
+    startExitArena()
+    return true
   }
   return false
 }
@@ -765,13 +1207,19 @@ function resetWorld() {
   speech.replaceChildren()
   speech.hidden = true
   document.querySelector('#messages')?.replaceChildren()
-  exitActionMode()
+  cleanupThrowObjects()
+  hero.body.visible = true
+  shadow.visible = true
+  mode = 'free'
+  activeBar = null
+  activePrompt = null
+  lineCooldown = 0
   x = 0
   y = 0
-  z = 11.2
+  z = 2.4
   vx = vz = 0
   camX = 0
-  camZ = 11.2
+  camZ = 2.4
   camTilt = camTiltTarget = 1
   t = 0
   yaw = Math.PI

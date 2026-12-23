@@ -1,44 +1,46 @@
-// Throw Treats for Pets — World builder (Plaza, 5 Plots, Glowing Throw Line, Biome 1 Snowy Village Tunnel).
-// Uses Lake Park lighting (toonSun + skybox) and batches all static geometry for ultra-low draw calls.
+// Throw Treats for Pets — Compact Winter Plaza (Y = 0) + Cliff Drop + Biome 1 Snowy Village Canyon (Y = -7.5)
+// Uses Lake Park's toonSun() lighting & skybox, explicit non-vertexColor procedural shaders (never black!),
+// baked static geometry, 3D throw ribbon trail, and landing snow burst particles.
 
 import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { paint, clock } from '../mesh.js'
 import { toonSun } from '../shadows.js'
+import { clock, paint } from '../mesh.js'
 import {
+  BIOME1_END_Z,
+  LANDING_FLOOR_Y,
   PLOTS,
   PLOT_HALF,
   PULLUP_BAR_LOCAL,
-  TREATS_TABLE_LOCAL,
-  THROW_LINE_Z,
-  THROW_LINE_HALF_W,
   RUNWAY_START_Z,
-  BIOME1_END_Z,
+  THROW_LINE_HALF_W,
+  THROW_LINE_Z,
+  TREATS_TABLE_LOCAL,
   TUNNEL_HALF_W,
-  plotToWorld,
   biome1PathCenterX,
+  plotToWorld,
 } from './catalog.js'
 import {
-  mat,
-  glowMat,
-  bake,
-  createHamster,
-  createBunny,
-  createSnowman,
   animateCreature,
+  bake,
   createBirchBar,
+  createBunny,
+  createCandyArch,
+  createCandyCane,
   createCookie,
-  createTreatsTable,
-  createLogCabin,
   createFestivePine,
-  createLanternPost,
   createGiftBox,
   createGiftStack,
-  createCandyCane,
-  createCandyArch,
-  createSnowdrift,
-  createWoodFenceRun,
+  createHamster,
+  createLanternPost,
+  createLogCabin,
   createSignPost,
+  createSnowdrift,
+  createSnowman,
+  createTreatsTable,
+  createWoodFenceRun,
+  glowMat,
+  mat,
 } from './models.js'
 
 function createSkybox(scene) {
@@ -66,296 +68,539 @@ function createSkybox(scene) {
   } else {
     matList = new T.MeshBasicMaterial({ color: 0xb6e3ff, side: T.BackSide, depthWrite: false, fog: false })
   }
-  const box = new T.Mesh(new T.BoxGeometry(180, 180, 180), matList)
+  const box = new T.Mesh(new T.BoxGeometry(200, 200, 200), matList)
   box.frustumCulled = false
   box.renderOrder = -1
   scene.add(box)
   return box
 }
 
-// Single-draw-call procedural snowy checkerboard floor with Biome 1 winding golden path & plot pads.
-function createSnowGround() {
-  const material = paint({
-    color: 0xffffff,
+// Procedural bright winter checkerboard material (color !== 0xffffff so paint() keeps vertexColors = false!)
+function createSnowFloorMaterial(isTunnelFloor) {
+  const m = paint({
+    color: 0xfefefe,
     rim: 0,
-    gloss: 0.02,
+    gloss: 0.018,
     declarations: `
-      float hash21(vec2 p) {
+      float tcHash21(vec2 p) {
         vec3 p3 = fract(vec3(p.xyx) * .1031);
         p3 += dot(p3, p3.yzx + 33.33);
         return fract((p3.x + p3.y) * p3.z);
       }
-      float pathCenterX(float z) {
+      float tcPathCenterX(float z) {
         float u = max(0., ${RUNWAY_START_Z.toFixed(1)} - z);
-        return sin(u * 0.088) * 1.45 + sin(u * 0.21 + 0.7) * 0.35;
+        return sin(u * 0.092) * 1.35 + sin(u * 0.22 + 0.6) * 0.32;
       }
     `,
     fragment: `
       vec2 p = pos.xz;
-      vec2 tileUv = p / 1.6;
+      vec2 tileUv = p / 1.45;
       vec2 fw = fwidth(tileUv);
       float mip = max(fw.x, fw.y);
-      float seamFade = 1. - smoothstep(0.05, 0.22, mip);
+      float seamFade = 1. - smoothstep(0.05, 0.24, mip);
       vec2 cell = floor(tileUv);
       float checker = mod(cell.x + cell.y, 2.0);
       vec2 local = abs(fract(tileUv) - 0.5);
       float edgeDist = max(local.x, local.y);
       float aa = max(0.002, 0.55 * mip);
-      float grout = smoothstep(0.475 - aa, 0.475 + aa, edgeDist) * seamFade;
+      float grout = smoothstep(0.472 - aa, 0.472 + aa, edgeDist) * seamFade;
 
-      // Crisp winter snow checkerboard (matching Snowy Village index art)
-      vec3 snowA = vec3(0.955, 0.975, 1.0);
-      vec3 snowB = vec3(0.845, 0.905, 0.985);
+      // Crisp bright winter snow checkerboard
+      vec3 snowA = vec3(0.97, 0.985, 1.0);
+      vec3 snowB = vec3(0.86, 0.92, 0.99);
       vec3 col = mix(snowA, snowB, checker);
-      col *= 1.0 - 0.032 * grout;
+      col *= 1.0 - 0.03 * grout;
 
-      // Winding warm golden-terracotta checkerboard path down Biome 1 tunnel
-      float inTunnel = smoothstep(${(RUNWAY_START_Z + 1.5).toFixed(1)}, ${(RUNWAY_START_Z - 1.5).toFixed(1)}, p.y)
-                     * smoothstep(${(BIOME1_END_Z - 1.0).toFixed(1)}, ${(BIOME1_END_Z + 2.5).toFixed(1)}, p.y);
-      float pcx = pathCenterX(p.y);
-      float pathHalf = 2.95 + 0.28 * sin(p.y * 0.42);
+      ${
+        isTunnelFloor
+          ? `
+      // Winding warm golden-terracotta checkerboard path down Biome 1 (Snowy Village)
+      float pcx = tcPathCenterX(p.y);
+      float pathHalf = 2.65 + 0.25 * sin(p.y * 0.44);
       float dPath = abs(p.x - pcx) - pathHalf;
-      float pathMask = (1.0 - smoothstep(-0.18, 0.16, dPath)) * inTunnel;
-      float pathRim = smoothstep(-0.32, -0.04, dPath) * (1.0 - smoothstep(-0.04, 0.24, dPath)) * inTunnel;
+      float pathMask = 1.0 - smoothstep(-0.18, 0.16, dPath);
+      float pathRim = smoothstep(-0.34, -0.04, dPath) * (1.0 - smoothstep(-0.04, 0.24, dPath));
 
-      // Warm plaza stone walkways connecting plots to Throw Line
-      float mainWalk = (1.0 - smoothstep(2.6, 3.0, abs(p.x)))
-                     * smoothstep(-19.5, -17.5, p.y) * (1.0 - smoothstep(12.2, 13.4, p.y));
-      float crossWalk = (1.0 - smoothstep(2.1, 2.5, abs(p.y + 1.5)))
-                      * (1.0 - smoothstep(19.5, 21.0, abs(p.x)));
-      float plazaWalk = max(mainWalk, crossWalk);
-
-      vec3 dirtA = vec3(0.935, 0.615, 0.255);
-      vec3 dirtB = vec3(0.865, 0.525, 0.175);
-      vec3 dirtCol = mix(dirtA, dirtB, checker);
-      dirtCol *= 1.0 - 0.055 * grout;
-
-      vec3 plazaA = vec3(0.95, 0.87, 0.74);
-      vec3 plazaB = vec3(0.89, 0.78, 0.63);
-      vec3 plazaCol = mix(plazaA, plazaB, checker) * (1.0 - 0.045 * grout);
-
-      col = mix(col, plazaCol, plazaWalk * 0.85);
-      col = mix(col, vec3(0.75, 0.84, 0.96), pathRim * 0.45);
+      vec3 dirtA = vec3(0.95, 0.64, 0.27);
+      vec3 dirtB = vec3(0.87, 0.53, 0.18);
+      vec3 dirtCol = mix(dirtA, dirtB, checker) * (1.0 - 0.05 * grout);
+      col = mix(col, vec3(0.76, 0.85, 0.97), pathRim * 0.42);
       col = mix(col, dirtCol, pathMask);
+      `
+          : `
+      // Compact plaza stone walkways connecting plots directly to the glowing Throw Line
+      float mainWalk = (1.0 - smoothstep(2.3, 2.75, abs(p.x)))
+                     * smoothstep(${(THROW_LINE_Z - 2.5).toFixed(1)}, ${(THROW_LINE_Z - 0.8).toFixed(1)}, p.y)
+                     * (1.0 - smoothstep(4.2, 5.2, p.y));
+      float crossWalk = (1.0 - smoothstep(1.8, 2.2, abs(p.y + 1.2)))
+                      * (1.0 - smoothstep(13.0, 14.4, abs(p.x)));
+      float plazaWalk = max(mainWalk, crossWalk);
+      vec3 plazaA = vec3(0.96, 0.88, 0.74);
+      vec3 plazaB = vec3(0.90, 0.79, 0.63);
+      vec3 plazaCol = mix(plazaA, plazaB, checker) * (1.0 - 0.045 * grout);
+      col = mix(col, plazaCol, plazaWalk * 0.85);
+      `
+      }
 
-      // Subtle icy sparkle grain near camera
-      float gMip = max(fwidth(p * 32.0).x, fwidth(p * 32.0).y);
+      // Subtle frosty snow sparkle
+      float gMip = max(fwidth(p * 28.0).x, fwidth(p * 28.0).y);
       float gFade = 1.0 - smoothstep(0.25, 0.9, gMip);
-      col *= mix(1.0, 0.985 + 0.03 * hash21(floor(p * 32.0)), gFade);
+      col *= mix(1.0, 0.985 + 0.03 * tcHash21(floor(p * 28.0)), gFade);
 
       outgoingLight *= col;
     `,
   })
-  const mesh = new T.Mesh(new T.PlaneGeometry(180, 210).rotateX(-Math.PI / 2), material)
-  mesh.position.set(0, 0, -25)
-  mesh.matrixAutoUpdate = false
-  mesh.updateMatrix()
-  return mesh
+  m.vertexColors = false
+  return m
 }
 
-// Stepped terracotta-orange checkerboard canyon walls for Biome 1 (Snowy Village) + rounded snow caps!
-function createBiome1Tunnel(scene) {
-  const wallMat = paint({
-    color: 0xffffff,
+// Terracotta-orange stepped checkerboard canyon cliff material (explicitly vertexColors = false!)
+function createTerracottaWallMaterial() {
+  const m = paint({
+    color: 0xfefefe,
     rim: 0.09,
     gloss: 0.02,
-    declarations: `
-      float wHash(vec2 p) {
-        return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-      }
-    `,
     fragment: `
-      // Crisp world-space terracotta checkerboard matching Snowy Village reference art
-      vec2 grid = floor(vec2(pos.z + pos.x, pos.y) / 1.35);
+      vec2 grid = floor(vec2(pos.z + pos.x, pos.y) / 1.3);
       float chk = mod(grid.x + grid.y, 2.0);
-      vec3 terraA = vec3(0.91, 0.495, 0.195);
-      vec3 terraB = vec3(0.80, 0.39, 0.13);
-      vec3 wallCol = mix(terraA, terraB, chk);
-      wallCol *= 0.96 + 0.05 * wHash(grid);
-      // Warm ambient occlusion near ground & bright highlight near snow cap
-      wallCol *= 0.78 + 0.24 * smoothstep(0.0, 4.5, pos.y);
-      outgoingLight *= wallCol;
+      vec3 terraA = vec3(0.96, 0.61, 0.25);
+      vec3 terraB = vec3(0.84, 0.45, 0.16);
+      vec3 col = mix(terraA, terraB, chk);
+      vec2 loc = abs(fract(vec2(pos.z + pos.x, pos.y) / 1.3) - 0.5);
+      float line = smoothstep(0.455, 0.49, max(loc.x, loc.y));
+      col *= 1.0 - 0.075 * line;
+      outgoingLight *= col;
     `,
   })
-
-  const wallGroup = new T.Group()
-  const snowGroup = new T.Group()
-
-  // Stepped terrace profiles along Z = -23 .. -83 (matching stepped canyon silhouette)
-  const segments = [
-    { z0: RUNWAY_START_Z, z1: -35, h: 8.6 },
-    { z0: -35, z1: -49, h: 10.6 },
-    { z0: -49, z1: -64, h: 9.4 },
-    { z0: -64, z1: BIOME1_END_Z - 2, h: 11.4 },
-  ]
-
-  for (const side of [-1, 1]) {
-    for (const seg of segments) {
-      const len = seg.z0 - seg.z1
-      const cz = (seg.z0 + seg.z1) / 2
-      const thick = 6.4
-      const cx = side * (TUNNEL_HALF_W + thick / 2)
-
-      // Main stepped canyon cliff block
-      const cliff = new T.Mesh(new RoundedBoxGeometry(thick, seg.h, len + 0.3, 1, 0.18), wallMat)
-      cliff.position.set(cx, seg.h / 2 - 0.1, cz)
-      wallGroup.add(cliff)
-
-      // Thick overhanging rounded snow cap on top of each cliff step
-      const cap = new T.Mesh(
-        new RoundedBoxGeometry(thick + 0.55, 0.85, len + 0.55, 2, 0.24),
-        mat(0xf8fbff, 0.04),
-      )
-      cap.position.set(cx - side * 0.15, seg.h + 0.22, cz)
-      snowGroup.add(cap)
-
-      // Soft blue-white snow lip dripping along inner canyon rim
-      const dripCount = Math.floor(len / 3.2)
-      for (let i = 0; i < dripCount; i++) {
-        const dz = seg.z1 + 1.6 + i * 3.2
-        const dripH = 0.55 + ((i * 7 + (side > 0 ? 3 : 0)) % 3) * 0.28
-        const drip = new T.Mesh(
-          new RoundedBoxGeometry(0.45, dripH, 1.45, 1, 0.14),
-          mat(0xdceaff, 0.03),
-        )
-        drip.position.set(side * (TUNNEL_HALF_W - 0.05), seg.h - dripH * 0.32, dz)
-        snowGroup.add(drip)
-      }
-    }
-
-    // Outer flanking cliffs framing the entrance at Z = RUNWAY_START_Z
-    const wing = new T.Mesh(new RoundedBoxGeometry(20, 6.2, 4.5, 1, 0.2), wallMat)
-    wing.position.set(side * (TUNNEL_HALF_W + 10.2), 3.0, RUNWAY_START_Z - 1.5)
-    wallGroup.add(wing)
-    const wingCap = new T.Mesh(
-      new RoundedBoxGeometry(20.6, 0.78, 5.1, 2, 0.22),
-      mat(0xf8fbff, 0.04),
-    )
-    wingCap.position.set(side * (TUNNEL_HALF_W + 10.2), 6.25, RUNWAY_START_Z - 1.5)
-    snowGroup.add(wingCap)
-  }
-
-  // Far end horizon marker (end of Biome 1 / preview gate to Biome 2 Pine Forest)
-  const endGate = new T.Group()
-  for (const side of [-1, 1]) {
-    const post = new T.Mesh(new RoundedBoxGeometry(1.1, 6.4, 1.1, 1, 0.12), mat(0x8a5229, 0.06))
-    post.position.set(side * 5.2, 3.2, BIOME1_END_Z)
-    endGate.add(post)
-    const cap = new T.Mesh(new RoundedBoxGeometry(1.38, 0.5, 1.38, 1, 0.14), mat(0xffffff, 0.04))
-    cap.position.set(side * 5.2, 6.55, BIOME1_END_Z)
-    endGate.add(cap)
-  }
-  const beam = new T.Mesh(new RoundedBoxGeometry(11.6, 0.9, 1.0, 1, 0.14), mat(0x219b50, 0.08))
-  beam.position.set(0, 6.2, BIOME1_END_Z)
-  endGate.add(beam)
-  const beamSnow = new T.Mesh(new RoundedBoxGeometry(11.9, 0.42, 1.18, 1, 0.14), mat(0xffffff, 0.04))
-  beamSnow.position.set(0, 6.72, BIOME1_END_Z)
-  endGate.add(beamSnow)
-  bake(endGate)
-  endGate.updateMatrixWorld(true)
-  endGate.traverse((n) => (n.matrixAutoUpdate = false))
-
-  bake(snowGroup)
-  wallGroup.updateMatrixWorld(true)
-  wallGroup.traverse((n) => (n.matrixAutoUpdate = false))
-  snowGroup.updateMatrixWorld(true)
-  snowGroup.traverse((n) => (n.matrixAutoUpdate = false))
-
-  scene.add(wallGroup, snowGroup, endGate)
+  m.vertexColors = false
+  return m
 }
 
-// Animated glowing cyan-white Throw Line strips (1 InstancedMesh draw call, exact glowLine.ts feel)
+function buildGroundAndCanyon(scene) {
+  // 1. Upper Plaza deck (Y = 0, from Z = RUNWAY_START_Z to Z = +38, X = ±44)
+  const plazaGeo = new T.PlaneGeometry(88, 52).rotateX(-Math.PI / 2)
+  plazaGeo.translate(0, 0, RUNWAY_START_Z + 26)
+  const plazaFloor = new T.Mesh(plazaGeo, createSnowFloorMaterial(false))
+  plazaFloor.matrixAutoUpdate = false
+  plazaFloor.updateMatrix()
+  scene.add(plazaFloor)
+
+  // 2. Lower Biome 1 Snowy Village valley floor (Y = LANDING_FLOOR_Y = -7.5, Z = -10 .. -86)
+  const valleyGeo = new T.PlaneGeometry(36, 78).rotateX(-Math.PI / 2)
+  valleyGeo.translate(0, LANDING_FLOOR_Y, RUNWAY_START_Z - 37)
+  const valleyFloor = new T.Mesh(valleyGeo, createSnowFloorMaterial(true))
+  valleyFloor.matrixAutoUpdate = false
+  valleyFloor.updateMatrix()
+  scene.add(valleyFloor)
+
+  // 3. Stepped Terracotta Canyon Walls + Cliff Drop Face + Rounded Snow Caps
+  const wallMat = createTerracottaWallMaterial()
+  const cliffGroup = new T.Group()
+  const snowCaps = new T.Group()
+
+  // Cliff drop face right under RUNWAY_START_Z (from Y = -7.5 up to Y = 0)
+  const cliffFaceGeo = new T.BoxGeometry(TUNNEL_HALF_W * 2 + 18, Math.abs(LANDING_FLOOR_Y) + 0.4, 2.2)
+  cliffFaceGeo.translate(0, LANDING_FLOOR_Y * 0.5 - 0.1, RUNWAY_START_Z + 1.0)
+  cliffGroup.add(new T.Mesh(cliffFaceGeo, wallMat))
+
+  // Crisp overhanging snow lip along the cliff edge
+  const cliffLip = new T.Mesh(
+    new RoundedBoxGeometry(TUNNEL_HALF_W * 2 + 2.4, 0.45, 1.3, 2, 0.16),
+    mat(0xfafcff, 0.04),
+  )
+  cliffLip.position.set(0, -0.1, RUNWAY_START_Z + 0.15)
+  snowCaps.add(cliffLip)
+
+  // Side canyon walls running along Biome 1 (Z = RUNWAY_START_Z .. BIOME1_END_Z - 6)
+  const totalZ = Math.abs(BIOME1_END_Z - RUNWAY_START_Z) + 8
+  const stepZ = 7.2
+  const segCount = Math.ceil(totalZ / stepZ)
+
+  for (let side = -1; side <= 1; side += 2) {
+    // Wing walls connecting plaza flanks seamlessly into the canyon entrance
+    const wingGeo = new T.BoxGeometry(16, 10.5, 4.4)
+    wingGeo.translate(side * (TUNNEL_HALF_W + 7.6), LANDING_FLOOR_Y + 5.2, RUNWAY_START_Z + 1.8)
+    cliffGroup.add(new T.Mesh(wingGeo, wallMat))
+
+    const wingCap = new T.Mesh(
+      new RoundedBoxGeometry(16.6, 1.2, 5.0, 2, 0.35),
+      mat(0xffffff, 0.04),
+    )
+    wingCap.position.set(side * (TUNNEL_HALF_W + 7.6), LANDING_FLOOR_Y + 10.7, RUNWAY_START_Z + 1.8)
+    snowCaps.add(wingCap)
+
+    for (let i = 0; i < segCount; i++) {
+      const zCenter = RUNWAY_START_Z - i * stepZ - stepZ * 0.5
+      const h = 11.4 + Math.sin(i * 1.15 + side * 0.9) * 1.35 + (i % 2) * 0.6
+      const w = 6.4
+      const xIn = side * (TUNNEL_HALF_W + w * 0.5 + ((i % 3) - 1) * 0.25)
+
+      const blockGeo = new T.BoxGeometry(w, h, stepZ + 0.35)
+      blockGeo.translate(xIn, LANDING_FLOOR_Y + h * 0.5 - 0.2, zCenter)
+      cliffGroup.add(new T.Mesh(blockGeo, wallMat))
+
+      // Rounded overhanging snowy cap on top of each canyon wall segment
+      const cap = new T.Mesh(
+        new RoundedBoxGeometry(w + 0.9, 1.18, stepZ + 0.75, 2, 0.36),
+        mat(0xffffff, 0.04),
+      )
+      cap.position.set(xIn - side * 0.22, LANDING_FLOOR_Y + h + 0.2, zCenter)
+      snowCaps.add(cap)
+
+      // Outer taller background ridge silhouette
+      const backH = h + 3.2 + (i % 3) * 0.8
+      const backGeo = new T.BoxGeometry(9.0, backH, stepZ + 0.8)
+      backGeo.translate(xIn + side * 6.4, LANDING_FLOOR_Y + backH * 0.5 - 0.2, zCenter)
+      cliffGroup.add(new T.Mesh(backGeo, wallMat))
+
+      const backCap = new T.Mesh(
+        new RoundedBoxGeometry(9.4, 1.25, stepZ + 1.0, 2, 0.38),
+        mat(0xf4f9ff, 0.03),
+      )
+      backCap.position.set(xIn + side * 6.4, LANDING_FLOOR_Y + backH + 0.2, zCenter)
+      snowCaps.add(backCap)
+    }
+  }
+
+  // Soft snowy end gate closing Biome 1 cleanly
+  const endWallGeo = new T.BoxGeometry(TUNNEL_HALF_W * 2 + 12, 13.5, 4.5)
+  endWallGeo.translate(0, LANDING_FLOOR_Y + 6.5, BIOME1_END_Z - 4.0)
+  cliffGroup.add(new T.Mesh(endWallGeo, wallMat))
+  const endCap = new T.Mesh(
+    new RoundedBoxGeometry(TUNNEL_HALF_W * 2 + 12.6, 1.4, 5.2, 2, 0.4),
+    mat(0xffffff, 0.04),
+  )
+  endCap.position.set(0, LANDING_FLOOR_Y + 13.5, BIOME1_END_Z - 4.0)
+  snowCaps.add(endCap)
+
+  // Merge all cliff boxes into 1 single draw call!
+  const cliffPosCount = cliffGroup.children.reduce((n, m) => n + m.geometry.attributes.position.count, 0)
+  const cliffIdxCount = cliffGroup.children.reduce(
+    (n, m) => n + (m.geometry.index?.count ?? m.geometry.attributes.position.count),
+    0,
+  )
+  const posArr = new Float32Array(cliffPosCount * 3)
+  const normArr = new Float32Array(cliffPosCount * 3)
+  const idxArr = cliffPosCount > 65535 ? new Uint32Array(cliffIdxCount) : new Uint16Array(cliffIdxCount)
+  let vStart = 0
+  let iCursor = 0
+  for (const m of cliffGroup.children) {
+    const g = m.geometry
+    posArr.set(g.attributes.position.array, vStart * 3)
+    normArr.set(g.attributes.normal.array, vStart * 3)
+    if (g.index) {
+      for (let k = 0; k < g.index.array.length; k++) idxArr[iCursor++] = vStart + g.index.array[k]
+    } else {
+      for (let k = 0; k < g.attributes.position.count; k++) idxArr[iCursor++] = vStart + k
+    }
+    vStart += g.attributes.position.count
+    g.dispose()
+  }
+  const mergedCliffGeo = new T.BufferGeometry()
+  mergedCliffGeo.setAttribute('position', new T.BufferAttribute(posArr, 3))
+  mergedCliffGeo.setAttribute('normal', new T.BufferAttribute(normArr, 3))
+  mergedCliffGeo.setIndex(new T.BufferAttribute(idxArr, 1))
+  const mergedCliff = new T.Mesh(mergedCliffGeo, wallMat)
+  mergedCliff.matrixAutoUpdate = false
+  mergedCliff.updateMatrix()
+  scene.add(mergedCliff)
+
+  bake(snowCaps)
+  snowCaps.updateMatrixWorld(true)
+  snowCaps.traverse((n) => (n.matrixAutoUpdate = false))
+  scene.add(snowCaps)
+}
+
+// Animated glowing Throw Line (ported 1:1 from glowLine.ts: 24 travelling glowing dashes!)
 function createGlowingThrowLine(scene) {
   const count = 24
   const length = THROW_LINE_HALF_W * 2
-  const geo = new RoundedBoxGeometry(0.82, 0.08, 0.22, 1, 0.03)
-  const material = new T.MeshBasicMaterial({ color: 0x74f7ff })
-  const mesh = new T.InstancedMesh(geo, material, count)
-  mesh.frustumCulled = false
-  scene.add(mesh)
+  const geo = new T.BoxGeometry(0.72, 0.08, 0.18)
+  const m = new T.MeshBasicMaterial({ color: 0xffffff })
+  const inst = new T.InstancedMesh(geo, m, count)
+  inst.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  scene.add(inst)
 
-  // Soft icy glow rail underneath
-  const rail = new T.Mesh(
-    new T.PlaneGeometry(length, 0.46).rotateX(-Math.PI / 2),
-    new T.MeshBasicMaterial({ color: 0x38d8ff, transparent: true, opacity: 0.34, depthWrite: false }),
+  // Soft glowing ribbon strip beneath the travelling dashes
+  const halo = new T.Mesh(
+    new T.PlaneGeometry(length + 0.6, 0.72).rotateX(-Math.PI / 2),
+    new T.MeshBasicMaterial({
+      color: 0x8cf4ff,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+    }),
   )
-  rail.position.set(0, 0.015, THROW_LINE_Z)
-  rail.matrixAutoUpdate = false
-  rail.updateMatrix()
-  scene.add(rail)
+  halo.position.set(0, 0.014, THROW_LINE_Z)
+  halo.matrixAutoUpdate = false
+  halo.updateMatrix()
+  scene.add(halo)
 
   const dummy = new T.Object3D()
   const spacing = length / count
-  function update(t) {
+  return (t) => {
     for (let i = 0; i < count; i++) {
-      const offset = (t * 1.65 + i * spacing) % length
+      const offset = (t * 1.5 + i * spacing) % length
       const x = -THROW_LINE_HALF_W + offset
-      const edge = Math.min(offset, length - offset)
-      const fade = Math.min(1, edge / 1.2)
+      const edgeDist = Math.min(offset, length - offset)
+      const fade = Math.min(1, edgeDist / 1.0)
       dummy.position.set(x, 0.045, THROW_LINE_Z)
       dummy.scale.set(fade, fade, fade)
       dummy.updateMatrix()
-      mesh.setMatrixAt(i, dummy.matrix)
+      inst.setMatrixAt(i, dummy.matrix)
     }
-    mesh.instanceMatrix.needsUpdate = true
+    inst.instanceMatrix.needsUpdate = true
   }
-  update(0)
-  return update
 }
 
-// Falling snowflakes — 1 GPU InstancedBufferGeometry draw call (inspired by Lake Park petals)
+// Single-draw-call GPU animated snowfall
 function createSnowfall(scene) {
+  const count = 160
+  const baseGeo = new T.CircleGeometry(0.085, 6)
   const geo = new T.InstancedBufferGeometry()
-  const base = new T.OctahedronGeometry(0.075, 0)
-  geo.setAttribute('position', base.attributes.position)
-  geo.setIndex(base.index)
-  geo.instanceCount = 240
+  geo.index = baseGeo.index
+  geo.attributes.position = baseGeo.attributes.position
+
+  const seeds = new Float32Array(count * 3)
+  const phases = new Float32Array(count * 2)
+  for (let i = 0; i < count; i++) {
+    seeds[i * 3] = (Math.random() - 0.5) * 44
+    seeds[i * 3 + 1] = Math.random() * 18
+    seeds[i * 3 + 2] = (Math.random() - 0.5) * 44
+    phases[i * 2] = Math.random() * 6.283
+    phases[i * 2 + 1] = 0.65 + Math.random() * 0.75
+  }
+  geo.setAttribute('aSeed', new T.InstancedBufferAttribute(seeds, 3))
+  geo.setAttribute('aPhase', new T.InstancedBufferAttribute(phases, 2))
+  geo.instanceCount = count
+
   const material = new T.ShaderMaterial({
-    uniforms: { time: clock, focus: { value: new T.Vector3() } },
     transparent: true,
     depthWrite: false,
+    uniforms: {
+      time: clock,
+      focus: { value: new T.Vector3(0, 0, 0) },
+    },
     vertexShader: `
+      attribute vec3 aSeed;
+      attribute vec2 aPhase;
       uniform float time;
       uniform vec3 focus;
-      varying float alpha;
+      varying float vFade;
       void main() {
-        float id = float(gl_InstanceID);
-        vec3 seed = fract((id + 0.5) * vec3(0.75487767, 0.56984029, 0.438579));
-        float y = fract(seed.y - time * (0.07 + 0.04 * seed.z));
-        float phase = 6.28318 * seed.x + time * (1.2 + seed.z);
-        vec3 offset = vec3(
-          (seed.x - 0.5) * 44.0 + sin(phase) * 0.9,
-          y * 12.0,
-          (seed.z - 0.5) * 44.0 + cos(phase * 0.8) * 0.9
-        );
-        vec3 world = vec3(focus.x, 0.0, focus.z) + offset;
-        float s = (0.7 + 0.85 * seed.x) * smoothstep(0.0, 0.12, min(y, 1.0 - y));
-        alpha = 0.82 * smoothstep(0.0, 0.15, min(y, 1.0 - y));
-        gl_Position = projectionMatrix * viewMatrix * vec4(world + position * s, 1.0);
+        float t = time * aPhase.y;
+        vec3 p;
+        p.x = mod(aSeed.x - focus.x + sin(t * 0.7 + aPhase.x) * 1.4 + 22.0, 44.0) - 22.0 + focus.x;
+        p.z = mod(aSeed.z - focus.z + cos(t * 0.55 + aPhase.x) * 1.4 + 22.0, 44.0) - 22.0 + focus.z;
+        p.y = mod(aSeed.y - t * 2.1, 18.0) + focus.y - 6.0;
+        vec4 mvPos = modelViewMatrix * vec4(p, 1.0);
+        mvPos.xy += position.xy * (0.85 + 0.35 * sin(aPhase.x));
+        vFade = smoothstep(32.0, 10.0, length(mvPos.xyz));
+        gl_Position = projectionMatrix * mvPos;
       }
     `,
     fragmentShader: `
-      varying float alpha;
+      varying float vFade;
       void main() {
-        gl_FragColor = vec4(1.0, 1.0, 1.0, alpha);
+        gl_FragColor = vec4(1.0, 1.0, 1.0, 0.82 * vFade);
       }
     `,
   })
   const mesh = new T.Mesh(geo, material)
   mesh.frustumCulled = false
   scene.add(mesh)
-  return (x, z) => material.uniforms.focus.value.set(x, 0, z)
+  return (x, y, z) => material.uniforms.focus.value.set(x, y, z)
+}
+
+// Dynamic tapered 3D flight trail ribbon (ported 1:1 from throwController.ts buildTaperedTrailSections)
+function createThrowTrail(scene) {
+  const MAX_PTS = 15
+  const positions = new Float32Array(MAX_PTS * 2 * 3)
+  const indices = []
+  for (let i = 0; i < MAX_PTS - 1; i++) {
+    const a = i * 2
+    const b = a + 1
+    const c = a + 2
+    const d = a + 3
+    indices.push(a, b, c, b, d, c)
+  }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.BufferAttribute(positions, 3))
+  geo.setIndex(indices)
+  geo.setDrawRange(0, 0)
+
+  const matTrail = new T.MeshBasicMaterial({
+    color: 0xe8a848,
+    transparent: true,
+    opacity: 0.88,
+    side: T.DoubleSide,
+    depthWrite: false,
+  })
+  const mesh = new T.Mesh(geo, matTrail)
+  mesh.frustumCulled = false
+  mesh.visible = false
+  scene.add(mesh)
+
+  const points = []
+  const tmpColor = new T.Color()
+
+  return {
+    reset(x, y, z, colorRgb) {
+      points.length = 0
+      points.push([x, y, z], [x, y, z + 0.08])
+      tmpColor.setRGB(colorRgb[0], colorRgb[1], colorRgb[2])
+      matTrail.color.copy(tmpColor)
+      mesh.visible = true
+      geo.setDrawRange(0, 0)
+    },
+    clear() {
+      points.length = 0
+      mesh.visible = false
+      geo.setDrawRange(0, 0)
+    },
+    update(x, y, z, speedSq, baseHalfW, rainbowHue) {
+      if (!mesh.visible) return
+      if (speedSq > 4) {
+        const last = points[0]
+        const dx = x - last[0]
+        const dy = y - last[1]
+        const dz = z - last[2]
+        if (dx * dx + dy * dy + dz * dz > 0.075) {
+          points.unshift([x, y, z])
+          if (points.length > MAX_PTS) points.pop()
+        }
+      } else if (points.length > 2) {
+        points.pop()
+      }
+      if (points.length < 2) {
+        geo.setDrawRange(0, 0)
+        return
+      }
+      if (rainbowHue != null) {
+        tmpColor.setHSL(((rainbowHue % 1) + 1) % 1, 0.96, 0.62)
+        matTrail.color.copy(tmpColor)
+      }
+      const count = points.length
+      for (let i = 0; i < count; i++) {
+        const cur = points[i]
+        const prev = points[i > 0 ? i - 1 : i]
+        const next = points[i < count - 1 ? i + 1 : i]
+        const tx = next[0] - prev[0]
+        const tz = next[2] - prev[2]
+        const len = Math.hypot(tx, tz)
+        const sx = len > 1e-4 ? -tz / len : 1
+        const sz = len > 1e-4 ? tx / len : 0
+        const u = i / (count - 1)
+        const hw = baseHalfW * Math.pow(1 - u, 1.45)
+        const base = i * 6
+        positions[base] = cur[0] - sx * hw
+        positions[base + 1] = cur[1]
+        positions[base + 2] = cur[2] - sz * hw
+        positions[base + 3] = cur[0] + sx * hw
+        positions[base + 4] = cur[1]
+        positions[base + 5] = cur[2] + sz * hw
+      }
+      geo.attributes.position.needsUpdate = true
+      geo.setDrawRange(0, (count - 1) * 6)
+    },
+  }
+}
+
+// Snow/dust landing burst particles (ported from landParticles.ts)
+function createLandParticles(scene) {
+  const MAX = 24
+  const geo = new T.IcosahedronGeometry(0.14, 0)
+  const m = new T.MeshBasicMaterial({ color: 0xffffff })
+  const inst = new T.InstancedMesh(geo, m, MAX)
+  inst.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  inst.visible = false
+  scene.add(inst)
+
+  const pool = Array.from({ length: MAX }, () => ({
+    active: false,
+    x: 0,
+    y: 0,
+    z: 0,
+    vx: 0,
+    vy: 0,
+    vz: 0,
+    age: 0,
+    life: 0.5,
+    scale: 1,
+  }))
+  const dummy = new T.Object3D()
+
+  return {
+    spawn(x, groundY, z, impactSpeed) {
+      const power = Math.min(2.2, Math.max(0.7, impactSpeed / 16))
+      for (let i = 0; i < MAX; i++) {
+        const p = pool[i]
+        const a = (i / MAX) * Math.PI * 2 + Math.random() * 0.4
+        const spd = (1.6 + Math.random() * 2.8) * power
+        p.active = true
+        p.x = x + Math.cos(a) * 0.25
+        p.y = groundY + 0.14
+        p.z = z + Math.sin(a) * 0.25
+        p.vx = Math.cos(a) * spd
+        p.vy = (2.4 + Math.random() * 3.1) * power
+        p.vz = Math.sin(a) * spd
+        p.age = 0
+        p.life = 0.42 + Math.random() * 0.28
+        p.scale = 0.6 + Math.random() * 0.75
+      }
+      inst.visible = true
+    },
+    clear() {
+      for (const p of pool) p.active = false
+      inst.visible = false
+    },
+    update(dt) {
+      if (!inst.visible) return
+      let any = false
+      for (let i = 0; i < MAX; i++) {
+        const p = pool[i]
+        if (!p.active) {
+          dummy.scale.setScalar(0)
+          dummy.updateMatrix()
+          inst.setMatrixAt(i, dummy.matrix)
+          continue
+        }
+        p.age += dt
+        if (p.age >= p.life) {
+          p.active = false
+          dummy.scale.setScalar(0)
+          dummy.updateMatrix()
+          inst.setMatrixAt(i, dummy.matrix)
+          continue
+        }
+        any = true
+        p.vy -= 14 * dt
+        p.x += p.vx * dt
+        p.y += p.vy * dt
+        p.z += p.vz * dt
+        const s = p.scale * (1 - p.age / p.life)
+        dummy.position.set(p.x, p.y, p.z)
+        dummy.rotation.set(p.age * 5, p.age * 3, 0)
+        dummy.scale.setScalar(Math.max(0.001, s))
+        dummy.updateMatrix()
+        inst.setMatrixAt(i, dummy.matrix)
+      }
+      inst.instanceMatrix.needsUpdate = true
+      if (!any) inst.visible = false
+    },
+  }
 }
 
 export function buildTreatsWorld(scene) {
   scene.background = new T.Color(0x98dcff)
-  scene.fog = new T.Fog(0xd5efff, 34, 98)
+  scene.fog = new T.Fog(0xd8f1ff, 38, 108)
   scene.add(toonSun())
   const skybox = createSkybox(scene)
-  scene.add(createSnowGround())
-  createBiome1Tunnel(scene)
+  buildGroundAndCanyon(scene)
   const updateThrowLine = createGlowingThrowLine(scene)
   const updateSnow = createSnowfall(scene)
+  const trail = createThrowTrail(scene)
+  const landParticles = createLandParticles(scene)
 
   const obstacles = []
   const staticDecor = new T.Group()
@@ -370,7 +615,7 @@ export function buildTreatsWorld(scene) {
     return obj
   }
 
-  // ---- 1. Build 5 Fenced Player Plots + Birch Pull-up Bar #1 + Treats Table + Cookie #1 ----
+  // ---- 1. Build 5 Compact Fenced Plots + Birch Pull-up Bar #1 + Treats Table + Cookie #1 ----
   for (const plot of PLOTS) {
     const plotGroup = new T.Group()
     plotGroup.position.set(plot.cx, 0, plot.cz)
@@ -379,12 +624,11 @@ export function buildTreatsWorld(scene) {
     // Cozy raised snow-rimmed plot floor slab
     const pad = new T.Mesh(
       new RoundedBoxGeometry(PLOT_HALF * 2, 0.12, PLOT_HALF * 2, 1, 0.05),
-      mat(0xeef5ff, 0.03),
+      mat(0xf2f7ff, 0.03),
     )
     pad.position.set(0, 0.04, 0)
     plotGroup.add(pad)
 
-    // Wooden fence on back (+Z local) and left/right (±X local), open front (-Z local) with corner posts
     const backFence = createWoodFenceRun(PLOT_HALF * 2)
     backFence.position.set(0, 0, PLOT_HALF)
     plotGroup.add(backFence)
@@ -395,66 +639,60 @@ export function buildTreatsWorld(scene) {
       sideFence.rotation.y = Math.PI / 2
       plotGroup.add(sideFence)
 
-      // Front partial fence wings leaving a wide 5.6m center gate
-      const frontWing = createWoodFenceRun(3.2)
-      frontWing.position.set(s * (PLOT_HALF - 1.6), 0, -PLOT_HALF)
+      const frontWing = createWoodFenceRun(2.1)
+      frontWing.position.set(s * (PLOT_HALF - 1.05), 0, -PLOT_HALF)
       plotGroup.add(frontWing)
 
-      // Front gate corner snow-capped lantern pillar
-      const post = new T.Mesh(new RoundedBoxGeometry(0.42, 1.45, 0.42, 1, 0.06), mat(0x8b5228, 0.05))
-      post.position.set(s * 2.9, 0.72, -PLOT_HALF)
+      const post = new T.Mesh(new RoundedBoxGeometry(0.38, 1.35, 0.38, 1, 0.05), mat(0x8b5228, 0.05))
+      post.position.set(s * 2.35, 0.68, -PLOT_HALF)
       plotGroup.add(post)
-      const lamp = new T.Mesh(new RoundedBoxGeometry(0.28, 0.28, 0.28, 1, 0.05), glowMat(0xffe96b))
-      lamp.position.set(s * 2.9, 1.56, -PLOT_HALF)
+      const lamp = new T.Mesh(new RoundedBoxGeometry(0.25, 0.25, 0.25, 1, 0.04), glowMat(0xffe96b))
+      lamp.position.set(s * 2.35, 1.46, -PLOT_HALF)
       plotGroup.add(lamp)
-      const cap = new T.Mesh(new RoundedBoxGeometry(0.46, 0.14, 0.46, 1, 0.05), mat(0xffffff, 0.04))
-      cap.position.set(s * 2.9, 1.74, -PLOT_HALF)
+      const cap = new T.Mesh(new RoundedBoxGeometry(0.42, 0.12, 0.42, 1, 0.04), mat(0xffffff, 0.04))
+      cap.position.set(s * 2.35, 1.63, -PLOT_HALF)
       plotGroup.add(cap)
     }
 
-    // Cozy holiday corner gifts & candy cane inside plot
     const cornerGift = createGiftStack()
-    cornerGift.scale.setScalar(0.72)
-    cornerGift.position.set(PLOT_HALF - 1.5, 0.1, PLOT_HALF - 1.5)
+    cornerGift.scale.setScalar(0.65)
+    cornerGift.position.set(PLOT_HALF - 1.2, 0.1, PLOT_HALF - 1.2)
     cornerGift.rotation.y = -0.6
     plotGroup.add(cornerGift)
 
-    const cornerCane = createCandyCane(true, 0.78)
-    cornerCane.position.set(-PLOT_HALF + 1.5, 0.1, PLOT_HALF - 1.5)
+    const cornerCane = createCandyCane(true, 0.72)
+    cornerCane.position.set(-PLOT_HALF + 1.2, 0.1, PLOT_HALF - 1.2)
     cornerCane.rotation.y = 0.7
     plotGroup.add(cornerCane)
 
     staticDecor.add(plotGroup)
 
-    // Register plot fence collisions in world space (back + left + right walls)
     const backW = plotToWorld(plot, 0, PLOT_HALF)
     const leftW = plotToWorld(plot, -PLOT_HALF, 0)
     const rightW = plotToWorld(plot, PLOT_HALF, 0)
     const rotated = Math.abs(Math.sin(plot.yaw)) > 0.5
     obstacles.push(
-      { type: 'box', x: backW.x, z: backW.z, hw: rotated ? 0.35 : PLOT_HALF, hd: rotated ? PLOT_HALF : 0.35 },
-      { type: 'box', x: leftW.x, z: leftW.z, hw: rotated ? PLOT_HALF : 0.35, hd: rotated ? 0.35 : PLOT_HALF },
-      { type: 'box', x: rightW.x, z: rightW.z, hw: rotated ? PLOT_HALF : 0.35, hd: rotated ? 0.35 : PLOT_HALF },
+      { type: 'box', x: backW.x, z: backW.z, hw: rotated ? 0.32 : PLOT_HALF, hd: rotated ? PLOT_HALF : 0.32 },
+      { type: 'box', x: leftW.x, z: leftW.z, hw: rotated ? PLOT_HALF : 0.32, hd: rotated ? 0.32 : PLOT_HALF },
+      { type: 'box', x: rightW.x, z: rightW.z, hw: rotated ? PLOT_HALF : 0.32, hd: rotated ? 0.32 : PLOT_HALF },
     )
 
     // Pull-up Bar #1 (Birch Log Bar) at plot front-right
     const barPos = plotToWorld(plot, PULLUP_BAR_LOCAL[0], PULLUP_BAR_LOCAL[1])
     placeStatic(createBirchBar(), barPos.x, 0, barPos.z, plot.yaw)
 
-    // Animated pulsing cyan workout ring in front of the Birch Bar
     const ring = new T.Mesh(
-      new T.RingGeometry(1.18, 1.38, 40).rotateX(-Math.PI / 2),
+      new T.RingGeometry(1.08, 1.28, 36).rotateX(-Math.PI / 2),
       new T.MeshBasicMaterial({ color: 0x45f2ff, transparent: true, opacity: 0.78, depthWrite: false }),
     )
     ring.position.set(barPos.x, 0.025, barPos.z)
     scene.add(ring)
 
     pullupBars.push({ plotNumber: plot.number, x: barPos.x, z: barPos.z, yaw: plot.yaw, ring })
-    // Collision only on the two birch posts so player can walk right under the crossbar!
-    for (const s of [-1.38, 1.38]) {
+    for (const s of [-1.35, 1.35]) {
       const c = Math.cos(plot.yaw)
       const sn = Math.sin(plot.yaw)
-      obstacles.push({ type: 'circle', x: barPos.x + s * c, z: barPos.z - s * sn, r: 0.72 })
+      obstacles.push({ type: 'circle', x: barPos.x + s * c, z: barPos.z - s * sn, r: 0.65 })
     }
 
     // Festive Treats Table + Chocolate Cookie #1 at plot front-left
@@ -462,129 +700,112 @@ export function buildTreatsWorld(scene) {
     placeStatic(createTreatsTable(), tblPos.x, 0, tblPos.z, plot.yaw)
 
     const cookie = createCookie()
-    cookie.scale.setScalar(0.95)
+    cookie.scale.setScalar(0.92)
     cookie.position.set(tblPos.x, 1.38, tblPos.z)
     scene.add(cookie)
     displayCookies.push({ mesh: cookie, baseY: 1.38, phase: plot.number * 1.3 })
 
     tables.push({ plotNumber: plot.number, x: tblPos.x, z: tblPos.z, yaw: plot.yaw })
-    obstacles.push({ type: 'circle', x: tblPos.x, z: tblPos.z, r: 1.28 })
+    obstacles.push({ type: 'circle', x: tblPos.x, z: tblPos.z, r: 1.22 })
   }
 
-  // ---- 2. Plaza Perimeter Decor & Throw Line Flanks (exact festive atmosphere) ----
-  // Candy Cane Archways framing the glowing Throw Line entrance
-  placeStatic(createCandyArch(1.05), -14.2, 0, THROW_LINE_Z + 1.4, 0.22)
-  placeStatic(createCandyArch(1.05), 14.2, 0, THROW_LINE_Z + 1.4, -0.22)
+  // ---- 2. Compact Plaza Perimeter Decor framing the Glowing Throw Line ----
+  placeStatic(createCandyArch(0.95), -11.6, 0, THROW_LINE_Z + 0.6, 0.18)
+  placeStatic(createCandyArch(0.95), 11.6, 0, THROW_LINE_Z + 0.6, -0.18)
   obstacles.push(
-    { type: 'circle', x: -14.2, z: THROW_LINE_Z + 1.4, r: 1.8 },
-    { type: 'circle', x: 14.2, z: THROW_LINE_Z + 1.4, r: 1.8 },
+    { type: 'circle', x: -11.6, z: THROW_LINE_Z + 0.6, r: 1.65 },
+    { type: 'circle', x: 11.6, z: THROW_LINE_Z + 0.6, r: 1.65 },
   )
 
-  // Gift piles & candy canes along plaza wings
-  placeStatic(createGiftStack(), -17.2, 0, THROW_LINE_Z + 2.8, 0.5)
-  placeStatic(createGiftStack(), 17.2, 0, THROW_LINE_Z + 2.8, -0.5)
-  placeStatic(createCandyCane(false, 1.05), -19.2, 0, THROW_LINE_Z + 4.8, 0.6)
-  placeStatic(createCandyCane(true, 1.05), 19.2, 0, THROW_LINE_Z + 4.8, -0.6)
-  placeStatic(createLanternPost(1.05), -11.5, 0, THROW_LINE_Z + 2.2, 0)
-  placeStatic(createLanternPost(1.05), 11.5, 0, THROW_LINE_Z + 2.2, Math.PI)
+  placeStatic(createGiftStack(), -14.2, 0, THROW_LINE_Z + 1.8, 0.5)
+  placeStatic(createGiftStack(), 14.2, 0, THROW_LINE_Z + 1.8, -0.5)
+  placeStatic(createCandyCane(false, 0.95), -15.8, 0, THROW_LINE_Z + 3.4, 0.6)
+  placeStatic(createCandyCane(true, 0.95), 15.8, 0, THROW_LINE_Z + 3.4, -0.6)
+  placeStatic(createLanternPost(0.95), -9.4, 0, THROW_LINE_Z + 1.3, 0)
+  placeStatic(createLanternPost(0.95), 9.4, 0, THROW_LINE_Z + 1.3, Math.PI)
   obstacles.push(
-    { type: 'circle', x: -11.5, z: THROW_LINE_Z + 2.2, r: 0.7 },
-    { type: 'circle', x: 11.5, z: THROW_LINE_Z + 2.2, r: 0.7 },
+    { type: 'circle', x: -9.4, z: THROW_LINE_Z + 1.3, r: 0.6 },
+    { type: 'circle', x: 9.4, z: THROW_LINE_Z + 1.3, r: 0.6 },
   )
 
-  // Festive pines framing the outer plaza perimeter (never obstructing camera!)
   const plazaPines = [
-    [-25, -14, true, 1.15],
-    [-31, -12, false, 1.3],
-    [25, -14, true, 1.15],
-    [31, -12, false, 1.3],
-    [-25, 11, true, 1.1],
-    [25, 11, true, 1.1],
-    [-26, 23, false, 1.25],
-    [26, 23, false, 1.25],
-    [-8, 29, false, 1.18],
-    [8, 29, false, 1.18],
-    [-21, 29, true, 1.22],
-    [21, 29, true, 1.22],
+    [-19, -9, true, 1.08],
+    [19, -9, true, 1.08],
+    [-22, 6, true, 1.12],
+    [22, 6, true, 1.12],
+    [-18, 15, false, 1.2],
+    [18, 15, false, 1.2],
+    [-6, 16.5, true, 1.14],
+    [6, 16.5, true, 1.14],
   ]
   for (const [px, pz, deco, s] of plazaPines) {
     placeStatic(createFestivePine(deco, s), px, 0, pz, px * 0.3)
-    if (Math.abs(px) < 33 && pz < 26) obstacles.push({ type: 'circle', x: px, z: pz, r: 1.5 * s })
+    obstacles.push({ type: 'circle', x: px, z: pz, r: 1.4 * s })
   }
 
-  // ---- 3. Biome 1 (Snowy Village) Tunnel Decor — strictly on flanks so center path stays 100% open! ----
+  // ---- 3. Biome 1 (Snowy Village) Valley Decor on Y = LANDING_FLOOR_Y (-7.5), strictly on flanks! ----
+  const vy = LANDING_FLOOR_Y
   const cabins = [
-    { x: 9.2, z: -31, yaw: -0.45, scale: 1.08 },
-    { x: -9.4, z: -43, yaw: 0.42, scale: 1.05 },
-    { x: 9.3, z: -57, yaw: -0.38, scale: 1.12 },
-    { x: -9.2, z: -70, yaw: 0.36, scale: 1.04 },
+    { x: 7.8, z: -20.5, yaw: -0.42, scale: 1.02 },
+    { x: -7.9, z: -32.5, yaw: 0.4, scale: 1.0 },
+    { x: 7.9, z: -46.0, yaw: -0.36, scale: 1.05 },
+    { x: -7.8, z: -59.5, yaw: 0.35, scale: 1.0 },
   ]
   for (const c of cabins) {
-    placeStatic(createLogCabin(c.scale), c.x, 0, c.z, c.yaw)
-    obstacles.push({ type: 'circle', x: c.x, z: c.z, r: 2.35 * c.scale })
-    // Cute short wooden fence beside each cabin
+    placeStatic(createLogCabin(c.scale), c.x, vy, c.z, c.yaw)
     const sideSign = Math.sign(c.x)
-    const f = createWoodFenceRun(2.6)
-    placeStatic(f, c.x - sideSign * 2.4, 0, c.z + 2.4, c.yaw * 0.4)
+    placeStatic(createWoodFenceRun(2.4), c.x - sideSign * 2.1, vy, c.z + 2.2, c.yaw * 0.4)
   }
 
   const villagePines = [
-    [-9.5, -29.5, true, 1.15],
-    [10.2, -42.5, true, 1.22],
-    [-10.4, -54.5, true, 1.18],
-    [9.8, -68.5, true, 1.24],
-    [-11.2, -35.5, false, 0.92],
-    [11.2, -49.5, false, 0.95],
-    [-11.0, -62.5, false, 0.96],
-    [11.0, -76.5, true, 1.1],
-    [-9.5, -78.5, true, 1.08],
+    [-8.2, -19.0, true, 1.08],
+    [8.5, -32.0, true, 1.15],
+    [-8.6, -44.5, true, 1.12],
+    [8.3, -58.0, true, 1.16],
+    [-9.4, -25.5, false, 0.88],
+    [9.4, -39.0, false, 0.92],
+    [-9.3, -52.0, false, 0.92],
+    [9.1, -66.0, true, 1.05],
+    [-8.2, -67.5, true, 1.02],
   ]
   for (const [px, pz, deco, s] of villagePines) {
-    placeStatic(createFestivePine(deco, s), px, 0, pz, pz * 0.25)
-    obstacles.push({ type: 'circle', x: px, z: pz, r: 1.45 * s })
+    placeStatic(createFestivePine(deco, s), px, vy, pz, pz * 0.25)
   }
 
-  // Lantern posts & signposts along both borders of the winding path
   for (let i = 0; i < 6; i++) {
-    const lz = -27.5 - i * 9.5
+    const lz = -17.5 - i * 9.4
     const pcx = biome1PathCenterX(lz)
     const side = i % 2 === 0 ? -1 : 1
-    const lx = pcx + side * 4.55
-    placeStatic(createLanternPost(0.95), lx, 0, lz, side < 0 ? 0 : Math.PI)
-    obstacles.push({ type: 'circle', x: lx, z: lz, r: 0.55 })
-
-    // Opposite side snowdrift & occasional signpost / gift box
-    const oppX = pcx - side * 4.7
-    placeStatic(createSnowdrift(2.1, 0.65, 1.5), oppX, 0, lz - 1.5, i * 0.8)
+    placeStatic(createLanternPost(0.92), pcx + side * 4.15, vy, lz, side < 0 ? 0 : Math.PI)
+    const oppX = pcx - side * 4.35
+    placeStatic(createSnowdrift(1.9, 0.6, 1.4), oppX, vy, lz - 1.4, i * 0.8)
     if (i === 1 || i === 4) {
-      placeStatic(createSignPost(), oppX + side * 0.4, 0, lz + 1.8, side > 0 ? 0.35 : -0.35)
+      placeStatic(createSignPost(), oppX + side * 0.35, vy, lz + 1.6, side > 0 ? 0.35 : -0.35)
     } else if (i === 0 || i === 3) {
-      placeStatic(createGiftBox(i === 0 ? 0xe8283e : 0x35d6a4, 0xffd236, 0.92), oppX, 0, lz + 1.6, 0.4)
+      placeStatic(createGiftBox(i === 0 ? 0xe8283e : 0x35d6a4, 0xffd236, 0.86), oppX, vy, lz + 1.4, 0.4)
     }
   }
 
-  // Extra snowdrifts hugging canyon cliff bases for soft organic blending
-  for (let z = -25; z >= -80; z -= 5.5) {
+  for (let z = -15; z >= -70; z -= 5.5) {
     for (const side of [-1, 1]) {
       placeStatic(
-        createSnowdrift(2.6, 0.8 + ((Math.abs(z) * 3) % 3) * 0.16, 2.2),
-        side * (TUNNEL_HALF_W - 0.8),
-        0,
-        z + side * 1.2,
+        createSnowdrift(2.3, 0.72 + ((Math.abs(z) * 3) % 3) * 0.14, 2.0),
+        side * (TUNNEL_HALF_W - 0.7),
+        vy,
+        z + side * 1.1,
         z * 0.5,
       )
     }
   }
 
-  // Bake ALL static village & plaza decor into minimal draw calls!
   bake(staticDecor)
   staticDecor.updateMatrixWorld(true)
   staticDecor.traverse((n) => (n.matrixAutoUpdate = false))
   scene.add(staticDecor)
 
-  // ---- 4. Showcase the 3 Test Creatures (Snow Hamster, Snow Bunny, Plump Snowman) ----
+  // ---- 4. Showcase the 3 Test Creatures on Starter Plot 2 + Wild Biome 1 Flanks ----
   const creatures = []
-  function spawnShowcaseCreature(id, x, y, z, yaw, scale = 1.05, phase = 0) {
+  function spawnShowcaseCreature(id, x, y, z, yaw, scale = 1.0, phase = 0) {
     const rig = id === 'hamster' ? createHamster() : id === 'bunny' ? createBunny() : createSnowman()
     rig.root.position.set(x, y, z)
     rig.root.rotation.y = yaw
@@ -594,45 +815,43 @@ export function buildTreatsWorld(scene) {
     return rig
   }
 
-  // On Plot 2 (starter center plot at cx = 0, cz = 19.5): all 3 test pets on cozy showcase pads!
   const pedestalGroup = new T.Group()
   const starterSpecs = [
-    { id: 'hamster', lx: -3.0, lz: 0.4, yaw: 0.25 },
-    { id: 'bunny', lx: 0.0, lz: 1.2, yaw: 0.0 },
-    { id: 'snowman', lx: 3.0, lz: 0.4, yaw: -0.25 },
+    { id: 'hamster', lx: -2.4, lz: 0.4, yaw: 0.25 },
+    { id: 'bunny', lx: 0.0, lz: 1.0, yaw: 0.0 },
+    { id: 'snowman', lx: 2.4, lz: 0.4, yaw: -0.25 },
   ]
   for (const [idx, s] of starterSpecs.entries()) {
     const wp = plotToWorld(PLOTS[1], s.lx, s.lz)
-    // Cute round snow-topped timber showcase pedestal
-    const ped = new T.Mesh(new T.CylinderGeometry(0.92, 1.02, 0.28, 16), mat(0x9a5d32, 0.06))
-    ped.position.set(wp.x, 0.24, wp.z)
+    const ped = new T.Mesh(new T.CylinderGeometry(0.84, 0.94, 0.26, 16), mat(0x9a5d32, 0.06))
+    ped.position.set(wp.x, 0.22, wp.z)
     pedestalGroup.add(ped)
-    const snowTop = new T.Mesh(new T.CylinderGeometry(0.86, 0.9, 0.08, 16), mat(0xffffff, 0.04))
-    snowTop.position.set(wp.x, 0.4, wp.z)
+    const snowTop = new T.Mesh(new T.CylinderGeometry(0.78, 0.82, 0.07, 16), mat(0xffffff, 0.04))
+    snowTop.position.set(wp.x, 0.37, wp.z)
     pedestalGroup.add(snowTop)
-    // Facing North (-Z -> yaw = Math.PI) toward the player spawning in front of Plot 2!
-    spawnShowcaseCreature(s.id, wp.x, 0.44, wp.z, Math.PI + s.yaw, 1.08, idx * 1.7)
-    obstacles.push({ type: 'circle', x: wp.x, z: wp.z, r: 1.25 })
+    spawnShowcaseCreature(s.id, wp.x, 0.41, wp.z, Math.PI + s.yaw, 1.05, idx * 1.7)
+    obstacles.push({ type: 'circle', x: wp.x, z: wp.z, r: 1.15 })
   }
   bake(pedestalGroup)
   pedestalGroup.updateMatrixWorld(true)
   pedestalGroup.traverse((n) => (n.matrixAutoUpdate = false))
   scene.add(pedestalGroup)
 
-  // Wild test pets hanging out in Biome 1 Snowy Village flanks so exploring the tunnel feels alive!
-  spawnShowcaseCreature('hamster', 6.1, 0, -34.5, -1.1, 1.05, 0.4)
-  spawnShowcaseCreature('bunny', -6.0, 0, -47.0, 1.0, 1.08, 2.2)
-  spawnShowcaseCreature('snowman', 6.2, 0, -61.5, -1.2, 1.05, 4.1)
+  // Wild creatures peeking on the valley flanks in Biome 1
+  spawnShowcaseCreature('hamster', 5.2, vy, -24.5, -1.1, 1.0, 0.4)
+  spawnShowcaseCreature('bunny', -5.1, vy, -38.0, 1.0, 1.02, 2.2)
+  spawnShowcaseCreature('snowman', 5.3, vy, -52.5, -1.2, 1.0, 4.1)
 
-  // Dynamic flying cookie + reveal pet container (used during active Throw cutscene)
+  // Flying cookie (used during throw cutscene) + held cookie (attached near hero during throw aim)
   const flyingCookie = createCookie()
   flyingCookie.visible = false
   scene.add(flyingCookie)
 
-  function update(t, camX, camZ) {
-    skybox.position.set(camX, 0, camZ)
+  function update(t, dt, camX, camY, camZ) {
+    skybox.position.set(camX, camY, camZ)
     updateThrowLine(t)
-    updateSnow(camX, camZ)
+    updateSnow(camX, camY, camZ)
+    landParticles.update(dt)
 
     for (const c of displayCookies) {
       c.mesh.position.y = c.baseY + Math.sin(t * 2.4 + c.phase) * 0.05
@@ -655,6 +874,8 @@ export function buildTreatsWorld(scene) {
     pullupBars,
     tables,
     flyingCookie,
+    trail,
+    landParticles,
     update,
   }
 }
