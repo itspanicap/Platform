@@ -46,19 +46,24 @@ test('remote poses cross the angle seam and preserve villa coordinates', () => {
   assert.ok(Math.abs(pose.x - 18.15) < 0.0001)
   assert.ok(interpolatePose(track, 270, 0.016, [-22, 22, -48, 34]).x > 18.15)
 })
-test('silence timer resets on a voluntary signal and always rings after 60 seconds', (t) => {
+test('silence timer resets on a voluntary signal, is visible to other hiders, and always rings after 60 seconds', (t) => {
   t.mock.method(Math, 'random', () => 0)
   const m = huntMatch()
   m.add(1)
   m.add(2)
+  m.add(3)
   for (let i = 0; i < (HIDE + DRAW) / STEP; i++) m.step()
   m.input(2, { action: 'signal' })
   assert.equal(m.state(1).signals.length, 1)
+  assert.equal(m.state(3).signals.length, 1)
+  assert.equal(m.state(2).signalling, true)
+  assert.equal(m.state(3).signalling, false)
   assert.equal(m.state(2).silence, 60)
   for (let i = 0; i < 59.95 / STEP; i++) m.step()
-  assert.equal(m.state(2).signals.length, 0)
+  assert.equal(m.state(2).signalling, false)
   m.step()
-  assert.equal(m.state(2).signals.length, 1)
+  assert.equal(m.state(2).signalling, true)
+  assert.ok(m.state(2).signals.length >= 1)
 })
 test('straight runs get past the loose props and through the lounge and hall', () => {
   const p = { x: 2.96, z: 18 }

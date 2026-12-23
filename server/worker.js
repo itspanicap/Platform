@@ -132,11 +132,14 @@ function announceDraw(players) {
   broadcastRoomJson(players, { type: 'hunt', from: 0, packet: { draw: players.draw } })
 }
 
-function pickRoom(requestedRoom, hunt) {
+function pickRoom(requestedRoom, game = 'lake') {
+  const mode = game === 'hunt' || game === 'treats' ? game : 'lake'
+  const hunt = mode === 'hunt'
   const capacity = hunt ? CAPACITY : ROOM_CAPACITY
-  const accepts = players => Boolean(players.hunt) === hunt && players.size < capacity
+  const accepts = players => (players.game || (players.hunt ? 'hunt' : 'lake')) === mode && players.size < capacity
   function create(roomId) {
     const players = new Map()
+    players.game = mode
     if (hunt) players.hunt = true
     rooms.set(roomId, players)
     return { roomId, players }
@@ -290,8 +293,12 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && pathname === '/games') {
     let hunt = 0
-    for (const room of rooms.values()) if (room.hunt) hunt += room.size
-    res.end(JSON.stringify({ hunt, lake: totalOnline() - hunt, build: currentBuild }))
+    let treats = 0
+    for (const room of rooms.values()) {
+      if (room.hunt || room.game === 'hunt') hunt += room.size
+      else if (room.game === 'treats') treats += room.size
+    }
+    res.end(JSON.stringify({ hunt, treats, lake: totalOnline() - hunt - treats, build: currentBuild }))
     return
   }
 
@@ -458,7 +465,7 @@ wss.on('connection', (ws) => {
           ? msg.name.trim()
           : `Player_${String(id % 100).padStart(2, '0')}`
       const outfit = sanitizeOutfit(msg.outfit)
-      const assigned = pickRoom(msg.room, msg.game === 'hunt')
+      const assigned = pickRoom(msg.room, msg.game)
       roomId = assigned.roomId
       roomPlayers = assigned.players
       player = {
@@ -492,7 +499,7 @@ wss.on('connection', (ws) => {
         recordPlay(accountId)
         accountPresence.set(accountId, {
           since: Date.now(),
-          game: roomPlayers.hunt ? 'Prop Hunt' : 'Lake Park',
+          game: roomPlayers.hunt ? 'Prop Hunt' : roomPlayers.game === 'treats' ? 'Throw Treats' : 'Lake Park',
           room: roomId,
           getCount: () => roomPlayers.size,
         })

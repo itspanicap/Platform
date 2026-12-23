@@ -228,13 +228,12 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
     const p = { id }
     players.set(id, p)
     if (!round) begin()
-    else {
+    else if (phase === 'draw') {
       const substitute = hiding().find((q) => q.id < 0)
       if (substitute) {
         players.delete(substitute.id)
         Object.assign(p, substitute, { id })
       } else {
-        // A late arrival may take a slot previously occupied by a caught bot.
         const spare = list().find((q) => q.id < 0 && q.caught)
         if (spare) players.delete(spare.id)
         else if (players.size > capacity && list().some((q) => q.id < 0 && q.hunter)) {
@@ -244,7 +243,34 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
         setup(p, false, hiding().length)
       }
       p.dx = p.dz = p.vx = p.vz = p.speed = 0
-      if (phase === 'seek') p.shield = 3
+    } else {
+      // Joining mid-round turns the newcomer into a seeker rather than a hider.
+      const spare = list().find((q) => q.id < 0 && q.caught)
+      if (spare) {
+        players.delete(spare.id)
+      } else if (players.size > capacity) {
+        const hidingBot = hiding().find((q) => q.id < 0)
+        if (hidingBot) players.delete(hidingBot.id)
+        else if (list().some((q) => q.id < 0 && q.hunter)) {
+          begin()
+          return
+        }
+      }
+      setup(p, false, 0)
+      Object.assign(p, {
+        caught: true,
+        kind: '',
+        hp: 0,
+        x: 0,
+        z: 0.4,
+        f: 0,
+        yaw: -0.35,
+        respawn: 0,
+      })
+      if (phase === 'seek' && !hiding().length) {
+        phase = 'hunters'
+        time = 5
+      }
     }
   }
   function remove(id) {
@@ -328,7 +354,7 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
   function input(id, msg) {
     const p = players.get(id)
     if (!p || id < 0) return
-    if (phase !== 'seek' && (phase !== 'hide' || p.hunter)) return
+    if (phase !== 'seek' && (phase !== 'hide' || !active(p))) return
     if (Number.isFinite(msg.x) && Number.isFinite(msg.z)) {
       const norm = Math.max(1, Math.hypot(msg.x, msg.z))
       p.dx = msg.x / norm
@@ -440,7 +466,7 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
       return
     }
     for (const p of list()) {
-      if (p.hunter && phase === 'hide') continue
+      if (!active(p) && phase === 'hide') continue
       for (const k of ['cool', 'power', 'notice', 'jump', 'shield', 'boost', 'respawn'])
         p[k] = Math.max(0, round2((p[k] || 0) - STEP))
       if (phase === 'seek' && active(p)) {
@@ -475,7 +501,7 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
     const me = players.get(id)
     const actors = list()
       .filter((p) => phase !== 'draw' || p === me)
-      .filter((p) => !(phase === 'hide' && me.hunter && !p.hunter))
+      .filter((p) => !(phase === 'hide' && !active(me) && active(p)))
       .map((p) => ({
         id: p.id,
         x: frameDriven ? p.x : round2(p.x),
@@ -511,10 +537,11 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
       left: hiding().length,
       seekDuration: SEEK,
       silence: active(me) ? me.silence : null,
+      signalling: Boolean(me.signal),
       signals:
         phase === 'seek'
           ? hiding()
-              .filter((p) => p.signal && (p === me || !active(me)))
+              .filter((p) => p.signal)
               .map((p) => p.signal)
           : [],
       cool: me.cool,
@@ -630,7 +657,7 @@ export function roundRewards(grant) {
     if (phase !== 'hunters' && phase !== 'props') return false
     if (round > settled) {
       settled = round
-      earned = round === played && won && grant()
+      earned = round === played && won && grant(round)
     }
     return round === settled && earned
   }

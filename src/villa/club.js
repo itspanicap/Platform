@@ -161,54 +161,83 @@ export function equip(body) {
 export function particles(scene) {
   const mesh = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshBasicMaterial(), 160)
   mesh.frustumCulled = false
+  mesh.count = 0
   scene.add(mesh)
   const live = [],
+    free = [],
     dummy = new T.Object3D(),
     color = new T.Color()
-  function streak(pos,yaw){
-    const x=Math.sin(yaw),z=Math.cos(yaw)
-    for(const side of [-.48,.48]){
-      live.push({yaw,p:pos.clone().add(new T.Vector3(side*z-.52*x,.22+Math.random()*.62,-side*x-.52*z)),v:new T.Vector3(-x*2,0,-z*2),age:0,life:.18,c:Math.random()<.5?0x56ffff:0xffffff})
+  let hadLive = false
+  function alloc(px, py, pz, vx, vy, vz, life, c, yaw = null) {
+    const b = free.pop() || { p: new T.Vector3(), v: new T.Vector3() }
+    b.p.set(px, py, pz)
+    b.v.set(vx, vy, vz)
+    b.age = 0
+    b.life = life
+    b.c = c
+    b.yaw = yaw
+    live.push(b)
+    if (live.length > 160) free.push(live.shift())
+  }
+  function streak(pos, yaw) {
+    const x = Math.sin(yaw),
+      z = Math.cos(yaw)
+    for (const side of [-0.48, 0.48]) {
+      alloc(
+        pos.x + side * z - 0.52 * x,
+        pos.y + 0.22 + Math.random() * 0.62,
+        pos.z - side * x - 0.52 * z,
+        -x * 2,
+        0,
+        -z * 2,
+        0.18,
+        Math.random() < 0.5 ? 0x56ffff : 0xffffff,
+        yaw,
+      )
     }
-    if(live.length>160)live.splice(0,live.length-160)
   }
   function burst(pos, palette, count, force) {
     for (let i = 0; i < count; i++) {
       const a = i * 2.4,
         r = force * (0.3 + 0.7 * Math.random())
-      live.push({
-        p: pos.clone(),
-        v: new T.Vector3(Math.sin(a) * r, Math.random() * 4 + 1, Math.cos(a) * r),
-        age: 0,
-        life: 0.36 + Math.random() * 0.43,
-        c: palette[i % palette.length],
-      })
+      alloc(
+        pos.x,
+        pos.y,
+        pos.z,
+        Math.sin(a) * r,
+        Math.random() * 4 + 1,
+        Math.cos(a) * r,
+        0.36 + Math.random() * 0.43,
+        palette[i % palette.length],
+      )
     }
-    if (live.length > 160) live.splice(0, live.length - 160)
   }
   function update(dt) {
+    if (!live.length && !hadLive) return
     mesh.count = 0
     for (let i = live.length - 1; i >= 0; i--) {
       const b = live[i]
       b.age += dt
       if (b.age > b.life) {
+        free.push(b)
         live.splice(i, 1)
         continue
       }
-      if(b.yaw==null)b.v.y -= 12 * dt
+      if (b.yaw == null) b.v.y -= 12 * dt
       b.p.addScaledVector(b.v, dt)
       dummy.position.copy(b.p)
       dummy.rotation.set(i + b.age * 6, b.age * 8, i + b.age * 5)
       const s = 0.16 * (1 - b.age / b.life)
       dummy.scale.set(s, 1.65 * s, s * 0.6)
-      if(b.yaw!=null){
-        dummy.rotation.set(0,b.yaw,0)
-        dummy.scale.set(s*.36,s*.36,s*9)
+      if (b.yaw != null) {
+        dummy.rotation.set(0, b.yaw, 0)
+        dummy.scale.set(s * 0.36, s * 0.36, s * 9)
       }
       dummy.updateMatrix()
       mesh.setColorAt(mesh.count, color.setHex(b.c))
       mesh.setMatrixAt(mesh.count++, dummy.matrix)
     }
+    hadLive = mesh.count > 0
     mesh.instanceMatrix.needsUpdate = true
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
   }

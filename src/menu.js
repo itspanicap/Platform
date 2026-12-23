@@ -92,8 +92,17 @@ document.addEventListener('dragstart', (e) => {
   if (!e.target.closest('input')) e.preventDefault()
 })
 $('#mute').innerHTML = icon('sound') + icon('mute')
-const games = [['Lake Park', 'lake.png'], ['Prop Hunt', 'hunt-simple.webp']]
-const inVilla = () => new URLSearchParams(location.search).get('game') === 'hunt'
+const games = [
+  ['Lake Park', 'lake.png', 'lake'],
+  ['Prop Hunt', 'hunt-simple.webp', 'hunt'],
+  ['Throw Treats', 'treats.jpg', 'treats'],
+]
+const currentGame = () => {
+  const g = new URLSearchParams(location.search).get('game')
+  return g === 'hunt' || g === 'treats' ? g : 'lake'
+}
+const gameKeyFromName = (name) =>
+  name === 'Prop Hunt' ? 'hunt' : name === 'Throw Treats' ? 'treats' : 'lake'
 function startGame() {
   if (moduleGame.store) {
     moduleGame.store.bind({
@@ -101,6 +110,20 @@ function startGame() {
       openExchange: (pack, art) => {
         pendingExchange = { pack, art }
         showPanel('huntExchange')
+      },
+      selectBat: (id) => {
+        if (account?.getState().dbReady) {
+          account.selectHuntBat(id).catch(() => {})
+        } else {
+          shop.selectBat(id)
+        }
+      },
+      claimWin: (round) => {
+        if (account?.getState().dbReady) {
+          account.claimHuntWin(round).catch(() => {})
+        } else {
+          shop.winHunt()
+        }
       },
       closeChat,
     })
@@ -127,7 +150,7 @@ function refreshOnlineCounts() {
   const badges = grid.querySelectorAll('article small')
   if (!badges.length) return
   onlineLabels()
-    .catch(() => [t('Нет связи'), t('Нет связи')])
+    .catch(() => [t('Нет связи'), t('Нет связи'), t('Нет связи')])
     .then((labels) => {
       for (const el of badges) el.textContent = labels[el.closest('article').dataset.idx]
     })
@@ -239,7 +262,7 @@ function render() {
     button.onclick = (e) => {
       if (e.detail && pressedAt !== null && e.timeStamp - pressedAt >= 500)
         return
-      go('play', i === 1)
+      go('play', games[i][2])
     }
     card.lastChild.onclick = () => {
       if (liked.has(i)) liked.delete(i)
@@ -262,13 +285,14 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms))
 let route = '',
   moduleGame,
   transition = 0
-function go(next, hunt = false) {
+function go(next, gameKey = 'lake') {
   if (next === route) return
+  const key = gameKey === true ? 'hunt' : gameKey === false ? 'lake' : gameKey
   const url = new URL(location.href)
   url.searchParams.delete('v')
   url.searchParams.delete('solo')
   if (next !== 'play') url.searchParams.delete('room')
-  if (hunt) url.searchParams.set('game', 'hunt')
+  if (key === 'hunt' || key === 'treats') url.searchParams.set('game', key)
   else url.searchParams.delete('game')
   history.pushState(
     { from: route },
@@ -297,7 +321,13 @@ addEventListener('vite:preloadError', (e) => {
   safeReload(route === 'play' ? 'play' : '')
 })
 async function loadGameModule() {
-  const load = inVilla() ? () => import('./hunt.js') : () => import('./lake.js')
+  const g = currentGame()
+  const load =
+    g === 'hunt'
+      ? () => import('./hunt.js')
+      : g === 'treats'
+        ? () => import('./treats.js')
+        : () => import('./lake.js')
   try {
     return await load()
   } catch (err) {
@@ -326,7 +356,8 @@ async function navigate(next) {
   closeProfile(false)
   if (next === 'play' || previous === 'play') {
     if (next === 'play') {
-      $('.load-bg').src = './' + games[inVilla() ? 1 : 0][1]
+      const entry = games.find((g) => g[2] === currentGame()) || games[0]
+      $('.load-bg').src = './' + entry[1]
       uiAudio.playEnter()
     } else uiAudio.playExit()
     document.body.classList.add('loading')
@@ -434,7 +465,7 @@ addEventListener('keydown', (e) => {
     if (accountStandalone) closeProfile()
     else expandAccount(false)
   } else if (!$('#profile').hidden && $('#disconnected').hidden) closeProfile()
-  else if (route === 'play' && moduleGame?.store?.handleEscape?.()) return
+  else if (route === 'play' && (moduleGame?.handleEscape?.() || moduleGame?.store?.handleEscape?.())) return
   else if (shop.fitting) shop.cancel()
   else if (route === 'wardrobe') back()
 })
@@ -1163,11 +1194,21 @@ function showPanel(mode, switching = false) {
 $('#earn').onclick = () => showPanel('reward')
 $('#skip').onclick = () => closeProfile()
 $('#exchangeCancel').onclick = () => closeProfile()
-$('#exchangeBuy').onclick = () => {
+$('#exchangeBuy').onclick = async () => {
   if (!pendingExchange || $('#exchangeBuy').disabled) return
   const packId = pendingExchange.pack.id
-  shop.exchangeMeow(packId)
-  closeProfile()
+  const buyBtn = $('#exchangeBuy')
+  buyBtn.disabled = true
+  try {
+    if (account?.getState().dbReady) {
+      await account.exchangeHuntTokens(packId)
+    } else {
+      shop.exchangeMeow(packId)
+    }
+    closeProfile()
+  } catch {
+    buyBtn.disabled = false
+  }
 }
 $('#nick').onclick = () => showPanel('name')
 $('#home').onclick = () => {
@@ -1785,7 +1826,7 @@ function renderFriendsView() {
               '',
               u.pathname + u.search + u.hash,
             )
-            go('play', f.game === 'Prop Hunt')
+            go('play', gameKeyFromName(f.game))
           }
           actions.append(joinBtn)
         }
@@ -1844,7 +1885,7 @@ function renderFriendsView() {
             '',
             u.pathname + u.search + u.hash,
           )
-          go('play', f.game === 'Prop Hunt')
+          go('play', gameKeyFromName(f.game))
         }
       } else if (joinBtn) {
         joinBtn.remove()

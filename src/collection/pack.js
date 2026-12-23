@@ -14,7 +14,7 @@ export function batch(root, joints, deforming, palette) {
       node.isMesh &&
       node.geometry !== deforming &&
       mat.userData?.finish != null &&
-      !mat.vertexColors &&
+      (!mat.vertexColors || node.geometry.attributes.color) &&
       (!mat.map || node.geometry.attributes.uv) &&
       !mat.transparent &&
       node.matrixWorld.determinant() > 0
@@ -47,13 +47,15 @@ export function batch(root, joints, deforming, palette) {
       const normalMatrix = new T.Matrix3().getNormalMatrix(matrix)
       const g = mesh.geometry,
         { position, normal } = g.attributes
+      const vertColor = mesh.material.vertexColors ? g.attributes.color : null
       const { r, g: green, b } = mesh.material.color
       for (let i = 0; i < position.count; i++) {
         p.fromBufferAttribute(position, i).applyMatrix4(matrix)
         n.fromBufferAttribute(normal, i).applyNormalMatrix(normalMatrix)
         pos.setXYZ(start + i, p.x, p.y, p.z)
         normals.setXYZ(start + i, n.x, n.y, n.z)
-        colors.setXYZ(start + i, r, green, b)
+        if (vertColor) colors.setXYZ(start + i, vertColor.getX(i) * r, vertColor.getY(i) * green, vertColor.getZ(i) * b)
+        else colors.setXYZ(start + i, r, green, b)
         if (uv) uv.setXY(start + i, g.attributes.uv.getX(i), g.attributes.uv.getY(i))
       }
       if (g.index) for (const index of g.index.array) indices[cursor++] = start + index

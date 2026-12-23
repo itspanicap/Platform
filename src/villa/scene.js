@@ -22,10 +22,11 @@ import {
 // Bake parquet, tile joints, woven rugs and soft contact shadows into one floor map.
 function floorMap(f) {
   const tile = document.createElement('canvas')
-  tile.width = 44 * 48
-  tile.height = (f ? 32 : 50) * 48
+  const pxPerMeter = 32
+  tile.width = 44 * pxPerMeter
+  tile.height = (f ? 32 : 50) * pxPerMeter
   const c = tile.getContext('2d')
-  c.scale(48, 48)
+  c.scale(pxPerMeter, pxPerMeter)
   c.translate(22, 16)
   function rect(x, z, w, d, r, fill) {
     c.fillStyle = fill
@@ -139,9 +140,9 @@ function floorMap(f) {
     const quarter = Math.PI / 2
     c.rotate(Math.round(yaw / quarter) * quarter - yaw)
     c.shadowColor = '#44305b99'
-    c.shadowBlur = 29
-    c.shadowOffsetX = 8
-    c.shadowOffsetY = -4
+    c.shadowBlur = 20
+    c.shadowOffsetX = 6
+    c.shadowOffsetY = -3
     rect(0, 0, w, d, Math.min(0.2, d / 2, w / 2), '#42304c45')
     c.restore()
   }
@@ -224,6 +225,9 @@ export function buildVilla(scene) {
     box(garden, white, side * 22, 0.67, 25, 0.5, 1.4, 18, 0.13)
   }
   box(garden, white, 0, 0.67, 34, 44, 1.4, 0.5, 0.13)
+  bake(garden)
+  garden.updateMatrixWorld(true)
+  garden.traverse((n) => (n.matrixAutoUpdate = false))
   gardenDecor(scene, place)
   let updateWater
   const steps = group(scene)
@@ -295,8 +299,12 @@ export function buildVilla(scene) {
     box(steps, 0xffe2a2, side * 4.12, 2.23, -15.66, 0.16, 1.56, 0.06, 0.028)
   }
   bake(steps)
+  steps.updateMatrixWorld(true)
+  steps.traverse((n) => (n.matrixAutoUpdate = false))
+  const levels = []
   for (const [f, [cx, cz]] of wings.entries()) {
     const level = group(scene)
+    levels.push(level)
     level.position.y = f * height
     const floor = new T.Mesh(
       new T.PlaneGeometry(44, f ? 32 : 50),
@@ -305,7 +313,8 @@ export function buildVilla(scene) {
     floor.position.set(cx, 0, cz + (f ? 0 : 9))
     floor.rotation.x = -Math.PI / 2
     level.add(floor)
-    box(level, 0xe5e3e5, cx, -2.14, cz, 44, 4.24, 32)
+    const staticFurniture = group(level)
+    box(staticFurniture, 0xe5e3e5, cx, -2.14, cz, 44, 4.24, 32)
     level.add(
       wallShell(
         walls.filter((r) => r[4] === f),
@@ -314,7 +323,8 @@ export function buildVilla(scene) {
       ),
     )
     for (const [name, x, z, width, depth, yaw] of furniture[f]) {
-      const unit = group(level, x, z, yaw)
+      const item = targets[f].find((p) => p.w && p.x === x && p.z === z)
+      const unit = group(item ? level : staticFurniture, x, z, yaw)
       if (name === 'sofa' || name === 'bench')
         unit.scale.x = Math.max(width, depth) / (name === 'sofa' ? 5.25 : 4.45)
       if (name === 'bed') unit.scale.set(width / 4.51, 1, depth / 4.55)
@@ -359,7 +369,6 @@ export function buildVilla(scene) {
         }
         bake(unit)
       }
-      const item = targets[f].find((p) => p.w && p.x === x && p.z === z)
       if (item) {
         selectable.set(item, unit)
         if (!copies[name]) {
@@ -371,6 +380,7 @@ export function buildVilla(scene) {
         }
       }
     }
+    bake(staticFurniture)
     for (const p of props[f]) {
       const { kind, x, z } = p
       const unit = group(
@@ -404,7 +414,11 @@ export function buildVilla(scene) {
       else jolts.set(unit, age + dt)
     }
   }
-  return { copies, updateWater, viewer, highlight: selection(selectable), nudge, updateJolts }
+  function cullFloors(cameraZ) {
+    if (levels[1]) levels[1].visible = cameraZ < 7
+    if (levels[0]) levels[0].visible = cameraZ > -30
+  }
+  return { copies, updateWater, viewer, highlight: selection(selectable), nudge, updateJolts, cullFloors }
 }
 
 export function propShadow(parent, kind) {

@@ -459,6 +459,52 @@ export function createAccountClient({ applySave, collectLocalSave }) {
     return res
   }
 
+  async function flushBeforeServerOp() {
+    if (!state.dbReady) throw new Error('offline')
+    if (!state.token) await ensureGuest()
+    await pendingSave
+    if (saveTimer || state.syncState === 'error') await pushSaveNow()
+  }
+
+  async function exchangeHuntTokens(packId) {
+    await flushBeforeServerOp()
+    const res = await reqJson('hunt/exchange', {
+      method: 'POST',
+      token: state.token,
+      body: { packId },
+    })
+    if (res.ok && res.save) {
+      applyCloudPayload({ save: res.save }, { forceReplace: false })
+    }
+    return res
+  }
+
+  async function selectHuntBat(id) {
+    await flushBeforeServerOp()
+    const res = await reqJson('hunt/bat', {
+      method: 'POST',
+      token: state.token,
+      body: { id },
+    })
+    if (res.ok && res.save) {
+      applyCloudPayload({ save: res.save }, { forceReplace: false })
+    }
+    return res
+  }
+
+  async function claimHuntWin(round) {
+    await flushBeforeServerOp()
+    const res = await reqJson('hunt/win', {
+      method: 'POST',
+      token: state.token,
+      body: { round },
+    })
+    if (res.ok && res.save) {
+      applyCloudPayload({ save: res.save }, { forceReplace: false })
+    }
+    return res
+  }
+
   async function startAd(placement) {
     if (!state.dbReady) throw new Error('offline')
     if (!state.token) await ensureGuest()
@@ -631,6 +677,9 @@ export function createAccountClient({ applySave, collectLocalSave }) {
     redeemTransferCode,
     startAd,
     claimAdReward,
+    exchangeHuntTokens,
+    selectHuntBat,
+    claimHuntWin,
     getState: () => ({ ...state }),
     watch(fn) {
       listeners.add(fn)

@@ -75,8 +75,8 @@ export function wallShell(rectangles, viewer, base) {
     bevelSize: 0.1,
     bevelThickness: 0.1,
     bevelOffset: -0.1,
-    bevelSegments: 5,
-    curveSegments: 5,
+    bevelSegments: 2,
+    curveSegments: 3,
   })
   geometry.rotateX(-Math.PI / 2).translate(0, 0.1, 0)
   geometry.deleteAttribute('uv')

@@ -101,8 +101,10 @@ test('bot paths reach every disguise in the villa and garden', () => {
 
 test('props time out, roles rotate and the hunter cannot see or move during setup', (t) => {
   t.mock.method(Math, 'random', () => 0)
-  const m = solo()
+  const m = huntMatch()
+  m.add(1)
   m.add(2)
+  tick(m, DRAW + HIDE)
   assert.equal(m.state(2).left, 3)
   assert.ok(actor(m, 2).kind)
   m.input(2, { action: 'swap' })
@@ -154,8 +156,10 @@ test('movement is normalized, stops on lost input and props can copy nearby scen
 
 test('radar is private, false checks have a cooldown, spawns fit a full room', (t) => {
   t.mock.method(Math, 'random', () => 0)
-  const m = solo()
+  const m = huntMatch()
+  m.add(1)
   for (let id = 2; id <= CAPACITY; id++) m.add(id)
+  tick(m, DRAW + HIDE)
   const actors = m.state(1).actors
   assert.equal(actors.length, CAPACITY)
   assert.equal(m.state(1).left, CAPACITY - 1)
@@ -249,9 +253,10 @@ test('outdoor disguises are reachable, copy the outlined model, and survive hand
 
 test('first hit grants temporary protection and burst, second hit converts the player', (t) => {
   t.mock.method(Math, 'random', () => 0)
-  const m = solo()
+  const m = huntMatch()
+  m.add(1)
   m.add(2)
-  tick(m, 3)
+  tick(m, DRAW + HIDE)
   const p = m.players.get(2)
   Object.assign(p, { x: 0, z: 1 })
   m.input(1, { action: 'use' })
@@ -410,8 +415,10 @@ test('pantry aisle stays open both ways and each carton is a separate disguise',
     assert.equal(p.x, x)
   }
   t.mock.method(Math, 'random', () => 0)
-  const m = solo()
+  const m = huntMatch()
+  m.add(1)
   m.add(2)
+  tick(m, DRAW + HIDE)
   const player = m.players.get(2)
   const cartons = props[0].filter((obj) => obj.kind.startsWith('carton'))
   assert.equal(new Set(cartons.map((obj) => obj.kind)).size, 6)
@@ -428,4 +435,24 @@ test('pantry aisle stays open both ways and each carton is a separate disguise',
     assert.ok(other.restore(m.snapshot(), () => false))
     assert.equal(actor(other, 2).kind, obj.kind)
   }
+})
+
+test('joining mid-round during hide or seek assigns the player as a seeker', (t) => {
+  t.mock.method(Math, 'random', () => 0)
+  const m = huntMatch()
+  m.add(1)
+  tick(m, DRAW)
+  assert.equal(m.state(1).phase, 'hide')
+  m.add(2)
+  assert.equal(actor(m, 2).kind, '')
+  assert.equal(m.players.get(2).caught, true)
+  // During hide, a late-joining seeker is also blind to hiders and cannot move.
+  assert.ok(m.state(2).actors.every((a) => !a.kind))
+  tick(m, HIDE)
+  assert.equal(m.state(1).phase, 'seek')
+  m.add(3)
+  assert.equal(actor(m, 3).kind, '')
+  assert.equal(m.players.get(3).caught, true)
+  assert.equal(m.players.get(3).x, 0)
+  assert.equal(m.players.get(3).z, 0.4)
 })

@@ -33,7 +33,14 @@ function part(g, geo, c, x, y, z) {
   return m
 }
 export function box(g, c, x, y, z, w, h, d, r = 0) {
-  return part(g, r ? new RoundedBoxGeometry(w, h, d, 2, r) : new T.BoxGeometry(w, h, d), c, x, y, z)
+  return part(
+    g,
+    r ? new RoundedBoxGeometry(w, h, d, r < 0.05 ? 1 : 2, r) : new T.BoxGeometry(w, h, d),
+    c,
+    x,
+    y,
+    z,
+  )
 }
 export function oval(g, c, x, y, z, w, h = w, d = w) {
   const m = part(g, Math.max(w, d) < 0.25 ? smallOval : ball, c, x, y, z)
@@ -41,7 +48,9 @@ export function oval(g, c, x, y, z, w, h = w, d = w) {
   return m
 }
 export function tube(g, c, x, y, z, r, h, bottom = r) {
-  return part(g, new T.CylinderGeometry(r, bottom, h, 28), c, x, y, z)
+  const maxR = Math.max(r, bottom)
+  const segs = maxR < 0.1 ? 10 : maxR < 0.35 ? 14 : 20
+  return part(g, new T.CylinderGeometry(r, bottom, h, segs), c, x, y, z)
 }
 
 export function disguise(kind) {
@@ -423,9 +432,9 @@ export function furnish(g, name, f, place) {
           box(g, 0x61dfe3, side * 6.107, -1.36, i * 0.5, 0.018, 2.34, 0.018)
       }
       box(g, 0x086397, 0, -2.56, 0, 12.33, 0.14, 8.31)
-      for (let i = -12; i <= 12; i++)
-        for (let j = -8; j <= 8; j++)
-          box(g, (i + j) % 2 ? 0x1ab5ce : 0x159bcb, i * 0.5, -2.49, j * 0.5, 0.48, 0.04, 0.48)
+      for (let i = -6; i <= 5; i++)
+        for (let j = -4; j <= 3; j++)
+          box(g, (i + j) % 2 ? 0x1ab5ce : 0x159bcb, i + 0.5, -2.49, j + 0.5, 0.96, 0.04, 0.96)
       for (let i = 0; i < 4; i++) {
         const y = -0.61 - i * 0.55,
           x = 5.67 - i * 0.76
@@ -781,6 +790,9 @@ export function gardenDecor(scene, place) {
     }
   }
   for (let i = -5; i <= 5; i++) place(border, 'trees', i * 5, 0, 39 + 1.7 * Math.sin(i * 7), 1.7, i)
+  bake(border)
+  border.updateMatrixWorld(true)
+  border.traverse((n) => (n.matrixAutoUpdate = false))
   const deck = group(scene)
   for (const x of [-21.7, 21.7])
     for (const z of [17.5, 23, 28.5, 33.6]) {
@@ -800,6 +812,8 @@ export function gardenDecor(scene, place) {
   for (let i = 0; i < 3; i++)
     box(deck, 0x8df6ff, -3.39, -0.43 - i * 0.57, 22.46, 1.16, 0.035, 0.17, 0.017)
   bake(deck)
+  deck.updateMatrixWorld(true)
+  deck.traverse((n) => (n.matrixAutoUpdate = false))
 }
 
 function parasol(g, color) {

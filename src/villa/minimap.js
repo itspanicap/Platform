@@ -57,7 +57,8 @@ export function minimap(button) {
   const canvas = button.firstChild
   const ctx = canvas.getContext('2d')
   let expanded = false,
-    previous = ''
+    previous = '',
+    lastTick = -1
   function resize(open) {
     expanded = open
     button.setAttribute('aria-expanded', String(open))
@@ -65,12 +66,15 @@ export function minimap(button) {
     canvas.width = (open ? width : local) * scale
     canvas.height = (open ? full : local) * scale
     previous = ''
+    lastTick = -1
   }
   resize(false)
   button.onclick = () => resize(!expanded)
   function draw(me, scan, tick, signals) {
-    const frame = [me.x, me.z, me.yaw, !!scan, signals.length].join('/')
+    const frame = [Math.round(me.x * 10), Math.round(me.z * 10), Math.round(me.yaw * 10), !!scan, signals.length].join('/')
     if (!scan && !signals.length && previous === frame) return
+    if (previous !== '' && tick - lastTick < 0.05 && tick >= lastTick) return
+    lastTick = tick
     previous = frame
     const depth = expanded ? full : local
     const span = expanded ? width : local

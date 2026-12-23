@@ -1,4 +1,4 @@
-import { adTokens, readHunt } from './hunt-economy.js'
+import { adTokens, bats, exchange, readHunt, tokenPacks, winTokens } from './hunt-economy.js'
 import crypto from 'node:crypto'
 import { ensureDb, getPool, isDbConfigured, withTx } from './db.js'
 import { signVerified, validateNickname, verifyToken } from './moderation.js'
@@ -8,7 +8,9 @@ const TRANSFER_TTL_MS = 10 * 60 * 1000
 const AD_REWARD_COINS = 10
 const AD_COOLDOWN_MS = 4 * 60 * 1000
 const AD_SESSION_TTL_MS = 5 * 60 * 1000
+const HUNT_WIN_COOLDOWN_MS = 14_000
 const pendingAds = new Map()
+const lastHuntWin = new Map()
 
 const ALLOWED_OUTFIT_SLOTS = [
   'skin',
@@ -489,6 +491,7 @@ export function createAuthHandler({ env, readBody }) {
     if (
       !pathname.startsWith('/auth/') &&
       !pathname.startsWith('/ads/') &&
+      !pathname.startsWith('/hunt/') &&
       pathname !== '/save'
     ) {
       return false
@@ -768,6 +771,180 @@ export function createAuthHandler({ env, readBody }) {
             status: 200,
             data: { ok: true, balance: save.balance, nextAd: save.nextAd, save },
           }
+        })
+        sendJson(res, result.status, result.data)
+        return true
+      }
+
+      // POST /hunt/exchange — atomic server-side exchange of Meow Coins for Prop Hunt tokens
+      if (req.method === 'POST' && pathname === '/hunt/exchange') {
+        if (!checkRate('hunt_exchange', ip, 30, 600_000)) {
+          sendJson(res, 429, { error: 'slow' })
+          return true
+        }
+        const bearer = getBearer(req)
+        if (!bearer) {
+          sendJson(res, 401, { error: 'unauthorized' })
+          return true
+        }
+        const rawText = await readBody(req, 2048).catch(() => '')
+        const body = rawText ? JSON.parse(rawText) : {}
+        const pack = body.packId
+          ? tokenPacks.find((item) => item.id === body.packId)
+          : exchange
+        if (!pack) {
+          sendJson(res, 400, { error: 'invalid_pack' })
+          return true
+        }
+        const result = await withTx(async (client) => {
+          const accountId = await resolveSession(client, bearer)
+          if (!accountId) return { status: 401, data: { error: 'unauthorized' } }
+          const curRes = await client.query(
+            'SELECT * FROM account_saves WHERE account_id = $1 AND env = $2 FOR UPDATE',
+            [accountId, env],
+          )
+          const cur = curRes.rows[0]
+          const balance = cur ? Number(cur.balance) || 0 : 10
+          const hunt = readHunt(cur?.hunt)
+          if (balance < pack.cost) {
+            return { status: 400, data: { error: 'insufficient_funds' } }
+          }
+          if (!Number.isSafeInteger(hunt.tokens + pack.tokens)) {
+            return { status: 400, data: { error: 'balance_limit' } }
+          }
+          const nextBalance = balance - pack.cost
+          hunt.tokens += pack.tokens
+          const up = cur
+            ? await client.query(
+                `UPDATE account_saves
+                    SET balance = $3,
+                        hunt = $4::jsonb,
+                        version = version + 1,
+                        updated_at = now()
+                  WHERE account_id = $1 AND env = $2
+                  RETURNING *`,
+                [accountId, env, nextBalance, JSON.stringify(hunt)],
+              )
+            : await client.query(
+                `INSERT INTO account_saves (account_id, env, balance, hunt)
+                 VALUES ($1, $2, $3, $4::jsonb)
+                 RETURNING *`,
+                [accountId, env, nextBalance, JSON.stringify(hunt)],
+              )
+          const save = rowToSave(up.rows[0])
+          return { status: 200, data: { ok: true, save } }
+        })
+        sendJson(res, result.status, result.data)
+        return true
+      }
+
+      // POST /hunt/bat — atomic server-side bat purchase or selection
+      if (req.method === 'POST' && pathname === '/hunt/bat') {
+        if (!checkRate('hunt_bat', ip, 60, 600_000)) {
+          sendJson(res, 429, { error: 'slow' })
+          return true
+        }
+        const bearer = getBearer(req)
+        if (!bearer) {
+          sendJson(res, 401, { error: 'unauthorized' })
+          return true
+        }
+        const rawText = await readBody(req, 2048).catch(() => '')
+        const body = rawText ? JSON.parse(rawText) : {}
+        const bat = bats.find((item) => item.id === body.id)
+        if (!bat) {
+          sendJson(res, 400, { error: 'invalid_bat' })
+          return true
+        }
+        const result = await withTx(async (client) => {
+          const accountId = await resolveSession(client, bearer)
+          if (!accountId) return { status: 401, data: { error: 'unauthorized' } }
+          const curRes = await client.query(
+            'SELECT * FROM account_saves WHERE account_id = $1 AND env = $2 FOR UPDATE',
+            [accountId, env],
+          )
+          const cur = curRes.rows[0]
+          const hunt = readHunt(cur?.hunt)
+          const owned = hunt.owned.includes(bat.id)
+          if (!owned && hunt.tokens < bat.price) {
+            return { status: 400, data: { error: 'insufficient_tokens' } }
+          }
+          const nextHunt = readHunt({
+            tokens: hunt.tokens - (owned ? 0 : bat.price),
+            owned: owned ? hunt.owned : [...hunt.owned, bat.id],
+            bat: bat.id,
+          })
+          const up = cur
+            ? await client.query(
+                `UPDATE account_saves
+                    SET hunt = $3::jsonb,
+                        version = version + 1,
+                        updated_at = now()
+                  WHERE account_id = $1 AND env = $2
+                  RETURNING *`,
+                [accountId, env, JSON.stringify(nextHunt)],
+              )
+            : await client.query(
+                `INSERT INTO account_saves (account_id, env, hunt)
+                 VALUES ($1, $2, $3::jsonb)
+                 RETURNING *`,
+                [accountId, env, JSON.stringify(nextHunt)],
+              )
+          const save = rowToSave(up.rows[0])
+          return { status: 200, data: { ok: true, save } }
+        })
+        sendJson(res, result.status, result.data)
+        return true
+      }
+
+      // POST /hunt/win — server-side round win reward
+      if (req.method === 'POST' && pathname === '/hunt/win') {
+        if (!checkRate('hunt_win', ip, 40, 600_000)) {
+          sendJson(res, 429, { error: 'slow' })
+          return true
+        }
+        const bearer = getBearer(req)
+        if (!bearer) {
+          sendJson(res, 401, { error: 'unauthorized' })
+          return true
+        }
+        const result = await withTx(async (client) => {
+          const accountId = await resolveSession(client, bearer)
+          if (!accountId) return { status: 401, data: { error: 'unauthorized' } }
+          const winKey = `${env}:${accountId}`
+          const now = Date.now()
+          if (now - (lastHuntWin.get(winKey) || 0) < HUNT_WIN_COOLDOWN_MS) {
+            return { status: 429, data: { error: 'cooldown' } }
+          }
+          const curRes = await client.query(
+            'SELECT * FROM account_saves WHERE account_id = $1 AND env = $2 FOR UPDATE',
+            [accountId, env],
+          )
+          const cur = curRes.rows[0]
+          const hunt = readHunt(cur?.hunt)
+          if (!Number.isSafeInteger(hunt.tokens + winTokens)) {
+            return { status: 400, data: { error: 'balance_limit' } }
+          }
+          hunt.tokens += winTokens
+          lastHuntWin.set(winKey, now)
+          const up = cur
+            ? await client.query(
+                `UPDATE account_saves
+                    SET hunt = $3::jsonb,
+                        version = version + 1,
+                        updated_at = now()
+                  WHERE account_id = $1 AND env = $2
+                  RETURNING *`,
+                [accountId, env, JSON.stringify(hunt)],
+              )
+            : await client.query(
+                `INSERT INTO account_saves (account_id, env, hunt)
+                 VALUES ($1, $2, $3::jsonb)
+                 RETURNING *`,
+                [accountId, env, JSON.stringify(hunt)],
+              )
+          const save = rowToSave(up.rows[0])
+          return { status: 200, data: { ok: true, save } }
         })
         sendJson(res, result.status, result.data)
         return true

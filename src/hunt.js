@@ -32,7 +32,7 @@ const scene = new T.Scene()
 scene.matrixAutoUpdate = false
 const camera = new T.PerspectiveCamera(38, 1, 0.18, 95)
 const fx = particles(scene)
-const { copies, updateWater, viewer, highlight, nudge, updateJolts } = buildVilla(scene)
+const { copies, updateWater, viewer, highlight, nudge, updateJolts, cullFloors } = buildVilla(scene)
 const actors = new Map(),
   looks = new Map(),
   pool = []
@@ -52,6 +52,10 @@ const roll = roulette(hud.root, renderer, audio, (id) => ({
 }))
 const { damp, clamp } = T.MathUtils
 const temp = new T.Vector3()
+const tmpPoint = new T.Vector3()
+let pixelBudget = 2450000,
+  perfSamples = 0,
+  perfElapsed = 0
 let state,
   self,
   loopId,
@@ -265,18 +269,18 @@ function animate(p, me, dt, reset, end) {
   if (impact) {
     if (Array.isArray(p.impact) && p.impact.length === 3 && p.impact.every(Number.isFinite)) {
       const [hx, hz, hp] = p.impact
-      const hit = new T.Vector3(hx, elevation(hx, hz) + 0.8, hz)
-      temp.copy(hit).project(camera)
+      tmpPoint.set(hx, elevation(hx, hz) + 0.8, hz)
+      temp.copy(tmpPoint).project(camera)
       if (temp.z < 1 && temp.z > -1) hud.damage((temp.x + 1) * 50, (1 - temp.y) * 50, hp)
-      fx.burst(hit, [0xff2450, 0xffee45, 0xffffff], hp ? 32 : 56, 4.6)
+      fx.burst(tmpPoint, [0xff2450, 0xffee45, 0xffffff], hp ? 32 : 56, 4.6)
     } else {
       const item = nearestTarget(p)
-      const point = a.club.tip.getWorldPosition(new T.Vector3())
+      a.club.tip.getWorldPosition(tmpPoint)
       if (item && inReach(p, item, RANGE)) {
         nudge(item)
-        point.set(item.x, elevation(item.x, item.z) + 0.56, item.z)
+        tmpPoint.set(item.x, elevation(item.x, item.z) + 0.56, item.z)
       }
-      fx.burst(point, [0xffac20, 0xffee89, 0xffffff], 20, 3.95)
+      fx.burst(tmpPoint, [0xffac20, 0xffee89, 0xffffff], 20, 3.95)
     }
     if (p === me) audio.huntCue('wood')
   }
@@ -361,13 +365,15 @@ function render(dt) {
   previousSignals = signals
   const freshNote = state.note && (state.note !== previousNote || state.noteTime > previousNoteTime + 0.01)
   if (freshNote) {
-    if (!['miss', 'dash', 'hurt'].includes(state.note))
+    if (!['miss', 'dash', 'hurt'].includes(state.note)) {
+      tmpPoint.set(pos.x, pos.y + 0.8, pos.z)
       fx.burst(
-        pos.clone().add(new T.Vector3(0, 0.8, 0)),
+        tmpPoint,
         state.note === 'scan' ? [0x42ffdb, 0x32ddff] : [0xff449d, 0xffcc00, 0x94ff27, 0x7482ff],
         state.note === 'found' ? 68 : 24,
         4,
       )
+    }
     ripple = ['miss', 'found', 'hit', 'hurt', 'copy', 'near', 'dash'].includes(state.note)
       ? 0
       : 0.56
@@ -392,7 +398,8 @@ function render(dt) {
   lastRound = state.round
   const pitch = 0.675 + zoom * 0.225
   viewer.copy(pos)
-  if (cameraZ > 0) updateWater(elapsed)
+  cullFloors(cameraZ)
+  if (cameraZ > 8) updateWater(elapsed)
   fx.update(dt)
   const base = elevation(cameraX, cameraZ) + 0.68
   const d = (10.4 + zoom * 4.65) * Math.max(1, (1.52 / camera.aspect) ** 0.58)
@@ -424,7 +431,7 @@ function resize() {
   const { width, height } = viewport()
   camera.aspect = width / height
   camera.updateProjectionMatrix()
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(2450000 / (width * height))))
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2, Math.sqrt(pixelBudget / (width * height))))
   renderer.setSize(width, height, false)
 }
 addEventListener('resize', resize)
@@ -436,6 +443,17 @@ function loop(now) {
     clock.value = elapsed += dt
     simulate(dt)
     render(dt)
+    // Adaptively step down resolution on weak hardware after sustained slow frames.
+    if (dt > 0 && elapsed > 2) {
+      perfElapsed += dt
+      if (++perfSamples === 80) {
+        if (perfElapsed > 2.45 && canvas.width * canvas.height > 620000) {
+          pixelBudget = Math.max(580000, Math.floor(canvas.width * canvas.height * 0.72))
+          resize()
+        }
+        perfSamples = perfElapsed = 0
+      }
+    }
   }
   loopId = requestAnimationFrame(loop)
 }
@@ -473,8 +491,9 @@ export async function setPlaying(active) {
     document.querySelector('#messages').replaceChildren()
     return true
   }
-  reward = roundRewards(shop.winHunt)
+  reward = roundRewards((r) => store.claimWin(r))
   input.configure('jump')
+  perfSamples = perfElapsed = 0
   resize()
   // The welcome packet negotiates relay support without a separate HTTP probe.
   const connected = await connectLake(handlers, { silent: true })

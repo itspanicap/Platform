@@ -77,6 +77,7 @@ export function huntHud(action) {
     }
   }
   const plan = minimap(map)
+  let lastSignalDeg = -1
   function button(el, label, cls, cool, blocked) {
     el.firstChild.className = cls
     text(el.children[1], t(label))
@@ -122,8 +123,12 @@ export function huntHud(action) {
     })
     if (!wait) plan.draw(me, s.scan, tick, pins)
     signal.hidden = !hide || s.phase !== 'seek' || s.silence == null
-    signal.disabled = !!pins.length
-    signal.style.setProperty('--remaining', (s.silence ?? 0) * 6 + 'deg')
+    signal.disabled = s.signalling != null ? !!s.signalling : !!pins.length
+    const signalDeg = Math.round((s.silence ?? 0) * 6)
+    if (signalDeg !== lastSignalDeg) {
+      lastSignalDeg = signalDeg
+      signal.style.setProperty('--remaining', signalDeg + 'deg')
+    }
 
     button(use, hide ? 'Копировать' : 'Удар', hide ? 'wand' : 'club', s.cool, wait || end)
     button(power, hide ? 'Рывок' : 'Радар', hide ? 'dash' : 'radar', s.power, wait || end)

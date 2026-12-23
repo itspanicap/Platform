@@ -137,7 +137,7 @@ export async function onlineLabels() {
     showUpdateBanner()
   }
   const label = count => number(count) + ' ' + t('онлайн')
-  return [label(data.lake ?? data.online ?? 0), label(data.hunt ?? 0)]
+  return [label(data.lake ?? data.online ?? 0), label(data.hunt ?? 0), label(data.treats ?? 0)]
 }
 
 let socket = null
@@ -329,7 +329,7 @@ export function connectLake(handlers, { silent = false } = {}) {
       if (socket !== ws) return
       sendJson({
         type: 'hello',
-        game: handlers.hunt ? 'hunt' : 'lake',
+        game: handlers.game || (handlers.hunt ? 'hunt' : 'lake'),
         name: currentPlayerName(),
         token: verifiedToken(),
         auth: sessionToken,

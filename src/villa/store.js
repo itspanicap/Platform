@@ -206,7 +206,7 @@ export function createBatStore(root, renderer) {
   let loaded = false
   let activeModal = null // null | 'bats' | 'tokens'
   let adTimer = null
-  let hooks = { openAd: null, openExchange: null, closeChat: null }
+  let hooks = { openAd: null, openExchange: null, selectBat: null, claimWin: null, closeChat: null }
 
   function syncCanvasLock() {
     const anyOpen = activeModal !== null
@@ -408,7 +408,8 @@ export function createBatStore(root, renderer) {
         openTokens()
         return
       }
-      shop.selectBat(id)
+      if (hooks.selectBat) hooks.selectBat(id)
+      else shop.selectBat(id)
     }
   }
 
@@ -439,6 +440,13 @@ export function createBatStore(root, renderer) {
     },
     bind(nextHooks) {
       hooks = { ...hooks, ...nextHooks }
+    },
+    claimWin(round) {
+      if (hooks.claimWin) {
+        hooks.claimWin(round)
+        return true
+      }
+      return shop.winHunt()
     },
   }
 }
