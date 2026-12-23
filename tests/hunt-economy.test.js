@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { bats, exchange, readHunt, winTokens } from '../server/hunt-economy.js'
+import { bats, exchange, readHunt, tokenPacks, winTokens } from '../server/hunt-economy.js'
 import { sanitizeSave } from '../server/auth.js'
 import { roundRewards } from '../src/villa/match.js'
 import { createWardrobe } from '../src/wardrobe.js'
@@ -57,6 +57,19 @@ test('exchange updates both balances in one save and rejects insufficient funds'
   assert.equal(saves.length, 1)
   assert.equal(saves[0].balance, 0)
   assert.equal(saves[0].hunt.tokens, exchange.tokens)
+})
+
+test('token packs exchange Meow Coins for the configured token amounts', () => {
+  const totalCost = tokenPacks.reduce((sum, p) => sum + p.cost, 0)
+  const totalTokens = tokenPacks.reduce((sum, p) => sum + p.tokens, 0)
+  const shop = createWardrobe({ balance: totalCost }, () => {})
+  assert.equal(shop.exchangeMeow('missing'), false)
+  for (const pack of tokenPacks) {
+    assert.equal(shop.exchangeMeow(pack.id), true)
+  }
+  assert.equal(shop.balance, 0)
+  assert.equal(shop.hunt.tokens, totalTokens)
+  assert.equal(shop.exchangeMeow(tokenPacks[0].id), false)
 })
 
 test('invalid tokens, unknown purchases and locked selections are discarded', () => {

@@ -1,4 +1,4 @@
-#game.huntRolling #huntHud > :not(.huntRoll) {
+#game.huntRolling #huntHud > :not(.huntRoll, .huntBlur) {
   display: none;
 }
 #game #huntHud .huntRoll {

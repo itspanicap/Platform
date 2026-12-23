@@ -135,7 +135,8 @@ export function setupSocial(account, avatar, refresh, updateSearch) {
     if (id) open(id)
   })
 
-  let signature = ''
+  let signature = '',
+    roomLoaded = false
   async function loadRoom() {
     const current = ++generation
     try {
@@ -165,23 +166,36 @@ export function setupSocial(account, avatar, refresh, updateSearch) {
           self: true,
         })
       const next = JSON.stringify(roster)
-      if (signature === next) return
+      if (roomLoaded && signature === next) return
+      const entering = !roomLoaded
+      roomLoaded = true
       signature = next
-      const entering = !list.children.length
-      list.textContent = roster.length ? '' : t('Здесь пока только вы')
-      for (const u of roster) {
+      list.classList.remove('loading')
+      list.replaceChildren()
+      if (!roster.length) {
+        const empty = document.createElement('p')
+        empty.className = 'roomEmpty' + (entering ? ' roomEnter' : '')
+        empty.textContent = t('Здесь пока только вы')
+        list.append(empty)
+        return
+      }
+      roster.forEach((u, index) => {
         const row = document.createElement('div'),
           card = document.createElement('button')
         const name = document.createElement('span')
         name.textContent = u.nickname
-        card.append(avatar(u.id, u.avatarAt), name)
+        const av = avatar(u.id, u.avatarAt)
+        const avImg = av.querySelector('img')
+        if (avImg) {
+          avImg.classList.add('fadeImg')
+          if (avImg.complete && avImg.naturalWidth) avImg.classList.add('ready')
+          else avImg.addEventListener('load', () => avImg.classList.add('ready'), { once: true })
+        }
+        card.append(av, name)
         card.onclick = () => open(u.id)
         if (entering) {
           row.className = 'roomEnter'
-          row.style.setProperty(
-            '--delay',
-            Math.min(list.children.length, 6) * 12 + 'ms',
-          )
+          row.style.setProperty('--delay', Math.min(index, 8) * 38 + 'ms')
         }
         row.append(card)
         if (u.self) {
@@ -191,11 +205,18 @@ export function setupSocial(account, avatar, refresh, updateSearch) {
           row.classList.add('self')
         } else row.append(action(u))
         list.append(row)
-      }
+      })
     } catch {
       if (current === generation) {
         signature = ''
-        if (!list.children.length) list.textContent = t('Не удалось загрузить')
+        if (!roomLoaded) {
+          list.classList.remove('loading')
+          list.replaceChildren()
+          const err = document.createElement('p')
+          err.className = 'roomEmpty roomEnter'
+          err.textContent = t('Не удалось загрузить')
+          list.append(err)
+        }
       }
     }
   }
@@ -204,16 +225,22 @@ export function setupSocial(account, avatar, refresh, updateSearch) {
     clearInterval(timer)
     generation++
     panel.hidden = !visible
-    if (!visible) return
+    if (!visible) {
+      roomLoaded = false
+      signature = ''
+      return
+    }
+    roomLoaded = false
     signature = ''
-    const names = currentRoomNames()
-    list.textContent = names.length ? '' : '…'
-    for (const name of names) {
-      const row = document.createElement('div')
-      const label = document.createElement('span')
-      label.textContent = name
-      row.append(label)
-      list.append(row)
+    list.classList.add('loading')
+    list.replaceChildren()
+    const count = Math.max(1, Math.min(5, currentRoomNames().length || 2))
+    for (let i = 0; i < count; i++) {
+      const skel = document.createElement('div')
+      skel.className = 'roomSkeleton'
+      skel.style.setProperty('--delay', i * 55 + 'ms')
+      skel.innerHTML = '<i></i><span></span><b></b>'
+      list.append(skel)
     }
     reset()
     loadRoom()

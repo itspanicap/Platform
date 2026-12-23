@@ -24,13 +24,14 @@ export function huntHud(action) {
   root.id = 'huntHud'
   root.hidden = true
   root.innerHTML = `
+    <div class="huntBlur" aria-hidden="true"></div>
     <div class="huntBar">
       <i></i><strong></strong><time></time><i class="parcel"></i><b></b>
     </div>
     <button type="button" class="huntMap"><canvas></canvas><span></span></button>
     <div class="huntPrompt"></div>
-    <div class="huntResult" role="status" hidden>
-      <strong></strong>
+    <div class="huntResult" role="status">
+      <div class="huntWinnerBar"><strong></strong></div>
       <b hidden><i class="huntToken" aria-hidden="true"></i><span></span></b>
       <span></span><time></time>
     </div>
@@ -41,14 +42,15 @@ export function huntHud(action) {
     <div class="huntWait" hidden><span></span><strong></strong></div>
     <button hidden class="huntSignal" aria-keyshortcuts="F"></button>`
   document.querySelector('#hud').append(root)
-  const [bar, map, hint, result, buttons, countdown, signal] = root.children
+  const [, bar, map, hint, result, buttons, countdown, signal] = root.children
   const [icon, role, timer, , count] = bar.children
-  const [winner, prize, nextRound, remaining] = result.children
+  const [winnerBar, prize, nextRound, remaining] = result.children
+  const winner = winnerBar.firstChild
   const motion = matchMedia('(prefers-reduced-motion: no-preference)')
   const hearts = document.createElement('span')
   hearts.className = 'huntHearts'
   root.append(hearts)
-  const marks = Array.from({ length: 7 }, () => {
+  const marks = Array.from({ length: 8 }, () => {
     const el = document.createElement('div')
     el.className = 'signalMark'
     el.setAttribute('aria-label', t('Сигнал'))
@@ -144,10 +146,11 @@ export function huntHud(action) {
       s.time < s.seekDuration - 7
     bar.hidden = end
     if (end) hint.hidden = true
-    result.hidden = !end
-    result.classList.toggle('hunters', s.phase === 'hunters')
-    result.classList.toggle('props', s.phase === 'props')
+    result.classList.toggle('visible', end)
+    result.setAttribute('aria-hidden', String(!end))
     if (end) {
+      result.classList.toggle('hunters', s.phase === 'hunters')
+      result.classList.toggle('props', s.phase === 'props')
       text(
         winner,
         t(s.phase === 'hunters' ? 'Охотники победили!' : 'Предметы победили!'),
@@ -166,6 +169,10 @@ export function huntHud(action) {
       }
     }
   }
+  function resetResult() {
+    result.classList.remove('visible', 'hunters', 'props')
+    result.setAttribute('aria-hidden', 'true')
+  }
   function damage(x, y, hp) {
     const label = document.createElement('div')
     label.className = 'huntDamage'
@@ -176,5 +183,5 @@ export function huntHud(action) {
     root.append(label)
     setTimeout(() => label.remove(), 800)
   }
-  return { root, update, damage, toggleMap: () => map.click(), collapseMap: plan.collapse }
+  return { root, update, damage, resetResult, toggleMap: () => map.click(), collapseMap: plan.collapse }
 }

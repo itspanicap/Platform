@@ -2741,8 +2741,7 @@ nav,
   color: #bbbcc4;
   font-weight: 700;
 }
-#soloHunt { margin-top: .55em; }
-#soloHunt, #retryLink {
+#retryLink {
   border: 0;
   cursor: pointer;
   font: inherit;
@@ -2896,12 +2895,57 @@ nav,
 }
 #roomPanel h2 { font-size: 1.18em; margin: 0 0 .55em .45em; }
 #profile.closing #roomPanel { animation: panelOut .22s both; }
-.roomEnter { animation: roomIn .4s var(--ease) var(--delay) backwards; }
+.roomEnter { animation: roomIn .42s var(--ease) var(--delay, 0ms) backwards; }
 @keyframes roomIn {
-  from { opacity: 0; transform: translateX(1.8em) scale(.96); }
+  from { opacity: 0; transform: translateY(.55em) scale(.96); }
+}
+.roomSkeleton {
+  display: grid;
+  grid-template-columns: 1.96em minmax(0,1fr) 5.2em;
+  height: 2.66em;
+  align-items: center;
+  padding: 0 .48em;
+  gap: .65em;
+  margin-bottom: .34em;
+  background: #212124cc;
+  border-radius: 1.45em;
+  animation: roomIn .32s var(--ease) var(--delay, 0ms) backwards;
+}
+.roomSkeleton i,
+.roomSkeleton span,
+.roomSkeleton b {
+  display: block;
+  border-radius: 999px;
+  background: linear-gradient(105deg, #2d2d35 30%, #444452 50%, #2d2d35 70%) 100% 0 / 300% 100%;
+  animation: linkShine 1.35s ease-in-out infinite;
+}
+.roomSkeleton i {
+  width: 1.96em;
+  height: 1.96em;
+  border-radius: 50%;
+}
+.roomSkeleton span {
+  height: .82em;
+  width: 72%;
+}
+.roomSkeleton b {
+  height: 1.55em;
+  width: 100%;
+}
+.roomEmpty {
+  margin: .7em .5em;
+  font-size: .88em;
+  color: #9e9eac;
+}
+#roomList .friend-avatar img.fadeImg {
+  opacity: 0;
+  transition: opacity .24s ease;
+}
+#roomList .friend-avatar img.fadeImg.ready {
+  opacity: 1;
 }
 @media (prefers-reduced-motion: reduce) {
-  .roomEnter, #roomPanel { animation: none; }
+  .roomEnter, #roomPanel, .roomSkeleton, .roomSkeleton * { animation: none !important; transition: none !important; }
 }
 #roomList {
   height: 14.7em;

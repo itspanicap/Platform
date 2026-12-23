@@ -493,7 +493,6 @@ function render(dt = 0) {
 }
 
 let prev = performance.now()
-let pausedModal = false
 let loopId
 
 export function refreshSound() {
@@ -502,12 +501,9 @@ export function refreshSound() {
 
 export function confirmExit() {
   canvas.dispatchEvent(new Event('suspendinput'))
-  pausedModal = true
-  sdk.pause(true)
 }
 
 export function reconnect() {
-  pausedModal = false
   if (running) {
     sdk.pause(false)
     peers.reconnect()
@@ -519,11 +515,6 @@ function loop(now) {
   const dt = Math.max(0, Math.min(0.06, (now - prev) * 0.001))
   prev = now
   if (!document.hidden && !sdk.suspended) {
-    if (pausedModal) {
-      render()
-      loopId = requestAnimationFrame(loop)
-      return
-    }
     frame(dt)
   }
   loopId = requestAnimationFrame(loop)
@@ -546,7 +537,6 @@ function resetWorld() {
 resetWorld()
 
 export function setPlaying(active, { silentConnect = false } = {}) {
-  pausedModal = false
   canvas.dispatchEvent(new Event('suspendinput'))
   audio.restorePreference()
   sdk.pause(!active)

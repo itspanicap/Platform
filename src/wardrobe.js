@@ -1,4 +1,4 @@
-import { bats, exchange, readHunt, winTokens } from '../server/hunt-economy.js'
+import { bats, exchange, readHunt, tokenPacks, winTokens } from '../server/hunt-economy.js'
 import { local as localStorage } from './storage.js'
 export const faceSlots = ['eyeStyle', 'brows', 'mark', 'moustache', 'beard']
 
@@ -246,10 +246,11 @@ export function createWardrobe(saved, persist, now = Date.now) {
       update(true)
       return true
     },
-    exchangeMeow() {
-      if (balance < exchange.cost || !Number.isSafeInteger(hunt.tokens + exchange.tokens)) return false
-      balance -= exchange.cost
-      hunt = { ...hunt, tokens: hunt.tokens + exchange.tokens }
+    exchangeMeow(packId) {
+      const pack = packId ? tokenPacks.find((item) => item.id === packId) : exchange
+      if (!pack || balance < pack.cost || !Number.isSafeInteger(hunt.tokens + pack.tokens)) return false
+      balance -= pack.cost
+      hunt = { ...hunt, tokens: hunt.tokens + pack.tokens }
       update(true)
       return true
     },

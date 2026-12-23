@@ -93,8 +93,6 @@ export function createAccountClient({ applySave, collectLocalSave }) {
   let pendingSave
   let revision = 0
   let lastSaveSig = ''
-  const offlineKey = SESSION_KEY + '-offline-hunt'
-  let lastHunt = shop.hunt
   let googleTokenClient = null
   let googlePending = null
 
@@ -268,18 +266,7 @@ export function createAccountClient({ applySave, collectLocalSave }) {
       if (state.token) {
         try {
           const me = await reqJson('auth/me', { token: state.token })
-          // A returning guest can play with bots before the server is available.
-          // Only replay those changes onto the same account and unchanged save.
-          let offline
-          try {
-            offline = JSON.parse(localStorage.getItem(offlineKey))
-          } catch { /* Storage may be unavailable. */ }
-          const resume = offline?.id === me.account.id &&
-            JSON.stringify(offline.base) === JSON.stringify(me.save.hunt)
-          if (resume) me.save.hunt = shop.hunt
           applyCloudPayload(me, { forceReplace: true })
-          if (resume) await pushSaveNow()
-          if (offline && state.syncState === 'saved') localStorage.removeItem(offlineKey)
         } catch (err) {
           if (err.status === 401) {
             state.token = ''
@@ -516,15 +503,7 @@ export function createAccountClient({ applySave, collectLocalSave }) {
   }
 
   // Auto-sync wardrobe changes to PostgreSQL
-  shop.onPersist(({ hunt }) => {
-    if (hunt !== lastHunt && !suppressSave && !state.dbReady && state.token) {
-      try {
-        const id = readStoredSession()?.accountId
-        if (id && !localStorage.getItem(offlineKey))
-          localStorage.setItem(offlineKey, JSON.stringify({ id, base: lastHunt }))
-      } catch { /* Keep the in-memory game available. */ }
-    }
-    lastHunt = hunt
+  shop.onPersist(() => {
     scheduleSave(550)
   })
 

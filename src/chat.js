@@ -176,7 +176,7 @@ export function initChat() {
     true,
   )
   document.addEventListener('keydown', (e) => {
-    if ($('#game').classList.contains('solo') || e.isComposing || e.repeat || $('#game').closest('[hidden],[inert]'))
+    if (e.isComposing || e.repeat || $('#game').closest('[hidden],[inert]'))
       return
     if (e.key === 'Escape' && !panel.hidden) {
       e.preventDefault()

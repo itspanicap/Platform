@@ -36,7 +36,7 @@
   .huntSignal {
     position:absolute;
     left:calc(var(--left) + 1.3em);
-    top: max(39%, calc(var(--top) + 12.15em));
+    top: max(43%, calc(var(--top) + 14.2em));
     width:4.25em;
     aspect-ratio:1;
     padding:.24em;
@@ -186,62 +186,135 @@
   .notice {
     color: #ffe651;
   }
+  .huntBlur {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: rgba(12, 8, 28, 0.42);
+    backdrop-filter: blur(min(1.2cqw, 14px));
+    -webkit-backdrop-filter: blur(min(1.2cqw, 14px));
+    opacity: 0;
+    visibility: hidden;
+    transition:
+      opacity 0.28s ease,
+      visibility 0s linear 0.28s;
+  }
   .huntResult {
-    top: 24%;
+    top: 23%;
     flex-direction: column;
-    gap: 0.42em;
+    gap: 0.45em;
     pointer-events: none;
     text-align: center;
-    animation: huntResultIn 0.48s cubic-bezier(0.2, 1.25, 0.35, 1) both;
-    &::before {
-      content: '';
-      position: absolute;
-      inset: -1.4em -4em;
-      border-radius: 50%;
-      background: radial-gradient(ellipse, #ffe14d44, transparent 70%);
-      z-index: -1;
-      pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(0.55em) scale(0.9);
+    transition:
+      opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+      transform 0.38s cubic-bezier(0.22, 1.18, 0.36, 1),
+      visibility 0s linear 0.34s;
+    &.visible {
+      opacity: 1;
+      visibility: visible;
+      transform: translateY(0) scale(1);
+      transition:
+        opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.42s cubic-bezier(0.2, 1.22, 0.35, 1),
+        visibility 0s linear 0s;
     }
-    &.props::before {
-      background: radial-gradient(ellipse, #7dff5a44, transparent 70%);
+    .huntWinnerBar {
+      padding: 0.55em 5.2em 0.6em;
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(0, 0, 0, 0.62) 22%,
+        rgba(0, 0, 0, 0.62) 78%,
+        transparent 100%
+      );
+      border: none;
+      box-shadow: none;
     }
     strong {
-      font-size: 2.85em;
+      display: block;
+      font-size: 2.9em;
       font-weight: 1000;
-      line-height: 1.05;
+      line-height: 1.08;
       letter-spacing: 0.03em;
-      color: #ffe14d;
-      filter: drop-shadow(0 0.08em 0.35em #ffcb2e66);
-      animation: huntResultGlow 1.6s ease-in-out infinite alternate;
+      color: #ff4454;
+      -webkit-text-stroke: 0;
+      text-shadow:
+        0.115em 0em #121020,
+        0.106em 0.044em #121020,
+        0.081em 0.081em #121020,
+        0.044em 0.106em #121020,
+        0em 0.115em #121020,
+        -0.044em 0.106em #121020,
+        -0.081em 0.081em #121020,
+        -0.106em 0.044em #121020,
+        -0.115em 0em #121020,
+        -0.106em -0.044em #121020,
+        -0.081em -0.081em #121020,
+        -0.044em -0.106em #121020,
+        0em -0.115em #121020,
+        0.044em -0.106em #121020,
+        0.081em -0.081em #121020,
+        0.106em -0.044em #121020;
+    }
+    &.hunters strong {
+      color: #ff4454;
     }
     &.props strong {
-      color: #8aff59;
-      filter: drop-shadow(0 0.08em 0.35em #5cff3666);
+      color: #62ff54;
     }
     b {
       display: flex;
       align-items: center;
       gap: 0.2em;
-      font-size: 1.45em;
+      font-size: 1.55em;
       font-weight: 1000;
       color: #74fff3;
+      -webkit-text-stroke: 0;
+      text-shadow:
+        0.115em 0em #121020,
+        0.1em 0.058em #121020,
+        0.058em 0.1em #121020,
+        0em 0.115em #121020,
+        -0.058em 0.1em #121020,
+        -0.1em 0.058em #121020,
+        -0.115em 0em #121020,
+        -0.1em -0.058em #121020,
+        -0.058em -0.1em #121020,
+        0em -0.115em #121020,
+        0.058em -0.1em #121020,
+        0.1em -0.058em #121020;
     }
     > span {
-      margin-top: 0.7em;
+      margin-top: 0.55em;
       font-size: 1.32em;
       letter-spacing: 0.035em;
+      -webkit-text-stroke: 0;
+      text-shadow:
+        0.115em 0em #121020,
+        0.1em 0.058em #121020,
+        0.058em 0.1em #121020,
+        0em 0.115em #121020,
+        -0.058em 0.1em #121020,
+        -0.1em 0.058em #121020,
+        -0.115em 0em #121020,
+        -0.1em -0.058em #121020,
+        -0.058em -0.1em #121020,
+        0em -0.115em #121020,
+        0.058em -0.1em #121020,
+        0.1em -0.058em #121020;
     }
     time {
       font-size: 4.3em;
       font-variant-numeric: tabular-nums;
       line-height: 1;
       color: #ffda40;
-      filter: drop-shadow(0 0.06em #120e24);
     }
     @media (prefers-reduced-motion: reduce) {
-      &,
-      strong {
-        animation: none;
+      & {
+        transition: none;
       }
     }
   }
@@ -318,9 +391,6 @@
     --b: #ff8115;
     --c: #da4810;
   }
-}
-#game.solo #chatToggle {
-  display: none;
 }
 @media (hover: none), (pointer: coarse) {
   #game #huntHud .huntActions {
@@ -430,12 +500,16 @@
 }
 
 #game.huntWaiting {
-  #world {
-    filter: blur(min(1.2cqw, 14px)) brightness(0.52);
+  #huntHud .huntBlur {
+    opacity: 1;
+    visibility: visible;
+    transition:
+      opacity 0.28s ease,
+      visibility 0s linear 0s;
   }
   #stick,
   #jump,
-  #huntHud > :not(.huntWait, .huntRoll, .huntWallet, .huntBalance) {
+  #huntHud > :not(.huntBlur, .huntWait, .huntRoll, .huntWallet, .huntBalance, .huntModal) {
     display: none;
   }
 }
@@ -518,10 +592,10 @@
 }
 #game #huntHud:has(.huntMap[aria-expanded='true']) .huntHearts {
   right:calc(var(--right) + 33cqh + 1em);
-  top:calc(var(--top) + 3.8em);
 }
 @media(prefers-reduced-motion:no-preference){
   #game #huntHud .huntHearts {
+    transition: right 0.24s cubic-bezier(0.22, 1, 0.36, 1);
     &::before,&::after {animation:heartBeat 2.2s ease-in-out infinite}
     &::after {animation-delay:.14s}
     &.hurt::before {animation-duration:.85s}

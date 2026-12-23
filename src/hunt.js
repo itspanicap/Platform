@@ -13,7 +13,7 @@ import { playerShadow, moveShadow } from './spring.js'
 
 import { buildVilla, propShadow } from './villa/scene.js'
 import { huntHud } from './villa/hud.js'
-import { huntMatch, roundRewards, STEP, RANGE } from './villa/match.js'
+import { roundRewards, RANGE } from './villa/match.js'
 import { clientRoom } from './villa/room.js'
 import { disguiseExit, hunterRise, respawnTime } from './villa/transform.js'
 import { equip, particles } from './villa/club.js'
@@ -54,13 +54,11 @@ const { damp, clamp } = T.MathUtils
 const temp = new T.Vector3()
 let state,
   self,
-  local,
   loopId,
   running = false,
   session = 0,
   last,
-  elapsed,
-  accumulated
+  elapsed
 let cameraX, cameraZ, zoom, targetZoom, lastRound, previousNote, previousPhase
 const actions = []
 
@@ -78,7 +76,7 @@ const pulse = ring(0x64ffe6, 1, 0.055)
 let ripple = 0,
   previousSignals = 0
 function action(key) {
-  if (!running || game.inert || sdk.suspended || !state) return
+  if (!running || game.inert || store.isOpen || sdk.suspended || !state) return
   if (game.classList.contains('huntWaiting')) return
   if (!actions.includes(key)) actions.push(key)
   sdk.playing()
@@ -90,6 +88,7 @@ addEventListener('keydown', (e) => {
     !game.classList.contains('huntWaiting') &&
     running &&
     !game.inert &&
+    !store.isOpen &&
     !sdk.suspended
   )
     hud.toggleMap()
@@ -329,16 +328,7 @@ function simulate(dt) {
   const packet = { x, z, jump, action: actions.shift() ?? null }
   if (room) {
     state = room.update(dt, packet) || state
-    return
   }
-  local.input(self, packet)
-  accumulated += dt
-  while (accumulated >= STEP) {
-    local.step()
-    accumulated -= STEP
-  }
-  local.frame(self, dt)
-  state = local.state(self)
 }
 function render(dt) {
   const me = state?.actors.find((a) => a.id === self)
@@ -407,7 +397,8 @@ function render(dt) {
   camera.position.set(cameraX, base + d * Math.sin(pitch), cameraZ + d * Math.cos(pitch))
   camera.lookAt(cameraX, base, cameraZ)
   renderer.render(scene, camera)
-  const beacons = state.signals.map((pin) => {
+  const pins = state.scan ? [...state.signals, state.scan] : state.signals
+  const beacons = pins.map((pin) => {
     temp.set(pin.x, elevation(pin.x, pin.z) + 2.18, pin.z).project(camera)
     const sign = temp.z > 1 ? -1 : 1
     const x = temp.x * sign,
@@ -446,16 +437,14 @@ function loop(now) {
   }
   loopId = requestAnimationFrame(loop)
 }
-document.addEventListener('visibilitychange', () => room?.away(document.hidden || game.inert))
+document.addEventListener('visibilitychange', () => room?.away(document.hidden))
 export function refreshSound() {
   audio.restorePreference()
 }
 export function confirmExit() {
   canvas.dispatchEvent(new Event('suspendinput'))
-  room?.away(true)
-  sdk.pause(true)
 }
-export async function setPlaying(active, { solo = false } = {}) {
+export async function setPlaying(active) {
   canvas.dispatchEvent(new Event('suspendinput'))
   refreshSound()
   sdk.pause(!active)
@@ -466,16 +455,17 @@ export async function setPlaying(active, { solo = false } = {}) {
   const ticket = ++session
   running = active
   if (!active) {
+    store.closeAll?.()
+    hud.resetResult?.()
     game.classList.remove('huntWaiting', 'huntRolling')
     roll({}, self, 0)
     cancelAnimationFrame(loopId)
     audio.stopAll()
-    if (!local) disconnectLake()
+    disconnectLake()
     for (const id of actors.keys()) release(id)
-    room = local = state = null
+    room = state = null
     hud.collapseMap()
     hud.root.hidden = true
-    game.classList.remove('solo')
     speech.hidden = true
     speech.replaceChildren()
     document.querySelector('#messages').replaceChildren()
@@ -484,24 +474,20 @@ export async function setPlaying(active, { solo = false } = {}) {
   reward = roundRewards(shop.winHunt)
   input.configure('jump')
   resize()
-  if (!solo) {
-    // The welcome packet negotiates relay support without a separate HTTP probe.
-    const connected = await connectLake(handlers, { silent: true })
-    if (ticket !== session || !connected) return false
-    if (!room) disconnectLake()
-  }
-  if (!room) {
-    self = 1
-    local = huntMatch({ frameDriven: true })
-    local.add(self)
-    state = local.state(self)
-    game.classList.add('solo')
+  // The welcome packet negotiates relay support without a separate HTTP probe.
+  const connected = await connectLake(handlers, { silent: true })
+  if (ticket !== session || !connected || !room) {
+    if (ticket === session) {
+      running = false
+      disconnectLake()
+    }
+    return false
   }
   lastRound = previousPhase = previousNote = null
   actions.length = 0
   presses.clear()
   zoom = targetZoom = 1
-  elapsed = accumulated = ripple = previousSignals = 0
+  elapsed = ripple = previousSignals = 0
   hud.root.hidden = false
   render(0)
   sdk.ready()

@@ -21,6 +21,7 @@ export function roulette(root, renderer, audio, profile) {
   panel.innerHTML = `<strong role="status"></strong><div class="rollRail"><div class="rollStrip"></div></div>`
   root.append(panel)
   const title = panel.firstChild,
+    rail = panel.querySelector('.rollRail'),
     strip = panel.querySelector('.rollStrip')
   const cache = new Map()
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
@@ -85,9 +86,10 @@ export function roulette(root, renderer, audio, profile) {
       build(state.draw, self)
       signature = key
     }
-    const fade=Math.max(0,Math.min(1,age/.32,(DRAW-age)/.35))
-    panel.style.opacity=String(fade)
-    panel.style.transform='scale('+(.92+.08*fade)+')'
+    const fade = Math.max(0, Math.min(1, age / 0.32, (DRAW - age) / 0.35))
+    panel.style.opacity = String(fade)
+    rail.style.transform = 'scale(' + (0.94 + 0.06 * fade) + ')'
+    title.style.transform = 'scale(' + (0.94 + 0.06 * fade) + ')'
     const progress = Math.min(1, age / (DRAW - REVEAL))
     const offset = reduced.matches ? 0 : 17.4 * (1 - progress) ** 2.4
     strip.style.transform = 'translate3d(' + offset * 100 + '%,0,0)'

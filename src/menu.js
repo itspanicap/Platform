@@ -94,18 +94,16 @@ document.addEventListener('dragstart', (e) => {
 $('#mute').innerHTML = icon('sound') + icon('mute')
 const games = [['Lake Park', 'lake.png'], ['Prop Hunt', 'hunt-simple.webp']]
 const inVilla = () => new URLSearchParams(location.search).get('game') === 'hunt'
-const practice = () => inVilla() && new URLSearchParams(location.search).has('solo')
 function startGame() {
   if (moduleGame.store) {
+    moduleGame.store.bind({
+      openAd: () => showPanel('huntReward'),
+      closeChat,
+    })
     moduleGame.store.update()
-    moduleGame.store.wallet.onclick = () => {
-      closeChat()
-      showPanel('bats')
-    }
   }
   return moduleGame.setPlaying(true, {
     silentConnect: true,
-    solo: connection !== 'ready' || practice(),
   })
 }
 const liked = new Set(JSON.parse(localStorage.getItem('deck-stars') || '[]'))
@@ -125,7 +123,7 @@ function refreshOnlineCounts() {
   const badges = grid.querySelectorAll('article small')
   if (!badges.length) return
   onlineLabels()
-    .catch(() => [t('Нет связи'), t('С ботами')])
+    .catch(() => [t('Нет связи'), t('Нет связи')])
     .then((labels) => {
       for (const el of badges) el.textContent = labels[el.closest('article').dataset.idx]
     })
@@ -260,15 +258,14 @@ const delay = (ms) => new Promise((r) => setTimeout(r, ms))
 let route = '',
   moduleGame,
   transition = 0
-function go(next, hunt = false, solo = false) {
+function go(next, hunt = false) {
   if (next === route) return
   const url = new URL(location.href)
   url.searchParams.delete('v')
+  url.searchParams.delete('solo')
   if (next !== 'play') url.searchParams.delete('room')
   if (hunt) url.searchParams.set('game', 'hunt')
   else url.searchParams.delete('game')
-  if (solo) url.searchParams.set('solo', '1')
-  else url.searchParams.delete('solo')
   history.pushState(
     { from: route },
     '',
@@ -331,7 +328,7 @@ async function navigate(next) {
     document.body.classList.add('loading')
     lobby.inert = game.inert = true
     // A direct #play URL starts before the first account session exists.
-    const syncBeforePlay = next !== 'play' || practice() ? null
+    const syncBeforePlay = next !== 'play' ? null
       : connection === 'pending' ? initialLink.then(() => connection === 'ready')
       : account.refreshSave({ force: true })
     await delay(380)
@@ -343,7 +340,7 @@ async function navigate(next) {
           syncBeforePlay,
         ])
         if (ticket !== transition) return
-        if (!inVilla() && previous !== 'play' &&
+        if (previous !== 'play' &&
             (synced === false || connection === 'lost')) {
           route = previous
           history.replaceState(null, '', location.pathname + location.search + (previous ? '#' + previous : ''))
@@ -433,6 +430,7 @@ addEventListener('keydown', (e) => {
     if (accountStandalone) closeProfile()
     else expandAccount(false)
   } else if (!$('#profile').hidden && $('#disconnected').hidden) closeProfile()
+  else if (route === 'play' && moduleGame?.store?.handleEscape?.()) return
   else if (shop.fitting) shop.cancel()
   else if (route === 'wardrobe') back()
 })
@@ -1065,34 +1063,29 @@ function showPanel(mode, switching = false) {
   const prefs = settings || accountDirect
   prefsEl.hidden = !prefs
   const exit = mode === 'exit'
-  const bats = mode === 'bats'
   huntAd = mode === 'huntReward'
   const reward = mode === 'reward' || huntAd
   $('#reward').classList.toggle('huntPrize', huntAd)
-  const store = $('#batStore')
-  if (store) store.hidden = !bats
   const disconnected = mode === 'disconnected'
   $('#pauseSettings').hidden = !exit
-  social.room(exit && !game.classList.contains('solo'))
+  social.room(exit)
   $('#leave').hidden = !exit
   $('#disconnected').hidden = !disconnected
   $('#reward').hidden = !reward
-  $('#profile dialog > form').hidden = exit || reward || prefs || disconnected || bats
+  $('#profile dialog > form').hidden = exit || reward || prefs || disconnected
   $('#profile dialog').setAttribute(
     'aria-label',
     accountDirect
       ? t('Аккаунт')
       : settings
         ? t('Настройки')
-        : bats
-          ? t('Магазин бит')
-          : reward
-            ? t(huntAd ? 'Жетоны за рекламу' : 'Meow Coins за рекламу')
-            : exit
-              ? t('Выйти из игры?')
-              : disconnected
-                ? t('Соединение прервано')
-                : t('Сменить никнейм'),
+        : reward
+          ? t(huntAd ? 'Жетоны за рекламу' : 'Meow Coins за рекламу')
+          : exit
+            ? t('Выйти из игры?')
+            : disconnected
+              ? t('Соединение прервано')
+              : t('Сменить никнейм'),
   )
   panel.classList.toggle('editing', mode === 'name')
   panel.hidden = false
@@ -1116,13 +1109,6 @@ function showPanel(mode, switching = false) {
       $('#settingsDone').focus()
     }
     syncPrefsHeight(false)
-  } else if (bats) {
-    if (!switching) moduleGame.confirmExit()
-    moduleGame.store.show(
-      connection === 'ready',
-      () => closeProfile(),
-      () => showPanel('huntReward', true),
-    )
   } else if (reward) {
     offer()
     $(shop.waitSeconds ? '#skip' : '#watch').focus()
@@ -1172,9 +1158,8 @@ async function closeProfile(resume = true) {
   setWatchBusy(false)
   viewing?.abort()
   viewing = null
-  if (huntAd && resume && route === 'play') return showPanel('bats', true)
   closing = true
-  const bats = $('#batStore')?.hidden === false
+  const wasHuntAd = huntAd
   const exit = !$('#leave').hidden
   const wasDisconnected = !$('#disconnected').hidden
   panel.classList.add('closing')
@@ -1185,10 +1170,8 @@ async function closeProfile(resume = true) {
   panel.classList.remove('closing')
   closing = false
   lobby.inert = game.inert = false
-  if ((exit || bats) && resume && route === 'play') moduleGame.setPlaying(true)
-  if (bats) {
-    $('#batStore').hidden = true
-    if (resume) moduleGame.store.wallet.focus()
+  if (wasHuntAd) {
+    if (resume) moduleGame?.store?.focusTop?.()
     return
   }
   if (resume && !wasDisconnected)
@@ -1521,7 +1504,6 @@ async function checkLink() {
   }
 }
 retryLink.onclick = checkLink
-$('#soloHunt').onclick = () => go('play', true, true)
 addEventListener('offline', () => setLink('lost'))
 addEventListener('online', checkLink)
 document.addEventListener('visibilitychange', checkLink)

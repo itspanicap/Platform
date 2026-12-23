@@ -137,7 +137,7 @@ export async function onlineLabels() {
     showUpdateBanner()
   }
   const label = count => number(count) + ' ' + t('онлайн')
-  return [label(data.lake ?? data.online ?? 0), data.hunt == null ? t('С ботами') : label(data.hunt)]
+  return [label(data.lake ?? data.online ?? 0), label(data.hunt ?? 0)]
 }
 
 let socket = null
