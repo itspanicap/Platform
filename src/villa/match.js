@@ -520,6 +520,7 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
       cool: me.cool,
       power: me.power,
       note: me.notice ? me.note : '',
+      noteTime: me.notice || 0,
       scan: me.notice && me.note === 'scan' ? me.scan : null,
     }
   }

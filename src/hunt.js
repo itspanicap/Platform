@@ -59,7 +59,7 @@ let state,
   session = 0,
   last,
   elapsed
-let cameraX, cameraZ, zoom, targetZoom, lastRound, previousNote, previousPhase
+let cameraX, cameraZ, zoom, targetZoom, lastRound, previousNote, previousNoteTime = 0, previousPhase
 const actions = []
 
 function ring(color, r, thickness) {
@@ -359,7 +359,8 @@ function render(dt) {
   const signals = state.signals?.length || 0
   if (signals > previousSignals) audio.huntCue('shout')
   previousSignals = signals
-  if (state.note && state.note !== previousNote) {
+  const freshNote = state.note && (state.note !== previousNote || state.noteTime > previousNoteTime + 0.01)
+  if (freshNote) {
     if (!['miss', 'dash', 'hurt'].includes(state.note))
       fx.burst(
         pos.clone().add(new T.Vector3(0, 0.8, 0)),
@@ -379,6 +380,7 @@ function render(dt) {
     audio.huntCue('chime')
   previousPhase = state.phase
   previousNote = state.note
+  previousNoteTime = state.note ? state.noteTime || 0 : 0
   ripple = Math.max(0, ripple - dt)
   pulse.visible = ripple > 0
   pulse.material.opacity = ripple * 1.6
@@ -484,6 +486,7 @@ export async function setPlaying(active) {
     return false
   }
   lastRound = previousPhase = previousNote = null
+  previousNoteTime = 0
   actions.length = 0
   presses.clear()
   zoom = targetZoom = 1

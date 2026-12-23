@@ -61,13 +61,25 @@ async function previews(renderer, cards) {
 const tokenIcon = '<i class="huntToken" aria-hidden="true"></i>'
 const meowIcon = '<i class="meowCoin" aria-hidden="true"></i>'
 
-const plusSvg = `<svg class="svgIcon plusSvg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="#08090c" stroke-width="7.2" stroke-linecap="round"/><path d="M12 5v14M5 12h14" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round"/></svg>`
+const plusSvg = `<svg class="svgIcon plusSvg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5.2v13.6M5.2 12h13.6" fill="none" stroke="#08090c" stroke-width="9.4" stroke-linecap="round"/><path d="M12 5.2v13.6M5.2 12h13.6" fill="none" stroke="#ffffff" stroke-width="3.8" stroke-linecap="round"/></svg>`
 
-const closeSvg = `<svg class="svgIcon closeSvg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="#08090c" stroke-width="7.4" stroke-linecap="round"/><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round"/></svg>`
+const closeSvg = `<svg class="svgIcon closeSvg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="#08090c" stroke-width="7.8" stroke-linecap="round"/><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round"/></svg>`
 
-const checkSvg = `<svg class="svgIcon checkSvg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.8 12.6l4.8 4.8L19.4 7.2" fill="none" stroke="#08090c" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.8 12.6l4.8 4.8L19.4 7.2" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+const checkSvg = `<svg class="svgIcon checkSvg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.8 12.6l4.8 4.8L19.4 7.2" fill="none" stroke="#08090c" stroke-width="7.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.8 12.6l4.8 4.8L19.4 7.2" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`
 
-const playSvg = `<svg class="svgIcon playSvg" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.2L19.2 12L7 18.8Z" fill="#ffffff" stroke="#08090c" stroke-width="3.6" stroke-linejoin="round" paint-order="stroke fill"/></svg>`
+const playSvg = `<svg class="svgIcon playSvg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.8 5.2Q6.8 2.4 9.5 3.9L19.6 9.8Q22.2 11.3 22.2 12Q22.2 12.7 19.6 14.2L9.5 20.1Q6.8 21.6 6.8 18.8Z" fill="#08090c" stroke="#08090c" stroke-width="4.8" stroke-linejoin="round"/><path d="M6.8 5.2Q6.8 2.4 9.5 3.9L19.6 9.8Q22.2 11.3 22.2 12Q22.2 12.7 19.6 14.2L9.5 20.1Q6.8 21.6 6.8 18.8Z" fill="#ffffff"/></svg>`
+
+function bindPressFeedback(btn) {
+  const release = () => btn.classList.remove('pressed')
+  btn.addEventListener('pointerdown', (e) => {
+    if (e.button === 0 && !btn.disabled && !btn.classList.contains('mode-equipped')) {
+      btn.classList.add('pressed')
+    }
+  })
+  btn.addEventListener('pointerup', release)
+  btn.addEventListener('pointercancel', release)
+  btn.addEventListener('pointerleave', release)
+}
 
 const glossInner = (content) =>
   `<span class="glossInner"><span class="glossSheen" aria-hidden="true"><i></i><i></i><i></i></span><span class="glossLabel">${content}</span></span>`
@@ -363,7 +375,19 @@ export function createBatStore(root, renderer) {
     else if (activeModal === 'bats') batCloseBtn.focus({ preventScroll: true })
   }
 
-  // Event wiring
+  // Event wiring & tactile press feedback (works reliably on both touch and desktop)
+  for (const btn of [
+    wallet,
+    hudAddBtn,
+    batCloseBtn,
+    batPlusBtn,
+    tokenCloseBtn,
+    ...batModal.querySelectorAll('.batActionBtn'),
+    ...tokenModal.querySelectorAll('.tokenBuyBtn'),
+  ]) {
+    bindPressFeedback(btn)
+  }
+
   wallet.onclick = openBats
   hudAddBtn.onclick = openTokens
   batCloseBtn.onclick = () => showModal(null)

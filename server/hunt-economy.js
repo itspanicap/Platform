@@ -7,11 +7,11 @@ export const bats = [
 ]
 export const winTokens = 25
 export const adTokens = 20
-export const exchange = { cost: 10, tokens: 100 }
+export const exchange = { cost: 30, tokens: 110 }
 export const tokenPacks = [
-  { id: 'pile', name: 'Горсть жетонов', cost: 5, tokens: 50 },
-  { id: 'stack', name: 'Кучка жетонов', cost: 10, tokens: 100 },
-  { id: 'chest', name: 'Ящик жетонов', cost: 25, tokens: 300, bonus: '+20%' },
+  { id: 'pile', name: 'Горсть жетонов', cost: 15, tokens: 50 },
+  { id: 'stack', name: 'Кучка жетонов', cost: 30, tokens: 110 },
+  { id: 'chest', name: 'Ящик жетонов', cost: 65, tokens: 275, bonus: '+25%' },
 ]
 
 export function readHunt(data) {

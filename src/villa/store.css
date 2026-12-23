@@ -2,21 +2,16 @@
 #game #huntHud .huntBalance {
   position: absolute;
   left: var(--left);
-  top: calc(var(--top) + 4.25em);
-  padding: 0.22em 1.7em 0.22em 0.34em;
-  border-radius: 999px;
+  top: calc(var(--top) + 4.3em);
+  padding: 0;
+  border-radius: 0;
   display: inline-flex;
   align-items: center;
-  gap: 0.38em;
+  gap: 0.36em;
   pointer-events: none;
   border: none;
   box-shadow: none;
-  background: linear-gradient(
-    90deg,
-    rgba(0, 0, 0, 0.58) 0%,
-    rgba(0, 0, 0, 0.58) 64%,
-    rgba(0, 0, 0, 0) 100%
-  );
+  background: none;
   .huntBalanceValue {
     font-size: 1.85em;
     font-weight: 1000;
@@ -49,11 +44,18 @@
 
 #game #huntHud button.huntWallet {
   position: absolute;
-  top: calc(var(--top) + 8.05em);
+  top: calc(var(--top) + 7.9em);
   left: var(--left);
   width: 4.7em;
   height: 4.7em;
   border-radius: 1.16em;
+  transition: transform 0.24s cubic-bezier(0.22, 1.5, 0.36, 1), filter 0.14s ease;
+  &.pressed,
+  &:active {
+    transform: scale(0.88);
+    filter: brightness(0.95);
+    transition: transform 0.075s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  }
 }
 
 #game #huntHud i.huntToken,
@@ -106,14 +108,17 @@
   cursor: pointer;
   touch-action: manipulation;
   transform: scale(1);
-  transition: transform 0.16s cubic-bezier(0.22, 1.35, 0.36, 1);
+  will-change: transform;
+  transition:
+    transform 0.24s cubic-bezier(0.22, 1.55, 0.36, 1),
+    filter 0.14s ease;
   .glossInner {
     position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 1.75em;
-    height: 1.75em;
+    width: 1.78em;
+    height: 1.78em;
     border-radius: 50%;
     background: linear-gradient(180deg, #6be3ff 0%, #1eb4ff 54%, #027be0 100%);
     overflow: hidden;
@@ -122,17 +127,29 @@
   .plusSvg {
     position: relative;
     z-index: 2;
-    width: 1.18em;
-    height: 1.18em;
+    width: 1.24em;
+    height: 1.24em;
   }
-  &:hover {
+  &:active,
+  &.pressed {
+    transform: scale(0.84);
+    filter: brightness(0.95);
+    transition: transform 0.075s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  #game #huntHud .huntAddBtn:hover,
+  #game #huntHud .storePlusBtn:hover {
     transform: scale(1.1);
     .glossInner {
       background: linear-gradient(180deg, #87ebff 0%, #38c2ff 54%, #0a8cf2 100%);
     }
   }
-  &:active {
-    transform: scale(0.9);
+  #game #huntHud .huntAddBtn:active,
+  #game #huntHud .huntAddBtn.pressed,
+  #game #huntHud .storePlusBtn:active,
+  #game #huntHud .storePlusBtn.pressed {
+    transform: scale(0.84);
   }
 }
 
@@ -225,9 +242,9 @@
   gap: 0.65em;
   min-width: 0;
 }
-#game #huntHud .storeTitleIcon {
-  width: 2.35em;
-  height: 2.35em;
+#game #huntHud .storeHeaderLeft i.storeTitleIcon {
+  width: 2.65em;
+  height: 2.65em;
   transform: rotate(-10deg);
   flex: none;
 }
@@ -306,22 +323,34 @@
   justify-content: center;
   padding: 0.18em;
   margin-left: 0.18em;
-  border-radius: 0.62em;
+  border-radius: 0.78em;
   border: 0.18em solid #08090c;
   background: linear-gradient(180deg, #ffa3cc 0%, #ff477e 45%, #b5104b 100%);
   box-shadow: none;
   cursor: pointer;
   touch-action: manipulation;
   transform: scale(1) rotate(6deg);
-  transition: transform 0.16s cubic-bezier(0.22, 1.35, 0.36, 1);
-  &:hover {
+  will-change: transform;
+  transition:
+    transform 0.24s cubic-bezier(0.22, 1.55, 0.36, 1),
+    filter 0.14s ease;
+  &:active,
+  &.pressed {
+    transform: scale(0.85) rotate(6deg);
+    filter: brightness(0.95);
+    transition: transform 0.075s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  #game #huntHud .storeCloseBtn:hover {
     transform: scale(1.09) rotate(6deg);
     .storeCloseInner {
       background: linear-gradient(180deg, #ff6c9a 0%, #f83670 56%, #d41b55 100%);
     }
   }
-  &:active {
-    transform: scale(0.89) rotate(6deg);
+  #game #huntHud .storeCloseBtn:active,
+  #game #huntHud .storeCloseBtn.pressed {
+    transform: scale(0.85) rotate(6deg);
   }
 }
 #game #huntHud .storeCloseInner {
@@ -331,7 +360,7 @@
   justify-content: center;
   width: 2.08em;
   height: 2.08em;
-  border-radius: 0.4em;
+  border-radius: 0.54em;
   background: linear-gradient(180deg, #ff5488 0%, #ef2360 56%, #c21048 100%);
   overflow: hidden;
   pointer-events: none;
@@ -379,15 +408,17 @@
   justify-content: center;
   width: 100%;
   padding: 0.2em;
-  border-radius: 0.58em;
+  border-radius: 0.74em;
   border: 0.17em solid #08090c;
   background: linear-gradient(180deg, #d8ff7a 0%, #62f54c 45%, #1cb334 100%);
   box-shadow: none;
   cursor: pointer;
   touch-action: manipulation;
   transform: scale(1);
+  will-change: transform;
   transition:
-    transform 0.16s cubic-bezier(0.22, 1.35, 0.36, 1),
+    transform 0.24s cubic-bezier(0.22, 1.55, 0.36, 1),
+    filter 0.14s ease,
     opacity 0.16s ease;
   .glossInner {
     position: relative;
@@ -397,7 +428,7 @@
     width: 100%;
     min-height: 2.25em;
     padding: 0.26em 0.5em;
-    border-radius: 0.36em;
+    border-radius: 0.5em;
     background: linear-gradient(180deg, #7cff57 0%, #36e844 54%, #1dc435 100%);
     overflow: hidden;
     pointer-events: none;
@@ -408,7 +439,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.26em;
+    gap: 0.28em;
     font-size: 1.06em;
     font-weight: 1000;
     text-transform: uppercase;
@@ -444,18 +475,15 @@
       height: 1.15em;
     }
     .playSvg {
-      width: 1.05em;
-      height: 1.05em;
+      width: 1.22em;
+      height: 1.22em;
     }
   }
-  &:hover {
-    transform: scale(1.05);
-    .glossInner {
-      background: linear-gradient(180deg, #94ff73 0%, #48f256 54%, #25d43f 100%);
-    }
-  }
-  &:active {
-    transform: scale(0.92);
+  &:active,
+  &.pressed {
+    transform: scale(0.88) translateY(0.06em);
+    filter: brightness(0.95);
+    transition: transform 0.075s cubic-bezier(0.25, 0.46, 0.45, 0.94);
   }
   &.is-muted {
     opacity: 0.62;
@@ -466,9 +494,6 @@
     .glossInner {
       background: linear-gradient(180deg, #6be3ff 0%, #1eb4ff 54%, #027be0 100%);
     }
-    &:hover .glossInner {
-      background: linear-gradient(180deg, #87ebff 0%, #38c2ff 54%, #0a8cf2 100%);
-    }
   }
   &.mode-equipped {
     background: linear-gradient(180deg, #fff38a 0%, #ffba24 48%, #c95800 100%);
@@ -476,9 +501,10 @@
     .glossInner {
       background: linear-gradient(180deg, #ffe966 0%, #ff9d1a 54%, #d96200 100%);
     }
-    &:hover,
-    &:active {
+    &:active,
+    &.pressed {
       transform: scale(1);
+      filter: none;
     }
   }
   &.mode-ad {
@@ -486,18 +512,40 @@
     .glossInner {
       background: linear-gradient(180deg, #d692ff 0%, #9948f8 54%, #6923dc 100%);
     }
-    &:hover .glossInner {
-      background: linear-gradient(180deg, #e1adff 0%, #ad64ff 54%, #7d38f0 100%);
-    }
   }
   &.mode-cooldown {
     background: linear-gradient(180deg, #8b93a3 0%, #565d6b 48%, #2e333d 100%);
     .glossInner {
       background: linear-gradient(180deg, #697180 0%, #484f5c 54%, #313640 100%);
     }
-    &:hover .glossInner {
-      background: linear-gradient(180deg, #757e8f 0%, #525969 54%, #3a404c 100%);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  #game #huntHud .glossBtn:hover {
+    transform: scale(1.06);
+    .glossInner {
+      background: linear-gradient(180deg, #94ff73 0%, #48f256 54%, #25d43f 100%);
     }
+  }
+  #game #huntHud .glossBtn.mode-equip:hover .glossInner {
+    background: linear-gradient(180deg, #87ebff 0%, #38c2ff 54%, #0a8cf2 100%);
+  }
+  #game #huntHud .glossBtn.mode-equipped:hover {
+    transform: scale(1);
+    .glossInner {
+      background: linear-gradient(180deg, #ffe966 0%, #ff9d1a 54%, #d96200 100%);
+    }
+  }
+  #game #huntHud .glossBtn.mode-ad:hover .glossInner {
+    background: linear-gradient(180deg, #e1adff 0%, #ad64ff 54%, #7d38f0 100%);
+  }
+  #game #huntHud .glossBtn.mode-cooldown:hover .glossInner {
+    background: linear-gradient(180deg, #757e8f 0%, #525969 54%, #3a404c 100%);
+  }
+  #game #huntHud .glossBtn:not(.mode-equipped):active,
+  #game #huntHud .glossBtn:not(.mode-equipped).pressed {
+    transform: scale(0.88) translateY(0.06em);
   }
 }
 
@@ -552,23 +600,22 @@
   border-radius: inherit;
 }
 
-/* Attractive purple flame glowing border on Watch Ad card */
+/* Attractive purple flame glowing border cleanly aligned inside card bounds */
 #game #huntHud .tokenItem.adCard {
   background:
-    radial-gradient(ellipse 85% 65% at 50% 42%, rgba(186, 85, 255, 0.34), transparent 72%),
-    linear-gradient(180deg, rgba(46, 16, 86, 0.88) 0%, rgba(16, 8, 34, 0.92) 100%);
+    radial-gradient(ellipse 85% 65% at 50% 42%, rgba(186, 85, 255, 0.32), transparent 72%),
+    linear-gradient(180deg, rgba(46, 16, 86, 0.9) 0%, rgba(16, 8, 34, 0.94) 100%);
   box-shadow:
-    0 0 0 0.17em #c57dff,
-    0 0 0.9em rgba(183, 75, 255, 0.72),
-    0 0 1.8em rgba(132, 36, 255, 0.45),
-    inset 0 0 1.1em rgba(205, 112, 255, 0.32);
+    0 0 0.9em rgba(183, 75, 255, 0.65),
+    0 0 1.65em rgba(132, 36, 255, 0.38),
+    inset 0 0 1.1em rgba(205, 112, 255, 0.28);
   animation: adFlamePulse 2.1s ease-in-out infinite alternate;
   &::before {
     content: '';
     position: absolute;
-    inset: -0.22em;
-    border-radius: 1.18em;
-    padding: 0.22em;
+    inset: 0;
+    border-radius: inherit;
+    padding: 0.18em;
     background: linear-gradient(
       180deg,
       #ff9cff 0%,
@@ -598,21 +645,21 @@
     &::after {
       content: '';
       position: absolute;
-      inset: -20% -12% 28%;
+      inset: -18% -10% 30%;
       background: radial-gradient(
-        ellipse 60% 45% at 50% 95%,
-        rgba(232, 118, 255, 0.42),
-        rgba(148, 52, 255, 0.18) 55%,
+        ellipse 62% 45% at 50% 95%,
+        rgba(232, 118, 255, 0.36),
+        rgba(148, 52, 255, 0.14) 55%,
         transparent 80%
       );
       animation: adFlameFlicker 1.9s ease-in-out infinite alternate;
     }
     &::after {
-      inset: 38% -10% -24%;
+      inset: 42% -10% -22%;
       background: radial-gradient(
         ellipse 72% 52% at 50% 100%,
-        rgba(255, 115, 245, 0.48),
-        rgba(148, 50, 255, 0.22) 55%,
+        rgba(255, 115, 245, 0.42),
+        rgba(148, 50, 255, 0.18) 55%,
         transparent 82%
       );
       animation-delay: -0.95s;
@@ -631,17 +678,15 @@
 @keyframes adFlamePulse {
   from {
     box-shadow:
-      0 0 0 0.15em #be6eff,
-      0 0 0.75em rgba(183, 75, 255, 0.65),
-      0 0 1.45em rgba(132, 36, 255, 0.38),
-      inset 0 0 0.9em rgba(205, 112, 255, 0.25);
+      0 0 0.72em rgba(183, 75, 255, 0.56),
+      0 0 1.35em rgba(132, 36, 255, 0.32),
+      inset 0 0 0.85em rgba(205, 112, 255, 0.22);
   }
   to {
     box-shadow:
-      0 0 0 0.18em #eb9eff,
-      0 0 1.25em rgba(215, 102, 255, 0.92),
-      0 0 2.3em rgba(154, 46, 255, 0.58),
-      inset 0 0 1.35em rgba(232, 134, 255, 0.42);
+      0 0 1.15em rgba(215, 102, 255, 0.85),
+      0 0 2.05em rgba(154, 46, 255, 0.5),
+      inset 0 0 1.25em rgba(232, 134, 255, 0.36);
   }
 }
 @keyframes adFlameFlicker {
