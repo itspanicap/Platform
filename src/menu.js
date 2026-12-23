@@ -98,6 +98,10 @@ function startGame() {
   if (moduleGame.store) {
     moduleGame.store.bind({
       openAd: () => showPanel('huntReward'),
+      openExchange: (pack, art) => {
+        pendingExchange = { pack, art }
+        showPanel('huntExchange')
+      },
       closeChat,
     })
     moduleGame.store.update()
@@ -908,8 +912,28 @@ input.form.addEventListener('pointerdown', (e) => {
 })
 let closing = false
 platform().ready()
-let viewing, countdown, offerStatus, adChecking = false, huntAd = false
+let viewing, countdown, offerStatus, adChecking = false, huntAd = false, pendingExchange = null
 let adAttempt = 0
+function renderMeowExchange() {
+  if (!pendingExchange) return
+  const { pack, art } = pendingExchange
+  $('#exchangePrompt').textContent =
+    t('Купить жетоны за') + ' ' + number(pack.cost) + '\u00a0Meow\u00a0Coins?'
+  $('#exchangeArt').src = art
+  $('#exchangeGain').textContent = '+' + number(pack.tokens) + ' ' + t('жетонов')
+  $('#exchangeBalance').textContent = number(shop.balance) + ' Meow Coins ' + t('на балансе')
+  $('#exchangeCancel').textContent = t('Отмена')
+  const missing = pack.cost - shop.balance
+  const buyBtn = $('#exchangeBuy')
+  buyBtn.innerHTML =
+    missing > 0
+      ? t('Не хватает') + ' <i></i>' + number(missing)
+      : t('Купить') + ' <i></i>' + number(pack.cost)
+  buyBtn.disabled = missing > 0
+}
+shop.watch(() => {
+  if (!panel.hidden && !$('#meowExchange').hidden) renderMeowExchange()
+})
 function setWatchBusy(busy) {
   adChecking = busy
   const button = $('#watch')
@@ -1064,6 +1088,7 @@ function showPanel(mode, switching = false) {
   prefsEl.hidden = !prefs
   const exit = mode === 'exit'
   huntAd = mode === 'huntReward'
+  const huntExchange = mode === 'huntExchange'
   const reward = mode === 'reward' || huntAd
   $('#reward').classList.toggle('huntPrize', huntAd)
   const disconnected = mode === 'disconnected'
@@ -1072,20 +1097,23 @@ function showPanel(mode, switching = false) {
   $('#leave').hidden = !exit
   $('#disconnected').hidden = !disconnected
   $('#reward').hidden = !reward
-  $('#profile dialog > form').hidden = exit || reward || prefs || disconnected
+  $('#meowExchange').hidden = !huntExchange
+  $('#profile dialog > form').hidden = exit || reward || prefs || disconnected || huntExchange
   $('#profile dialog').setAttribute(
     'aria-label',
     accountDirect
       ? t('Аккаунт')
       : settings
         ? t('Настройки')
-        : reward
-          ? t(huntAd ? 'Жетоны за рекламу' : 'Meow Coins за рекламу')
-          : exit
-            ? t('Выйти из игры?')
-            : disconnected
-              ? t('Соединение прервано')
-              : t('Сменить никнейм'),
+        : huntExchange
+          ? t('Купить жетоны')
+          : reward
+            ? t(huntAd ? 'Жетоны за рекламу' : 'Meow Coins за рекламу')
+            : exit
+              ? t('Выйти из игры?')
+              : disconnected
+                ? t('Соединение прервано')
+                : t('Сменить никнейм'),
   )
   panel.classList.toggle('editing', mode === 'name')
   panel.hidden = false
@@ -1109,6 +1137,9 @@ function showPanel(mode, switching = false) {
       $('#settingsDone').focus()
     }
     syncPrefsHeight(false)
+  } else if (huntExchange) {
+    renderMeowExchange()
+    $('#exchangeCancel').focus()
   } else if (reward) {
     offer()
     $(shop.waitSeconds ? '#skip' : '#watch').focus()
@@ -1131,6 +1162,13 @@ function showPanel(mode, switching = false) {
 }
 $('#earn').onclick = () => showPanel('reward')
 $('#skip').onclick = () => closeProfile()
+$('#exchangeCancel').onclick = () => closeProfile()
+$('#exchangeBuy').onclick = () => {
+  if (!pendingExchange || $('#exchangeBuy').disabled) return
+  const packId = pendingExchange.pack.id
+  shop.exchangeMeow(packId)
+  closeProfile()
+}
 $('#nick').onclick = () => showPanel('name')
 $('#home').onclick = () => {
   closeChat()
@@ -1159,7 +1197,7 @@ async function closeProfile(resume = true) {
   viewing?.abort()
   viewing = null
   closing = true
-  const wasHuntAd = huntAd
+  const wasHuntService = huntAd || !$('#meowExchange').hidden
   const exit = !$('#leave').hidden
   const wasDisconnected = !$('#disconnected').hidden
   panel.classList.add('closing')
@@ -1170,7 +1208,7 @@ async function closeProfile(resume = true) {
   panel.classList.remove('closing')
   closing = false
   lobby.inert = game.inert = false
-  if (wasHuntAd) {
+  if (wasHuntService) {
     if (resume) moduleGame?.store?.focusTop?.()
     return
   }

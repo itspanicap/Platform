@@ -8,7 +8,7 @@
     -webkit-tap-highlight-color: transparent;
   }
   &,
-  canvas {
+  #world canvas {
     margin: 0;
     width: 100%;
     height: 100%;
@@ -294,7 +294,7 @@
     padding: var(--top) var(--right) var(--bottom) var(--left);
     font-size: min(5.2cqw, 9.6cqh);
   }
-  section {
+  #overlay section {
     width: min(16em, 100%);
     max-height: 100%;
     min-width: 0;
@@ -303,17 +303,17 @@
     border-radius: 0.55em;
     padding: 0.48em 0.55em 0.55em;
   }
-  header {
+  #overlay header {
     display: flex;
     align-items: center;
     gap: 0.3em;
     margin-bottom: 0.42em;
   }
-  header .sprite {
+  #overlay header .sprite {
     width: 1.5em;
     height: 1.5em;
   }
-  h2 {
+  #overlay h2 {
     font-size: 0.72em;
     text-transform: uppercase;
     margin: 0;
@@ -363,7 +363,7 @@
   #items.album {
     grid-template-columns: repeat(4, 1fr);
   }
-  article {
+  #overlay article {
     display: flex;
     align-items: center;
     background: #0006;
@@ -386,10 +386,10 @@
   .album .sprite:not(.locked) {
     transform: scale(1.06);
   }
-  article span {
+  #overlay article span {
     font-size: 0.46em;
   }
-  article strong {
+  #overlay article strong {
     font-size: 0.56em;
     color: #ffdc51;
   }
@@ -430,7 +430,7 @@
   .complete .track i {
     background: #84dc61;
   }
-  footer {
+  #overlay footer {
     font-size: 0.39em;
     line-height: 1.26;
     color: #fffd;
@@ -541,37 +541,37 @@
   #slots .sprite {
     animation: giftCatch 480ms ease-out var(--pickup-delay, 0ms) backwards;
   }
-  article {
+  #overlay article {
     animation: gameRow 260ms ease-out backwards;
   }
-  article:nth-child(2) {
+  #overlay article:nth-child(2) {
     animation-delay: 30ms;
   }
-  article:nth-child(3) {
+  #overlay article:nth-child(3) {
     animation-delay: 60ms;
   }
-  article:nth-child(4) {
+  #overlay article:nth-child(4) {
     animation-delay: 90ms;
   }
   #world {
     position: absolute;
     inset: 0;
   }
-  header .sprite {
+  #overlay header .sprite {
     transform-origin: 50% 80%;
     animation: sway 2.8s ease-in-out infinite;
   }
-  article .sprite {
+  #overlay article .sprite {
     animation: wiggle 4.4s ease-in-out infinite;
     animation-delay: 0.36s;
   }
-  article:nth-child(2) .sprite {
+  #overlay article:nth-child(2) .sprite {
     animation-delay: 0.72s;
   }
-  article:nth-child(3) .sprite {
+  #overlay article:nth-child(3) .sprite {
     animation-delay: 1.08s;
   }
-  article:nth-child(4) .sprite {
+  #overlay article:nth-child(4) .sprite {
     animation-delay: 1.44s;
   }
   .album article .sprite {

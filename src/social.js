@@ -239,7 +239,7 @@ export function setupSocial(account, avatar, refresh, updateSearch) {
       const skel = document.createElement('div')
       skel.className = 'roomSkeleton'
       skel.style.setProperty('--delay', i * 55 + 'ms')
-      skel.innerHTML = '<i></i><span></span><b></b>'
+      skel.innerHTML = '<span class="skelUser"><i></i><span></span></span><b></b>'
       list.append(skel)
     }
     reset()

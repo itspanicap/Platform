@@ -3,23 +3,22 @@
   position: absolute;
   left: var(--left);
   top: calc(var(--top) + 4.25em);
-  margin-left: -0.55em;
-  padding: 0.24em 1.45em 0.24em 0.62em;
+  padding: 0.22em 1.7em 0.22em 0.34em;
+  border-radius: 999px;
   display: inline-flex;
   align-items: center;
-  gap: 0.36em;
+  gap: 0.38em;
   pointer-events: none;
   border: none;
   box-shadow: none;
   background: linear-gradient(
     90deg,
-    rgba(0, 0, 0, 0) 0%,
-    rgba(0, 0, 0, 0.58) 11%,
-    rgba(0, 0, 0, 0.58) 74%,
+    rgba(0, 0, 0, 0.58) 0%,
+    rgba(0, 0, 0, 0.58) 64%,
     rgba(0, 0, 0, 0) 100%
   );
   .huntBalanceValue {
-    font-size: 1.82em;
+    font-size: 1.85em;
     font-weight: 1000;
     font-variant-numeric: tabular-nums;
     line-height: 1;
@@ -44,13 +43,13 @@
       0.106em -0.044em #08090c;
   }
   i.huntToken {
-    font-size: 1.48em;
+    font-size: 1.52em;
   }
 }
 
 #game #huntHud button.huntWallet {
   position: absolute;
-  top: calc(var(--top) + 7.95em);
+  top: calc(var(--top) + 8.05em);
   left: var(--left);
   width: 4.7em;
   height: 4.7em;
@@ -69,8 +68,8 @@
 
 #game #huntHud i.meowCoin {
   display: inline-block;
-  width: 1.38em;
-  height: 1.38em;
+  width: 1.32em;
+  height: 1.32em;
   flex: none;
   background: url('../meow.webp') center / contain no-repeat;
   box-shadow: none;
@@ -83,16 +82,23 @@
   color: #74fff3;
 }
 
-/* Chunky blue glossy '+' button (used in HUD and Bat Shop header) */
+/* Crisp SVG icons inside store UI */
+#game #huntHud .svgIcon {
+  display: block;
+  flex: none;
+  pointer-events: none;
+}
+
+/* Round blue glossy '+' button (used in HUD and Bat Shop header) */
 #game #huntHud .huntAddBtn,
 #game #huntHud .storePlusBtn {
   position: relative;
   display: inline-flex;
   align-items: stretch;
   justify-content: center;
-  margin-left: 0.18em;
-  padding: 0.16em;
-  border-radius: 0.68em;
+  margin-left: 0.14em;
+  padding: 0.15em;
+  border-radius: 50%;
   border: 0.15em solid #08090c;
   background: linear-gradient(180deg, #b8f2ff 0%, #3ec7ff 45%, #0075d6 100%);
   box-shadow: none;
@@ -106,35 +112,18 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 1.72em;
-    height: 1.72em;
-    border-radius: 0.44em;
+    width: 1.75em;
+    height: 1.75em;
+    border-radius: 50%;
     background: linear-gradient(180deg, #6be3ff 0%, #1eb4ff 54%, #027be0 100%);
     overflow: hidden;
     pointer-events: none;
   }
-  .plusMark {
+  .plusSvg {
     position: relative;
     z-index: 2;
-    font-size: 1.38em;
-    font-weight: 1000;
-    line-height: 1;
-    color: #ffffff;
-    transform: translateY(-0.04em);
-    -webkit-text-stroke: 0;
-    text-shadow:
-      0.11em 0em #08090c,
-      0.095em 0.055em #08090c,
-      0.055em 0.095em #08090c,
-      0em 0.11em #08090c,
-      -0.055em 0.095em #08090c,
-      -0.095em 0.055em #08090c,
-      -0.11em 0em #08090c,
-      -0.095em -0.055em #08090c,
-      -0.055em -0.095em #08090c,
-      0em -0.11em #08090c,
-      0.055em -0.095em #08090c,
-      0.095em -0.055em #08090c;
+    width: 1.18em;
+    height: 1.18em;
   }
   &:hover {
     transform: scale(1.1);
@@ -153,22 +142,15 @@
   inset: 0;
   display: grid;
   place-items: center;
-  padding: max(1.2em, var(--top)) max(1.4em, var(--right)) max(1.2em, var(--bottom)) max(1.4em, var(--left));
+  padding: max(1.1em, var(--top)) max(1.4em, var(--right)) max(1.1em, var(--bottom)) max(1.4em, var(--left));
   pointer-events: none;
   visibility: hidden;
   z-index: 20;
   transition: visibility 0s linear 0.22s;
-  font: 900 min(1.88cqw, 3.35cqh)/1.15 'Nunito Variable', sans-serif;
+  font: 900 min(2.05cqw, 3.75cqh)/1.15 'Nunito Variable', sans-serif;
   text-transform: none;
   -webkit-text-stroke: 0;
   text-shadow: none;
-}
-
-#game #huntHud #tokenStoreModal {
-  z-index: 30;
-}
-#game #huntHud #tokenConfirmModal {
-  z-index: 40;
 }
 
 #game #huntHud .huntModal.visible {
@@ -198,9 +180,9 @@
   z-index: 1;
   width: min(44em, 100%);
   max-height: 100%;
-  padding: 1.15em 1.35em 1.2em;
+  padding: 1.15em 1.3em 1.25em;
   box-sizing: border-box;
-  border-radius: 1.55em;
+  border-radius: 1.45em;
   border: 0.24em solid #08090c;
   background-color: rgba(8, 10, 16, 0.91);
   background-image: repeating-linear-gradient(
@@ -213,9 +195,9 @@
   box-shadow: none;
   display: flex;
   flex-direction: column;
-  gap: 0.9em;
+  gap: 0.95em;
   opacity: 0;
-  transform: scale(0.88) translateY(0.5em);
+  transform: scale(0.88) translateY(0.45em);
   transition:
     opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1),
     transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
@@ -251,7 +233,7 @@
 }
 #game #huntHud .storeTitle {
   margin: 0;
-  font-size: 1.65em;
+  font-size: 1.75em;
   font-weight: 1000;
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -277,24 +259,23 @@
     0.106em -0.044em #08090c;
 }
 
-/* Balance Pills inside modal headers */
+/* Balance Pill inside modal headers */
 #game #huntHud .storeBalancePill {
   display: inline-flex;
   align-items: center;
-  gap: 0.34em;
-  padding: 0.28em 0.42em 0.28em 0.56em;
-  border-radius: 0.9em;
+  gap: 0.36em;
+  padding: 0.28em 0.44em 0.28em 0.56em;
+  border-radius: 999px;
   background: rgba(0, 0, 0, 0.56);
-  i.huntToken,
-  i.meowCoin {
-    width: 1.52em;
-    height: 1.52em;
+  i.huntToken {
+    width: 1.56em;
+    height: 1.56em;
   }
   strong {
-    font-size: 1.22em;
+    font-size: 1.32em;
     font-weight: 1000;
     font-variant-numeric: tabular-nums;
-    padding-right: 0.2em;
+    padding-right: 0.25em;
     color: #ffffff;
     -webkit-text-stroke: 0;
     text-shadow:
@@ -311,24 +292,21 @@
       0.055em -0.095em #08090c,
       0.095em -0.055em #08090c;
   }
-  &.meowPill strong {
-    color: #ffe262;
-  }
   .storePlusBtn {
-    margin-left: 0.05em;
+    margin-left: 0.04em;
     font-size: 0.88em;
   }
 }
 
-/* Tilted pink-red glossy X close button (Throw a cookie style) */
+/* Tilted pink-red glossy X close button with crisp single-path SVG cross */
 #game #huntHud .storeCloseBtn {
   position: relative;
   display: inline-flex;
   align-items: stretch;
   justify-content: center;
-  padding: 0.19em;
-  margin-left: 0.2em;
-  border-radius: 0.78em;
+  padding: 0.18em;
+  margin-left: 0.18em;
+  border-radius: 0.62em;
   border: 0.18em solid #08090c;
   background: linear-gradient(180deg, #ffa3cc 0%, #ff477e 45%, #b5104b 100%);
   box-shadow: none;
@@ -351,35 +329,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.05em;
-  height: 2.05em;
-  border-radius: 0.5em;
+  width: 2.08em;
+  height: 2.08em;
+  border-radius: 0.4em;
   background: linear-gradient(180deg, #ff5488 0%, #ef2360 56%, #c21048 100%);
   overflow: hidden;
   pointer-events: none;
 }
-#game #huntHud .storeCloseX {
-  position: relative;
-  width: 1.28em;
-  height: 1.28em;
-  display: block;
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 100%;
-    height: 0.36em;
-    border-radius: 999px;
-    background: #ffffff;
-    border: 0.12em solid #08090c;
-    box-sizing: border-box;
-    transform: translate(-50%, -50%) rotate(45deg);
-  }
-  &::after {
-    transform: translate(-50%, -50%) rotate(-45deg);
-  }
+#game #huntHud .closeSvg {
+  width: 1.42em;
+  height: 1.42em;
 }
 
 /* ==================== DIAGONAL GLOSS SHEEN STREAKS ==================== */
@@ -419,24 +378,26 @@
   align-items: stretch;
   justify-content: center;
   width: 100%;
-  padding: 0.22em;
-  border-radius: 0.88em;
-  border: 0.18em solid #08090c;
+  padding: 0.2em;
+  border-radius: 0.58em;
+  border: 0.17em solid #08090c;
   background: linear-gradient(180deg, #d8ff7a 0%, #62f54c 45%, #1cb334 100%);
   box-shadow: none;
   cursor: pointer;
   touch-action: manipulation;
   transform: scale(1);
-  transition: transform 0.16s cubic-bezier(0.22, 1.35, 0.36, 1);
+  transition:
+    transform 0.16s cubic-bezier(0.22, 1.35, 0.36, 1),
+    opacity 0.16s ease;
   .glossInner {
     position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     width: 100%;
-    min-height: 2.15em;
-    padding: 0.28em 0.55em;
-    border-radius: 0.58em;
+    min-height: 2.25em;
+    padding: 0.26em 0.5em;
+    border-radius: 0.36em;
     background: linear-gradient(180deg, #7cff57 0%, #36e844 54%, #1dc435 100%);
     overflow: hidden;
     pointer-events: none;
@@ -448,7 +409,7 @@
     align-items: center;
     justify-content: center;
     gap: 0.26em;
-    font-size: 0.96em;
+    font-size: 1.06em;
     font-weight: 1000;
     text-transform: uppercase;
     letter-spacing: 0.02em;
@@ -478,6 +439,14 @@
       width: 1.24em;
       height: 1.24em;
     }
+    .checkSvg {
+      width: 1.15em;
+      height: 1.15em;
+    }
+    .playSvg {
+      width: 1.05em;
+      height: 1.05em;
+    }
   }
   &:hover {
     transform: scale(1.05);
@@ -487,6 +456,9 @@
   }
   &:active {
     transform: scale(0.92);
+  }
+  &.is-muted {
+    opacity: 0.62;
   }
 
   &.mode-equip {
@@ -509,22 +481,13 @@
       transform: scale(1);
     }
   }
-  &.mode-poor {
-    background: linear-gradient(180deg, #ff99a4 0%, #f03848 45%, #a30f1e 100%);
-    .glossInner {
-      background: linear-gradient(180deg, #ff5e6e 0%, #e82638 54%, #ba1425 100%);
-    }
-    &:hover .glossInner {
-      background: linear-gradient(180deg, #ff7885 0%, #f53647 54%, #cf1b2c 100%);
-    }
-  }
   &.mode-ad {
-    background: linear-gradient(180deg, #e7c6ff 0%, #ab66ff 45%, #5b22c9 100%);
+    background: linear-gradient(180deg, #efc7ff 0%, #b565ff 45%, #5d20cc 100%);
     .glossInner {
-      background: linear-gradient(180deg, #cc8dff 0%, #924af5 54%, #6825d8 100%);
+      background: linear-gradient(180deg, #d692ff 0%, #9948f8 54%, #6923dc 100%);
     }
     &:hover .glossInner {
-      background: linear-gradient(180deg, #d8a6ff 0%, #a564ff 54%, #7a38eb 100%);
+      background: linear-gradient(180deg, #e1adff 0%, #ad64ff 54%, #7d38f0 100%);
     }
   }
   &.mode-cooldown {
@@ -543,41 +506,163 @@
 #game #huntHud .tokenGrid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.72em;
+  gap: 0.78em;
 }
 
-#game #huntHud .batCard,
-#game #huntHud .tokenCard {
+#game #huntHud .batItem,
+#game #huntHud .tokenItem {
   position: relative;
+  border-radius: 1em;
+  background: rgba(0, 0, 0, 0.56);
+  box-sizing: border-box;
+  transition: background 0.18s ease;
+}
+
+#game #huntHud .batItem {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  gap: 0.48em;
-  padding: 0.72em 0.62em 0.65em;
-  border-radius: 1.05em;
-  border: none;
-  background: rgba(0, 0, 0, 0.56);
-  box-sizing: border-box;
-  transition: background 0.18s ease;
+  gap: 0.52em;
+  padding: 0.78em 0.66em 0.68em;
   &:hover {
     background: rgba(0, 0, 0, 0.68);
   }
 }
 
-#game #huntHud .batCard.equipped {
-  box-shadow: inset 0 0 0 0.14em rgba(255, 214, 70, 0.78);
+#game #huntHud .batItem.equipped {
+  box-shadow: inset 0 0 0 0.14em rgba(255, 214, 70, 0.8);
+}
+
+#game #huntHud .tokenItem {
+  display: flex;
+  flex-direction: column;
+}
+
+#game #huntHud .tokenCardBody {
+  position: relative;
+  z-index: 2;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45em;
+  padding: 0.78em 0.66em 0.68em;
+  border-radius: inherit;
+}
+
+/* Attractive purple flame glowing border on Watch Ad card */
+#game #huntHud .tokenItem.adCard {
+  background:
+    radial-gradient(ellipse 85% 65% at 50% 42%, rgba(186, 85, 255, 0.34), transparent 72%),
+    linear-gradient(180deg, rgba(46, 16, 86, 0.88) 0%, rgba(16, 8, 34, 0.92) 100%);
+  box-shadow:
+    0 0 0 0.17em #c57dff,
+    0 0 0.9em rgba(183, 75, 255, 0.72),
+    0 0 1.8em rgba(132, 36, 255, 0.45),
+    inset 0 0 1.1em rgba(205, 112, 255, 0.32);
+  animation: adFlamePulse 2.1s ease-in-out infinite alternate;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: -0.22em;
+    border-radius: 1.18em;
+    padding: 0.22em;
+    background: linear-gradient(
+      180deg,
+      #ff9cff 0%,
+      #be5cff 28%,
+      #7c2cff 58%,
+      #f26bff 82%,
+      #ff9cff 100%
+    );
+    background-size: 100% 240%;
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+    z-index: 3;
+    animation: adFlameFlow 2.6s linear infinite;
+  }
+  .adFlame {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 1;
+    &::before,
+    &::after {
+      content: '';
+      position: absolute;
+      inset: -20% -12% 28%;
+      background: radial-gradient(
+        ellipse 60% 45% at 50% 95%,
+        rgba(232, 118, 255, 0.42),
+        rgba(148, 52, 255, 0.18) 55%,
+        transparent 80%
+      );
+      animation: adFlameFlicker 1.9s ease-in-out infinite alternate;
+    }
+    &::after {
+      inset: 38% -10% -24%;
+      background: radial-gradient(
+        ellipse 72% 52% at 50% 100%,
+        rgba(255, 115, 245, 0.48),
+        rgba(148, 50, 255, 0.22) 55%,
+        transparent 82%
+      );
+      animation-delay: -0.95s;
+    }
+  }
+}
+
+@keyframes adFlameFlow {
+  from {
+    background-position: 0% 0%;
+  }
+  to {
+    background-position: 0% 240%;
+  }
+}
+@keyframes adFlamePulse {
+  from {
+    box-shadow:
+      0 0 0 0.15em #be6eff,
+      0 0 0.75em rgba(183, 75, 255, 0.65),
+      0 0 1.45em rgba(132, 36, 255, 0.38),
+      inset 0 0 0.9em rgba(205, 112, 255, 0.25);
+  }
+  to {
+    box-shadow:
+      0 0 0 0.18em #eb9eff,
+      0 0 1.25em rgba(215, 102, 255, 0.92),
+      0 0 2.3em rgba(154, 46, 255, 0.58),
+      inset 0 0 1.35em rgba(232, 134, 255, 0.42);
+  }
+}
+@keyframes adFlameFlicker {
+  from {
+    opacity: 0.65;
+    transform: translateY(4%) scaleX(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(-4%) scaleX(1.05);
+  }
 }
 
 #game #huntHud .batName,
 #game #huntHud .tokenName {
-  margin: 0;
-  font-size: 0.92em;
+  font-size: 1.06em;
   font-weight: 1000;
   text-transform: uppercase;
   text-align: center;
   color: #ffffff;
-  line-height: 1.1;
+  line-height: 1.12;
   -webkit-text-stroke: 0;
   text-shadow:
     0.11em 0em #08090c,
@@ -604,14 +689,15 @@
 }
 #game #huntHud .batArt canvas,
 #game #huntHud .tokenArt img {
-  width: 88%;
-  height: 88%;
+  width: 90%;
+  height: 90%;
   object-fit: contain;
   display: block;
+  background: transparent;
   transition: transform 0.22s cubic-bezier(0.22, 1.25, 0.36, 1);
 }
-#game #huntHud .batCard:hover .batArt canvas,
-#game #huntHud .tokenCard:hover .tokenArt img {
+#game #huntHud .batItem:hover .batArt canvas,
+#game #huntHud .tokenItem:hover .tokenArt img {
   transform: scale(1.07) rotate(-3deg);
 }
 
@@ -620,13 +706,13 @@
   align-items: center;
   justify-content: center;
   gap: 0.22em;
-  margin-top: -0.22em;
+  margin-top: -0.18em;
   i.huntToken {
-    width: 1.32em;
-    height: 1.32em;
+    width: 1.38em;
+    height: 1.38em;
   }
   span {
-    font-size: 1.28em;
+    font-size: 1.42em;
     font-weight: 1000;
     font-variant-numeric: tabular-nums;
     color: #66fff2;
@@ -655,13 +741,13 @@
   position: absolute;
   top: -0.58em;
   right: -0.32em;
-  z-index: 3;
+  z-index: 4;
   padding: 0.2em 0.56em;
-  border-radius: 0.62em;
+  border-radius: 0.52em;
   border: 0.14em solid #08090c;
   background: linear-gradient(180deg, #ffe761 0%, #ff9914 100%);
   color: #ffffff;
-  font-size: 0.78em;
+  font-size: 0.84em;
   font-weight: 1000;
   transform: rotate(7deg);
   -webkit-text-stroke: 0;
@@ -680,145 +766,18 @@
     0.087em -0.05em #08090c;
 }
 
-#game #huntHud .storeNote {
-  margin: 0;
-  text-align: center;
-  font-size: 0.84em;
-  font-weight: 850;
-  color: rgba(215, 226, 255, 0.84);
-  -webkit-text-stroke: 0;
-  text-shadow: 0 0.1em 0 #08090c;
-}
-
-/* ==================== MEOW COINS CONFIRMATION MODAL (HUB STYLE, STACKED ON TOP) ==================== */
-#game #huntHud .confirmModal .huntModalBackdrop {
-  background: #09090b99;
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-}
-#game #huntHud .confirmCard {
-  position: relative;
-  z-index: 1;
-  width: min(23.5em, 100%);
-  padding: 1.55em;
-  border-radius: 2.15em;
-  background: #202024;
-  box-shadow: 0 1.5em 5em #0007;
-  text-align: center;
-  font: 800 min(2cqw, 4.05cqh)/1.25 'Nunito Variable', sans-serif;
-  color: #fafafa;
-  opacity: 0;
-  transform: translateY(0.85em) scale(0.94);
-  transition:
-    opacity 0.22s cubic-bezier(0.4, 0, 0.2, 1),
-    transform 0.22s cubic-bezier(0.4, 0, 0.2, 1);
-  .tv-cat {
-    display: block;
-    height: 6.2em;
-    width: auto;
-    margin: 0 auto;
-  }
-  h2 {
-    font-size: 1.38em;
-    font-weight: 900;
-    line-height: 1.15;
-    max-width: 13.5em;
-    margin: 0.5em auto 0.7em;
-    text-wrap: balance;
-    text-transform: none;
-    letter-spacing: -0.03em;
-  }
-  .prize {
-    margin: 0 auto 1.25em;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.72em;
-    text-align: left;
-  }
-  .confirmPackImg {
-    width: 3.4em;
-    height: 3.4em;
-    object-fit: contain;
-    flex: none;
-  }
-  .prize strong {
-    display: block;
-    color: #74fff3;
-    font-weight: 950;
-    font-size: 1.15em;
-  }
-  .prize small {
-    display: block;
-    font-size: 0.8em;
-    color: #c5c4cf;
-    font-weight: 750;
-  }
-  .confirmActions {
-    display: flex;
-    gap: 0.58em;
-  }
-  .confirmActions button {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.34em;
-    padding: 0.78em 0.9em;
-    border-radius: 10em;
-    font-weight: 900;
-    font-size: 1em;
-    color: #ffffff;
-    background: #49494f;
-    transition:
-      filter 0.18s,
-      transform 0.28s cubic-bezier(0.21, 1.5, 0.42, 1);
-    &:hover:not(:disabled) {
-      filter: brightness(1.1);
-      transform: none;
-    }
-    &:active:not(:disabled) {
-      transform: scale(0.94);
-    }
-  }
-  .confirmActions .confirmAccept {
-    flex: 1.65;
-    color: #382004;
-    background: #ffce57;
-    i.meowCoin {
-      width: 1.32em;
-      height: 1.32em;
-    }
-  }
-  .confirmActions button:disabled {
-    opacity: 0.62;
-    cursor: default;
-  }
-}
-#game #huntHud .confirmModal.visible .confirmCard {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-  transition:
-    opacity 0.28s cubic-bezier(0.18, 0.83, 0.22, 1),
-    transform 0.31s cubic-bezier(0.18, 0.83, 0.22, 1);
-}
-
 #game #huntHud .huntModal button:focus-visible {
   outline: 0.14em solid #ffffff;
   outline-offset: 0.08em;
 }
 
-@media (hover: hover) and (pointer: fine) {
-  #game #huntHud .confirmCard {
-    font-size: min(1.58cqw, 3.25cqh);
-    width: 22.5em;
-    padding: 1.45em;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   #game #huntHud .huntModal,
-  #game #huntHud .huntModal * {
+  #game #huntHud .huntModal *,
+  #game #huntHud .tokenItem.adCard,
+  #game #huntHud .tokenItem.adCard::before,
+  #game #huntHud .tokenItem.adCard .adFlame::before,
+  #game #huntHud .tokenItem.adCard .adFlame::after {
     transition: none !important;
     animation: none !important;
   }

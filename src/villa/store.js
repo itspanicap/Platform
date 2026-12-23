@@ -1,11 +1,10 @@
 import * as T from 'three'
-import { adTokens, bats, tokenPacks, winTokens } from '../../server/hunt-economy.js'
+import { adTokens, bats, tokenPacks } from '../../server/hunt-economy.js'
 import { t, number } from '../i18n.js'
 import { shop } from '../wardrobe.js'
 import { toonSun } from '../shadows.js'
 import { renderThumbnail } from '../portrait.js'
 import { club } from './club.js'
-import coinCat from './coin-cat.webp'
 import tokensAdImg from './tokens-ad.webp'
 import tokensPileImg from './tokens-pile.webp'
 import tokensStackImg from './tokens-stack.webp'
@@ -61,13 +60,23 @@ async function previews(renderer, cards) {
 
 const tokenIcon = '<i class="huntToken" aria-hidden="true"></i>'
 const meowIcon = '<i class="meowCoin" aria-hidden="true"></i>'
+
+const plusSvg = `<svg class="svgIcon plusSvg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" fill="none" stroke="#08090c" stroke-width="7.2" stroke-linecap="round"/><path d="M12 5v14M5 12h14" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round"/></svg>`
+
+const closeSvg = `<svg class="svgIcon closeSvg" viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="#08090c" stroke-width="7.4" stroke-linecap="round"/><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round"/></svg>`
+
+const checkSvg = `<svg class="svgIcon checkSvg" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.8 12.6l4.8 4.8L19.4 7.2" fill="none" stroke="#08090c" stroke-width="7.2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.8 12.6l4.8 4.8L19.4 7.2" fill="none" stroke="#ffffff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+
+const playSvg = `<svg class="svgIcon playSvg" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5.2L19.2 12L7 18.8Z" fill="#ffffff" stroke="#08090c" stroke-width="3.6" stroke-linejoin="round" paint-order="stroke fill"/></svg>`
+
 const glossInner = (content) =>
   `<span class="glossInner"><span class="glossSheen" aria-hidden="true"><i></i><i></i><i></i></span><span class="glossLabel">${content}</span></span>`
+
 const closeButtonHtml = () =>
-  `<button type="button" class="storeCloseBtn" aria-label="${t('Закрыть')}"><span class="storeCloseInner"><span class="storeCloseX" aria-hidden="true"></span></span></button>`
+  `<button type="button" class="storeCloseBtn" aria-label="${t('Закрыть')}"><span class="storeCloseInner">${closeSvg}</span></button>`
 
 export function createBatStore(root, renderer) {
-  // 1. HUD Wallet (Bat shop button) & Token balance bar with '+' button
+  // 1. HUD Bat Shop button & Token balance pill with round blue '+' button
   const wallet = document.createElement('button')
   wallet.type = 'button'
   wallet.className = 'huntWallet'
@@ -79,18 +88,18 @@ export function createBatStore(root, renderer) {
     ${tokenIcon}
     <b class="huntBalanceValue">0</b>
     <button type="button" class="huntAddBtn" aria-label="${t('Купить жетоны')}">
-      <span class="glossInner"><span class="glossSheen" aria-hidden="true"><i></i><i></i></span><span class="plusMark" aria-hidden="true">+</span></span>
+      <span class="glossInner"><span class="glossSheen" aria-hidden="true"><i></i><i></i></span>${plusSvg}</span>
     </button>`
 
-  // 2. Bat Shop Modal (Throw a cookie inspired clean design)
+  // 2. Bat Shop Modal (game window — mutually exclusive with Token Shop)
   const batModal = document.createElement('div')
   batModal.id = 'batStoreModal'
   batModal.className = 'huntModal'
   batModal.setAttribute('aria-hidden', 'true')
   batModal.innerHTML = `
     <div class="huntModalBackdrop"></div>
-    <section class="huntModalCard batStoreCard" role="dialog" aria-modal="true">
-      <header class="storeHeader">
+    <div class="huntModalCard batStoreCard" role="dialog" aria-modal="true">
+      <div class="storeHeader">
         <div class="storeHeaderLeft">
           <i class="club storeTitleIcon" aria-hidden="true"></i>
           <h2 class="storeTitle"></h2>
@@ -100,36 +109,35 @@ export function createBatStore(root, renderer) {
             ${tokenIcon}
             <strong class="storeTokenCount">0</strong>
             <button type="button" class="storePlusBtn" aria-label="${t('Купить жетоны')}">
-              <span class="glossInner"><span class="glossSheen" aria-hidden="true"><i></i><i></i></span><span class="plusMark" aria-hidden="true">+</span></span>
+              <span class="glossInner"><span class="glossSheen" aria-hidden="true"><i></i><i></i></span>${plusSvg}</span>
             </button>
           </div>
           ${closeButtonHtml()}
         </div>
-      </header>
+      </div>
       <div class="batGrid">${bats
         .map(
           ({ id }) => `
-        <article class="batCard" data-bat="${id}">
-          <h3 class="batName"></h3>
+        <div class="batItem" data-bat="${id}">
+          <div class="batName"></div>
           <div class="batArt"></div>
           <button type="button" class="glossBtn batActionBtn" data-bat="${id}">
             ${glossInner('')}
           </button>
-        </article>`,
+        </div>`,
         )
         .join('')}</div>
-      <p class="storeNote"></p>
-    </section>`
+    </div>`
 
-  // 3. Separate Token Shop Modal (stacks on top of Bat Shop or opens directly from HUD '+')
+  // 3. Token Shop Modal (separate game window — never stacked over Bat Shop)
   const tokenModal = document.createElement('div')
   tokenModal.id = 'tokenStoreModal'
   tokenModal.className = 'huntModal'
   tokenModal.setAttribute('aria-hidden', 'true')
   tokenModal.innerHTML = `
     <div class="huntModalBackdrop"></div>
-    <section class="huntModalCard tokenStoreCard" role="dialog" aria-modal="true">
-      <header class="storeHeader">
+    <div class="huntModalCard tokenStoreCard" role="dialog" aria-modal="true">
+      <div class="storeHeader">
         <div class="storeHeaderLeft">
           <i class="huntToken storeTitleIcon" aria-hidden="true"></i>
           <h2 class="storeTitle"></h2>
@@ -139,82 +147,57 @@ export function createBatStore(root, renderer) {
             ${tokenIcon}
             <strong class="storeTokenCount">0</strong>
           </div>
-          <div class="storeBalancePill meowPill">
-            ${meowIcon}
-            <strong class="storeMeowCount">0</strong>
-          </div>
           ${closeButtonHtml()}
         </div>
-      </header>
+      </div>
       <div class="tokenGrid">
-        <article class="tokenCard adCard" data-pack="ad">
-          <h3 class="tokenName"></h3>
-          <div class="tokenArt"><img src="${packArt.ad}" alt="" draggable="false"></div>
-          <div class="tokenAmount">${tokenIcon}<span>+${adTokens}</span></div>
-          <button type="button" class="glossBtn mode-ad tokenBuyBtn" data-pack="ad">
-            ${glossInner('')}
-          </button>
-        </article>
+        <div class="tokenItem adCard" data-pack="ad">
+          <div class="adFlame" aria-hidden="true"></div>
+          <div class="tokenCardBody">
+            <div class="tokenName"></div>
+            <div class="tokenArt"><img src="${packArt.ad}" alt="" draggable="false"></div>
+            <div class="tokenAmount">${tokenIcon}<span>+${adTokens}</span></div>
+            <button type="button" class="glossBtn mode-ad tokenBuyBtn" data-pack="ad">
+              ${glossInner('')}
+            </button>
+          </div>
+        </div>
         ${tokenPacks
           .map(
             (pack) => `
-        <article class="tokenCard" data-pack="${pack.id}">
+        <div class="tokenItem" data-pack="${pack.id}">
           ${pack.bonus ? `<span class="tokenBonus">${pack.bonus}</span>` : ''}
-          <h3 class="tokenName"></h3>
-          <div class="tokenArt"><img src="${packArt[pack.id]}" alt="" draggable="false"></div>
-          <div class="tokenAmount">${tokenIcon}<span>+${number(pack.tokens)}</span></div>
-          <button type="button" class="glossBtn tokenBuyBtn" data-pack="${pack.id}">
-            ${glossInner('')}
-          </button>
-        </article>`,
+          <div class="tokenCardBody">
+            <div class="tokenName"></div>
+            <div class="tokenArt"><img src="${packArt[pack.id]}" alt="" draggable="false"></div>
+            <div class="tokenAmount">${tokenIcon}<span>+${number(pack.tokens)}</span></div>
+            <button type="button" class="glossBtn mode-buy tokenBuyBtn" data-pack="${pack.id}">
+              ${glossInner('')}
+            </button>
+          </div>
+        </div>`,
           )
           .join('')}
       </div>
-      <p class="storeNote"></p>
-    </section>`
+    </div>`
 
-  // 4. Meow Coins Exchange Confirmation Modal (stacks smoothly on top of Token Shop, hub-style)
-  const confirmModal = document.createElement('div')
-  confirmModal.id = 'tokenConfirmModal'
-  confirmModal.className = 'huntModal confirmModal'
-  confirmModal.setAttribute('aria-hidden', 'true')
-  confirmModal.innerHTML = `
-    <div class="huntModalBackdrop"></div>
-    <section class="confirmCard" role="dialog" aria-modal="true">
-      <img class="tv-cat" src="${coinCat}" alt="" draggable="false">
-      <h2></h2>
-      <div class="prize">
-        <img class="confirmPackImg" src="${packArt.stack}" alt="" draggable="false">
-        <div><strong></strong><small></small></div>
-      </div>
-      <div class="confirmActions">
-        <button type="button" class="confirmCancel"></button>
-        <button type="button" class="confirmAccept"></button>
-      </div>
-    </section>`
-
-  root.append(wallet, balance, batModal, tokenModal, confirmModal)
+  root.append(wallet, balance, batModal, tokenModal)
 
   const balanceValue = balance.querySelector('.huntBalanceValue')
   const hudAddBtn = balance.querySelector('.huntAddBtn')
   const batCloseBtn = batModal.querySelector('.storeCloseBtn')
   const batPlusBtn = batModal.querySelector('.storePlusBtn')
-  const batCards = [...batModal.querySelectorAll('.batCard')]
+  const batCards = [...batModal.querySelectorAll('.batItem')]
   const tokenCloseBtn = tokenModal.querySelector('.storeCloseBtn')
   const tokenAdBtn = tokenModal.querySelector('.tokenBuyBtn[data-pack="ad"]')
-  const confirmCancel = confirmModal.querySelector('.confirmCancel')
-  const confirmAccept = confirmModal.querySelector('.confirmAccept')
 
   let loaded = false
-  let batOpen = false
-  let tokenOpen = false
-  let confirmOpen = false
-  let selectedPack = null
+  let activeModal = null // null | 'bats' | 'tokens'
   let adTimer = null
-  let hooks = { openAd: null, closeChat: null }
+  let hooks = { openAd: null, openExchange: null, closeChat: null }
 
   function syncCanvasLock() {
-    const anyOpen = batOpen || tokenOpen || confirmOpen
+    const anyOpen = activeModal !== null
     const world = document.querySelector('#world')
     if (world) world.inert = anyOpen
     if (anyOpen) {
@@ -229,7 +212,6 @@ export function createBatStore(root, renderer) {
   }
   setModalState(batModal, false)
   setModalState(tokenModal, false)
-  setModalState(confirmModal, false)
 
   function updateAdButton() {
     clearTimeout(adTimer)
@@ -242,30 +224,12 @@ export function createBatStore(root, renderer) {
       labelEl.textContent = `${mm}:${ss}`
       tokenAdBtn.classList.add('mode-cooldown')
       tokenAdBtn.classList.remove('mode-ad')
-      if (tokenOpen) adTimer = setTimeout(updateAdButton, 1000)
+      if (activeModal === 'tokens') adTimer = setTimeout(updateAdButton, 1000)
     } else {
-      labelEl.textContent = t('Смотреть')
+      labelEl.innerHTML = playSvg + '<span>' + t('Смотреть') + '</span>'
       tokenAdBtn.classList.add('mode-ad')
       tokenAdBtn.classList.remove('mode-cooldown')
     }
-  }
-
-  function updateConfirm() {
-    if (!selectedPack) return
-    confirmModal.querySelector('h2').textContent =
-      t('Купить жетоны за') + ' ' + number(selectedPack.cost) + '\u00a0Meow\u00a0Coins?'
-    confirmModal.querySelector('.confirmPackImg').src = packArt[selectedPack.id]
-    confirmModal.querySelector('.prize strong').textContent =
-      '+' + number(selectedPack.tokens) + ' ' + t('жетонов')
-    confirmModal.querySelector('.prize small').textContent =
-      number(shop.balance) + ' Meow Coins ' + t('на балансе')
-    confirmCancel.textContent = t('Отмена')
-    const missing = selectedPack.cost - shop.balance
-    confirmAccept.innerHTML =
-      missing > 0
-        ? t('Не хватает') + ' ' + meowIcon + number(missing)
-        : t('Купить') + ' ' + meowIcon + number(selectedPack.cost)
-    confirmAccept.disabled = missing > 0
   }
 
   function update() {
@@ -281,8 +245,6 @@ export function createBatStore(root, renderer) {
     batModal.querySelector('.storeTokenCount').textContent = number(tokens)
     batCloseBtn.setAttribute('aria-label', t('Закрыть'))
     batPlusBtn.setAttribute('aria-label', t('Купить жетоны'))
-    batModal.querySelector('.storeNote').textContent =
-      '+' + winTokens + ' ' + t('жетонов за победу') + ' · ' + t('Сила удара у всех бит одинаковая')
 
     batCards.forEach((card, i) => {
       const { id, name, price } = bats[i]
@@ -293,166 +255,123 @@ export function createBatStore(root, renderer) {
       card.querySelector('.batName').textContent = t(name)
       const btn = card.querySelector('.batActionBtn')
       const label = btn.querySelector('.glossLabel')
-      btn.classList.remove('mode-buy', 'mode-poor', 'mode-equip', 'mode-equipped')
+      btn.classList.remove('mode-buy', 'mode-equip', 'mode-equipped', 'is-muted')
       if (selected) {
         btn.classList.add('mode-equipped')
-        label.textContent = '✓ ' + t('Выбрана')
+        label.innerHTML = checkSvg + '<span>' + t('Выбрана') + '</span>'
         btn.setAttribute('aria-pressed', 'true')
       } else if (unlocked) {
         btn.classList.add('mode-equip')
         label.textContent = t('Выбрать')
         btn.setAttribute('aria-pressed', 'false')
-      } else if (canBuy) {
-        btn.classList.add('mode-buy')
-        label.innerHTML = tokenIcon + number(price)
-        btn.setAttribute('aria-pressed', 'false')
       } else {
-        btn.classList.add('mode-poor')
-        label.innerHTML = tokenIcon + number(price)
+        btn.classList.add('mode-buy')
+        btn.classList.toggle('is-muted', !canBuy)
+        label.innerHTML = tokenIcon + '<span>' + number(price) + '</span>'
         btn.setAttribute('aria-pressed', 'false')
       }
       btn.setAttribute(
         'aria-label',
         t(name) +
           ', ' +
-          (unlocked ? label.textContent : t('Купить') + ' ' + price + ' ' + t('жетонов')),
+          (unlocked
+            ? selected
+              ? t('Выбрана')
+              : t('Выбрать')
+            : t('Купить') + ' ' + price + ' ' + t('жетонов')),
       )
     })
 
     // Update Token Shop
     tokenModal.querySelector('.storeTitle').textContent = t('Магазин жетонов')
     tokenModal.querySelector('.storeTokenCount').textContent = number(tokens)
-    tokenModal.querySelector('.storeMeowCount').textContent = number(shop.balance)
     tokenCloseBtn.setAttribute('aria-label', t('Закрыть'))
-    tokenModal.querySelector('.storeNote').textContent =
-      '+' + winTokens + ' ' + t('жетонов за победу')
-    tokenModal.querySelector('.tokenCard[data-pack="ad"] .tokenName').textContent = t('За рекламу')
-    tokenModal.querySelector('.tokenCard[data-pack="ad"] .tokenAmount span').textContent =
+    tokenModal.querySelector('.tokenItem[data-pack="ad"] .tokenName').textContent = t('За рекламу')
+    tokenModal.querySelector('.tokenItem[data-pack="ad"] .tokenAmount span').textContent =
       '+' + number(adTokens)
     updateAdButton()
 
     for (const pack of tokenPacks) {
-      const card = tokenModal.querySelector(`.tokenCard[data-pack="${pack.id}"]`)
+      const card = tokenModal.querySelector(`.tokenItem[data-pack="${pack.id}"]`)
       if (!card) continue
       card.querySelector('.tokenName').textContent = t(pack.name)
       card.querySelector('.tokenAmount span').textContent = '+' + number(pack.tokens)
       const btn = card.querySelector('.tokenBuyBtn')
-      const affordable = shop.balance >= pack.cost
-      btn.classList.toggle('mode-buy', affordable)
-      btn.classList.toggle('mode-poor', !affordable)
-      btn.querySelector('.glossLabel').innerHTML = meowIcon + number(pack.cost)
+      btn.querySelector('.glossLabel').innerHTML = meowIcon + '<span>' + number(pack.cost) + '</span>'
       btn.setAttribute(
         'aria-label',
         t(pack.name) + ', +' + pack.tokens + ' ' + t('жетонов') + ', ' + pack.cost + ' Meow Coins',
       )
     }
-
-    if (confirmOpen) updateConfirm()
   }
 
-  function openBats() {
-    hooks.closeChat?.()
-    batOpen = true
-    setModalState(batModal, true)
+  function showModal(next) {
+    if (next) hooks.closeChat?.()
+    const prev = activeModal
+    activeModal = next
+    setModalState(batModal, next === 'bats')
+    setModalState(tokenModal, next === 'tokens')
+    if (next !== 'tokens') {
+      clearTimeout(adTimer)
+      adTimer = null
+    }
     syncCanvasLock()
-    update()
-    batCloseBtn.focus({ preventScroll: true })
-    if (!loaded) {
-      loaded = true
-      previews(renderer, batCards).catch(console.error)
+    if (next) {
+      update()
+      if (next === 'bats') {
+        batCloseBtn.focus({ preventScroll: true })
+        if (!loaded) {
+          loaded = true
+          previews(renderer, batCards).catch(console.error)
+        }
+      } else if (next === 'tokens') {
+        tokenCloseBtn.focus({ preventScroll: true })
+      }
+    } else if (prev === 'bats') {
+      wallet.focus({ preventScroll: true })
+    } else if (prev === 'tokens') {
+      hudAddBtn.focus({ preventScroll: true })
     }
   }
 
-  function closeBats() {
-    if (!batOpen) return
-    batOpen = false
-    setModalState(batModal, false)
-    syncCanvasLock()
-    if (!tokenOpen && !confirmOpen) wallet.focus({ preventScroll: true })
+  function openBats() {
+    showModal('bats')
   }
 
   function openTokens() {
-    hooks.closeChat?.()
-    tokenOpen = true
-    setModalState(tokenModal, true)
-    syncCanvasLock()
-    update()
-    tokenCloseBtn.focus({ preventScroll: true })
-  }
-
-  function closeTokens() {
-    if (!tokenOpen) return
-    tokenOpen = false
-    clearTimeout(adTimer)
-    adTimer = null
-    setModalState(tokenModal, false)
-    syncCanvasLock()
-    if (batOpen) batCloseBtn.focus({ preventScroll: true })
-    else hudAddBtn.focus({ preventScroll: true })
-  }
-
-  function openConfirm(pack) {
-    selectedPack = pack
-    confirmOpen = true
-    updateConfirm()
-    setModalState(confirmModal, true)
-    syncCanvasLock()
-    confirmCancel.focus({ preventScroll: true })
-  }
-
-  function closeConfirm() {
-    if (!confirmOpen) return
-    confirmOpen = false
-    setModalState(confirmModal, false)
-    syncCanvasLock()
-    if (tokenOpen) tokenCloseBtn.focus({ preventScroll: true })
+    showModal('tokens')
   }
 
   function closeAll() {
-    confirmOpen = false
-    tokenOpen = false
-    batOpen = false
+    if (activeModal === null) return
+    activeModal = null
     clearTimeout(adTimer)
     adTimer = null
-    setModalState(confirmModal, false)
-    setModalState(tokenModal, false)
     setModalState(batModal, false)
+    setModalState(tokenModal, false)
     syncCanvasLock()
   }
 
   function handleEscape() {
-    if (confirmOpen) {
-      closeConfirm()
-      return true
-    }
-    if (tokenOpen) {
-      closeTokens()
-      return true
-    }
-    if (batOpen) {
-      closeBats()
-      return true
-    }
-    return false
+    if (activeModal === null) return false
+    showModal(null)
+    return true
   }
 
   function focusTop() {
-    if (confirmOpen) confirmCancel.focus({ preventScroll: true })
-    else if (tokenOpen) tokenCloseBtn.focus({ preventScroll: true })
-    else if (batOpen) batCloseBtn.focus({ preventScroll: true })
+    if (activeModal === 'tokens') tokenCloseBtn.focus({ preventScroll: true })
+    else if (activeModal === 'bats') batCloseBtn.focus({ preventScroll: true })
   }
 
   // Event wiring
   wallet.onclick = openBats
   hudAddBtn.onclick = openTokens
-  batCloseBtn.onclick = closeBats
+  batCloseBtn.onclick = () => showModal(null)
   batPlusBtn.onclick = openTokens
-  tokenCloseBtn.onclick = closeTokens
-  confirmCancel.onclick = closeConfirm
+  tokenCloseBtn.onclick = () => showModal(null)
 
-  batModal.querySelector('.huntModalBackdrop').onclick = closeBats
-  tokenModal.querySelector('.huntModalBackdrop').onclick = closeTokens
-  confirmModal.querySelector('.huntModalBackdrop').onclick = closeConfirm
+  batModal.querySelector('.huntModalBackdrop').onclick = () => showModal(null)
+  tokenModal.querySelector('.huntModalBackdrop').onclick = () => showModal(null)
 
   for (const card of batCards) {
     const id = card.dataset.bat
@@ -475,19 +394,12 @@ export function createBatStore(root, renderer) {
 
   for (const pack of tokenPacks) {
     const btn = tokenModal.querySelector(`.tokenBuyBtn[data-pack="${pack.id}"]`)
-    if (btn) btn.onclick = () => openConfirm(pack)
-  }
-
-  confirmAccept.onclick = () => {
-    if (!confirmOpen || !selectedPack || confirmAccept.disabled) return
-    const packId = selectedPack.id
-    closeConfirm()
-    shop.exchangeMeow(packId)
+    if (btn) btn.onclick = () => hooks.openExchange?.(pack, packArt[pack.id])
   }
 
   shop.watch(update)
   document.addEventListener('visibilitychange', () => {
-    if (tokenOpen && !document.hidden) updateAdButton()
+    if (activeModal === 'tokens' && !document.hidden) updateAdButton()
   })
 
   return {
@@ -499,7 +411,7 @@ export function createBatStore(root, renderer) {
     handleEscape,
     focusTop,
     get isOpen() {
-      return batOpen || tokenOpen || confirmOpen
+      return activeModal !== null
     },
     bind(nextHooks) {
       hooks = { ...hooks, ...nextHooks }

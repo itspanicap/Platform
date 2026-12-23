@@ -1137,15 +1137,54 @@ nav,
   width: 1.03em;
   stroke-width: 3.6;
 }
-#reward {
+#reward,
+#meowExchange {
   text-align: center;
 }
-#reward h2 {
+#reward h2,
+#meowExchange h2 {
   font-size: 1.38em;
   line-height: 1.13;
   max-width: 13em;
   margin: 0.5em auto 0.65em;
   text-wrap: balance;
+}
+#meowExchange #exchangeArt {
+  width: 3.4em;
+  height: 3.4em;
+  object-fit: contain;
+  flex: none;
+}
+#meowExchange .prize strong {
+  color: #74fff3;
+}
+#meowExchange small {
+  font-size: 0.78em;
+  color: #c5c4cf;
+}
+#profile #exchangeBuy {
+  flex: 1.65;
+  gap: 0.34em;
+  color: #382004;
+  background: #ffce57;
+  padding-inline: 0.5em;
+}
+#profile #exchangeBuy i {
+  width: 1.32em;
+  aspect-ratio: 1;
+  background: url('./meow.webp') center/contain no-repeat;
+  flex: none;
+}
+#profile #exchangeBuy:disabled {
+  opacity: 0.62;
+  cursor: default;
+}
+#meowExchange button:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+#meowExchange button:focus-visible {
+  outline: 0.1em solid white;
+  outline-offset: 0.12em;
 }
 .tv-cat {
   display: block;
@@ -2895,41 +2934,43 @@ nav,
 }
 #roomPanel h2 { font-size: 1.18em; margin: 0 0 .55em .45em; }
 #profile.closing #roomPanel { animation: panelOut .22s both; }
-.roomEnter { animation: roomIn .42s var(--ease) var(--delay, 0ms) backwards; }
+.roomEnter { animation: roomIn .38s var(--ease) var(--delay, 0ms) backwards; }
 @keyframes roomIn {
-  from { opacity: 0; transform: translateY(.55em) scale(.96); }
+  from { opacity: 0; transform: translateY(.45em) scale(.97); }
 }
-.roomSkeleton {
-  display: grid;
-  grid-template-columns: 1.96em minmax(0,1fr) 5.2em;
-  height: 2.66em;
-  align-items: center;
-  padding: 0 .48em;
-  gap: .65em;
-  margin-bottom: .34em;
+#roomList > .roomSkeleton {
+  overflow: hidden;
   background: #212124cc;
-  border-radius: 1.45em;
-  animation: roomIn .32s var(--ease) var(--delay, 0ms) backwards;
+  animation: roomIn .3s var(--ease) var(--delay, 0ms) backwards;
 }
-.roomSkeleton i,
-.roomSkeleton span,
-.roomSkeleton b {
+#roomList .skelUser {
+  display: flex;
+  align-items: center;
+  gap: .65em;
+  min-width: 0;
+  overflow: hidden;
+}
+#roomList .skelUser i,
+#roomList .skelUser span,
+#roomList .roomSkeleton b {
   display: block;
+  flex: none;
   border-radius: 999px;
   background: linear-gradient(105deg, #2d2d35 30%, #444452 50%, #2d2d35 70%) 100% 0 / 300% 100%;
   animation: linkShine 1.35s ease-in-out infinite;
 }
-.roomSkeleton i {
+#roomList .skelUser i {
   width: 1.96em;
   height: 1.96em;
   border-radius: 50%;
 }
-.roomSkeleton span {
+#roomList .skelUser span {
   height: .82em;
-  width: 72%;
+  width: 62%;
+  min-width: 3em;
 }
-.roomSkeleton b {
-  height: 1.55em;
+#roomList .roomSkeleton b {
+  height: 1.6em;
   width: 100%;
 }
 .roomEmpty {
@@ -2963,6 +3004,7 @@ nav,
   margin-bottom: .34em;
   background: #212124ed;
   border-radius: 1.45em;
+  overflow: hidden;
 }
 #profile #roomList button:first-child {
   justify-content: flex-start;
