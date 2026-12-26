@@ -4,7 +4,9 @@ import * as T from 'three'
 import { collection } from '../collection/pack.js'
 import { addContactShadow } from '../collection/finish.js'
 import { toonSun } from '../shadows.js'
-import { targets, props, walls, furniture, wings, stairs, slope } from './villa.js'
+import { villa, wings, stairs, slope } from './villa.js'
+import { paintDeck, graffiti } from './paintwork.js'
+import { landmark, surroundings } from './landmarks.js'
 import {
   bake,
   group,
@@ -20,7 +22,7 @@ import {
 } from './models.js'
 
 // Bake parquet, tile joints, woven rugs and soft contact shadows into one floor map.
-function floorMap(f) {
+function floorMap(f, { id, furniture, props, walls }) {
   const tile = document.createElement('canvas')
   const pxPerMeter = 32
   tile.width = 44 * pxPerMeter
@@ -34,98 +36,102 @@ function floorMap(f) {
     c.roundRect(x - w / 2, z - d / 2, w, d, r)
     c.fill()
   }
-  rect(0, 0, 44, 32, 0, '#c7cad5')
-  for (let i = 0; i < 26; i++)
-    for (let j = 0; j < 20; j++)
-      rect(
-        (i - 12.5) * 1.75,
-        (j - 9.5) * 1.75,
-        1.73,
-        1.73,
-        0.02,
-        (i + j) % 3 ? '#ecebf1' : '#e6e7ef',
-      )
-  function wood(x, z, w, d) {
-    c.save()
-    c.beginPath()
-    c.rect(x - w / 2, z - d / 2, w, d)
-    c.clip()
-    c.fillStyle = '#bd8761'
-    c.fillRect(-22, -16, 44, 50)
-    const colors = ['#edbc8c', '#f0c190', '#efbd8d', '#f5ca9d', '#f3c698']
-    for (let i = 0; i < 102; i++)
-      for (let j = 0; j < 15; j++) {
-        const xx = -26 + j * 3.82 + ((i * 1.76) % 3.82),
-          zz = -16 + i * 0.5
-        rect(xx, zz, 3.8, 0.489, 0.013, colors[(i * 3 + j * 2) % 5])
-        for (let k = 0; k < 5; k++)
-          rect(xx + Math.sin(k + i), zz - 0.17 + k * 0.08, 0.92, 0.012, 0.005, '#ba6e3518')
-      }
-    c.restore()
-  }
-  wood(0, -5.5, 12, 21)
-  for (const sign of [-1, 1]) wood(sign * 18, 0, 8, 32)
-  wood(f ? -10 : 10, 0, 8, 32)
-  if (f) wood(0, 10, 12, 12)
+  if (id !== 'villa') paintDeck(c, rect, f, id)
   else {
-    rect(0, 25, 44, 18, 0, '#83c948')
-    for (let i = 0; i < 22; i++)
-      for (let j = 0; j < 9; j++) if ((i + j) % 2) rect(-21 + i * 2, 17 + j * 2, 2, 2, 0, '#8bd050')
-    wood(1, 25, 17, 14)
-    wood(15, 26, 10, 14)
-    for (let i = 0; i < 14; i++) rect(-17, 17 + i * 1.18, 2.24, 1, 0.13, '#fff1d9')
-    for (let i = 0; i < 18; i++) rect(-14.8 + i * 1.77, 17.24, 1.65, 1.23, 0.11, '#fff1d9')
-    rect(17, 18.45, 2.24, 1, 0.13, '#fff1d9')
-    for (const [x, z] of [
-      [15.78, 21.51],
-      [-10.61, 26.37],
-    ]) {
-      rect(x + 0.39, z - 0.27, 4, 3.98, 1.99, '#42255342')
+    rect(0, 0, 44, 32, 0, '#c7cad5')
+    for (let i = 0; i < 26; i++)
+      for (let j = 0; j < 20; j++)
+        rect(
+          (i - 12.5) * 1.75,
+          (j - 9.5) * 1.75,
+          1.73,
+          1.73,
+          0.02,
+          (i + j) % 3 ? '#ecebf1' : '#e6e7ef',
+        )
+    function wood(x, z, w, d) {
+      c.save()
+      c.beginPath()
+      c.rect(x - w / 2, z - d / 2, w, d)
+      c.clip()
+      c.fillStyle = '#bd8761'
+      c.fillRect(-22, -16, 44, 50)
+      const colors = ['#edbc8c', '#f0c190', '#efbd8d', '#f5ca9d', '#f3c698']
+      for (let i = 0; i < 102; i++)
+        for (let j = 0; j < 15; j++) {
+          const xx = -26 + j * 3.82 + ((i * 1.76) % 3.82),
+            zz = -16 + i * 0.5
+          rect(xx, zz, 3.8, 0.489, 0.013, colors[(i * 3 + j * 2) % 5])
+          for (let k = 0; k < 5; k++)
+            rect(xx + Math.sin(k + i), zz - 0.17 + k * 0.08, 0.92, 0.012, 0.005, '#ba6e3518')
+        }
+      c.restore()
     }
-    for (let i = 0; i < 1000; i++) {
-      const x = 21.8 * Math.sin(783 * i),
-        z = 25 + 8.8 * Math.sin(58.98 * i)
-      if ((x < -18.3 || (x > -15.7 && x < -7.55) || x > 20.1) && z > 18.28)
-        rect(x, z, 0.15, 0.07, 0.035, i % 3 ? '#67b642' : '#a3d855')
-    }
-  }
-  function rug(x, z, w, d, color, line) {
-    for (const [inset, fill] of [
-      [0, '#59497844'],
-      [0.065, color],
-      [0.38, line],
-      [0.45, color],
-      [0.56, line],
-      [0.6, color],
-    ]) {
-      rect(x, z, w - inset, d - inset, 0.48, fill)
-    }
-    for (let i = 0; i < w * 9; i++)
-      rect(x - w * 0.5 + i / 9, z, 0.018, d - 0.63, 0.006, '#ffffff0d')
-    for (const s of [-1, 1])
-      for (const t of [-1, 1]) {
-        c.save()
-        c.translate(x + s * (w / 2 - 0.63), z + t * (d / 2 - 0.62))
-        c.rotate(Math.PI / 4)
-        rect(0, 0, 0.24, 0.24, 0.02, line)
-        c.restore()
+    wood(0, -5.5, 12, 21)
+    for (const sign of [-1, 1]) wood(sign * 18, 0, 8, 32)
+    wood(f ? -10 : 10, 0, 8, 32)
+    if (f) wood(0, 10, 12, 12)
+    else {
+      rect(0, 25, 44, 18, 0, '#83c948')
+      for (let i = 0; i < 22; i++)
+        for (let j = 0; j < 9; j++)
+          if ((i + j) % 2) rect(-21 + i * 2, 17 + j * 2, 2, 2, 0, '#8bd050')
+      wood(1, 25, 17, 14)
+      wood(15, 26, 10, 14)
+      for (let i = 0; i < 14; i++) rect(-17, 17 + i * 1.18, 2.24, 1, 0.13, '#fff1d9')
+      for (let i = 0; i < 18; i++) rect(-14.8 + i * 1.77, 17.24, 1.65, 1.23, 0.11, '#fff1d9')
+      rect(17, 18.45, 2.24, 1, 0.13, '#fff1d9')
+      for (const [x, z] of [
+        [15.78, 21.51],
+        [-10.61, 26.37],
+      ]) {
+        rect(x + 0.39, z - 0.27, 4, 3.98, 1.99, '#42255342')
       }
+      for (let i = 0; i < 1000; i++) {
+        const x = 21.8 * Math.sin(783 * i),
+          z = 25 + 8.8 * Math.sin(58.98 * i)
+        if ((x < -18.3 || (x > -15.7 && x < -7.55) || x > 20.1) && z > 18.28)
+          rect(x, z, 0.15, 0.07, 0.035, i % 3 ? '#67b642' : '#a3d855')
+      }
+    }
+    function rug(x, z, w, d, color, line) {
+      for (const [inset, fill] of [
+        [0, '#59497844'],
+        [0.065, color],
+        [0.38, line],
+        [0.45, color],
+        [0.56, line],
+        [0.6, color],
+      ]) {
+        rect(x, z, w - inset, d - inset, 0.48, fill)
+      }
+      for (let i = 0; i < w * 9; i++)
+        rect(x - w * 0.5 + i / 9, z, 0.018, d - 0.63, 0.006, '#ffffff0d')
+      for (const s of [-1, 1])
+        for (const t of [-1, 1]) {
+          c.save()
+          c.translate(x + s * (w / 2 - 0.63), z + t * (d / 2 - 0.62))
+          c.rotate(Math.PI / 4)
+          rect(0, 0, 0.24, 0.24, 0.02, line)
+          c.restore()
+        }
+    }
+    if (f) rug(0, -2.65, 8.34, 5.93, '#434270', '#a6cbfc')
+    else rug(-3.41, -3.1, 4.6, 4.81, '#5471af', '#a6cbfc')
+    if (f) for (const z of [-8.4, 7.18]) rug(-9.8, z, 6.7, 6, '#498eaa', '#9ee4e9')
+    else rug(-10, 10.57, 6.8, 5.45, '#49a9a7', '#b8fff6')
+    if (f) {
+      rug(-18, -9.73, 6.75, 6.2, '#885586', '#ffcba3')
+      rug(18, -11.46, 6.85, 6.92, '#405995', '#9fe2ef')
+      rug(0, 6.56, 7.94, 5.22, '#825d99', '#fbd9c9')
+      rug(18, 9.04, 6.65, 5.62, '#385366', '#b9dbc1')
+    } else {
+      rug(10, -12.98, 6.32, 4.7, '#485288', '#98e5eb')
+      rug(18, -10.14, 6.6, 6.44, '#63559d', '#ffd8ad')
+      rug(-18, 9.53, 6.59, 6.53, '#4d919b', '#ffd994')
+    }
+    if (!f) rug(-9.15, -12.24, 1.66, 3.08, '#477880', '#f7d097')
   }
-  if (f) rug(0, -2.65, 8.34, 5.93, '#434270', '#a6cbfc')
-  else rug(-3.41, -3.1, 4.6, 4.81, '#5471af', '#a6cbfc')
-  if (f) for (const z of [-8.4, 7.18]) rug(-9.8, z, 6.7, 6, '#498eaa', '#9ee4e9')
-  else rug(-10, 10.57, 6.8, 5.45, '#49a9a7', '#b8fff6')
-  if (f) {
-    rug(-18, -9.73, 6.75, 6.2, '#885586', '#ffcba3')
-    rug(18, -11.46, 6.85, 6.92, '#405995', '#9fe2ef')
-    rug(0, 6.56, 7.94, 5.22, '#825d99', '#fbd9c9')
-    rug(18, 9.04, 6.65, 5.62, '#385366', '#b9dbc1')
-  } else {
-    rug(10, -12.98, 6.32, 4.7, '#485288', '#98e5eb')
-    rug(18, -10.14, 6.6, 6.44, '#63559d', '#ffd8ad')
-    rug(-18, 9.53, 6.59, 6.53, '#4d919b', '#ffd994')
-  }
-  if (!f) rug(-9.15, -12.24, 1.66, 3.08, '#477880', '#f7d097')
   c.translate(-wings[f][0], -wings[f][1])
   // These have model contacts or a painted canopy shadow already.
   const ownShadow = new Set(['picnic', 'bar', 'dinner', 'palm', 'parasol', 'sunshade'])
@@ -154,20 +160,23 @@ function floorMap(f) {
       glow.addColorStop(1, '#ffb31c00')
       rect(x, z, 3.4, 3.4, 0, glow)
     }
-  if (!f) c.clearRect(-5.5, 21.5, 13, 9)
+  if (!f && id === 'villa') c.clearRect(-5.5, 21.5, 13, 9)
   const texture = new T.CanvasTexture(tile)
   texture.colorSpace = T.SRGBColorSpace
   texture.anisotropy = 4
   return texture
 }
 
-export function buildVilla(scene) {
-  const { models } = collection({ separateBoxes: true })
+let assets
+export function buildVilla(scene, plan = villa) {
+  const { id, furniture, props, targets, walls } = plan
+  const themed = id !== 'villa'
+  const models = !themed && (assets ??= collection({ separateBoxes: true })).models
   const copies = {},
     selectable = new Map()
   const garden = group(scene)
   scene.add(toonSun())
-  scene.background = new T.Color(0x76dce2)
+  scene.background = new T.Color(id === 'orbit' ? 0x15173e : id === 'roofs' ? 0xffccac : 0x76dce2)
   function place(parent, name, x, y, z, s = 1, yaw = 0) {
     const pivot = group(parent, x, z, yaw)
     pivot.position.y = y
@@ -179,13 +188,14 @@ export function buildVilla(scene) {
   }
   // The park asset contains six different cartons under one scaled parent.
   const sizes = [1.05, 1, 1.38, 1, 1.38, 1.07]
-  models.boxes.children.forEach((box, i) => {
-    const model = box.clone()
-    model.position.set(0, 0, 0)
-    model.rotation.y = 0
-    model.scale.setScalar(sizes[i])
-    copies['carton' + (i + 1)] = model
-  })
+  if (!themed)
+    models.boxes.children.forEach((box, i) => {
+      const model = box.clone()
+      model.position.set(0, 0, 0)
+      model.rotation.y = 0
+      model.scale.setScalar(sizes[i])
+      copies['carton' + (i + 1)] = model
+    })
   for (const p of props.flat()) {
     if (copies[p.kind]) continue
     if (p.kind === 'cat' || p.kind === 'bin') {
@@ -199,37 +209,40 @@ export function buildVilla(scene) {
   }
 
   const viewer = new T.Vector3()
-  // Leave the ground open behind the cutout in the terrace.
-  for (const [x, z, w, d] of [
-    [0, -26, 110, 92],
-    [0, 45, 110, 28],
-    [-31, 25.5, 48, 11],
-    [32, 25.5, 46, 11],
-  ])
-    box(garden, 0x77c648, x, -0.36, z, w, 0.5, d)
-  for (let i = -4; i <= 4; i++) {
-    place(garden, 'trees', i * 5, -0.35, -54 + Math.sin(i), 1.6, i)
-  }
-  for (const side of [-1, 1]) {
-    for (let i = -9; i <= 6; i++) {
-      place(
-        garden,
-        'palm',
-        side * (25 + Math.sin(i)),
-        0,
-        i * 5 + Math.cos(i),
-        1.58 + 0.3 * Math.sin(i),
-        i,
-      )
+  if (themed) surroundings(garden, id)
+  else {
+    // Leave the ground open behind the cutout in the terrace.
+    for (const [x, z, w, d] of [
+      [0, -26, 110, 92],
+      [0, 45, 110, 28],
+      [-31, 25.5, 48, 11],
+      [32, 25.5, 46, 11],
+    ])
+      box(garden, 0x77c648, x, -0.36, z, w, 0.5, d)
+    for (let i = -4; i <= 4; i++) {
+      place(garden, 'trees', i * 5, -0.35, -54 + Math.sin(i), 1.6, i)
     }
-    box(garden, white, side * 22, 0.67, 25, 0.5, 1.4, 18, 0.13)
+    for (const side of [-1, 1]) {
+      for (let i = -9; i <= 6; i++) {
+        place(
+          garden,
+          'palm',
+          side * (25 + Math.sin(i)),
+          0,
+          i * 5 + Math.cos(i),
+          1.58 + 0.3 * Math.sin(i),
+          i,
+        )
+      }
+      box(garden, white, side * 22, 0.67, 25, 0.5, 1.4, 18, 0.13)
+    }
+    box(garden, white, 0, 0.67, 34, 44, 1.4, 0.5, 0.13)
+    bake(garden)
+    garden.updateMatrixWorld(true)
+    garden.traverse((n) => (n.matrixAutoUpdate = false))
+    gardenDecor(scene, place)
   }
-  box(garden, white, 0, 0.67, 34, 44, 1.4, 0.5, 0.13)
-  bake(garden)
-  garden.updateMatrixWorld(true)
-  garden.traverse((n) => (n.matrixAutoUpdate = false))
-  gardenDecor(scene, place)
-  let updateWater
+  let updateWater = () => {}
   const steps = group(scene)
   const { height, top, bottom, count, halfWidth } = stairs
   const run = bottom - top,
@@ -239,10 +252,10 @@ export function buildVilla(scene) {
     const z = bottom - (i + 0.5) * depth,
       y = rise * (i + 1)
     const width = halfWidth * 2 + (i === 0 ? 0.52 : i === 1 ? 0.26 : 0)
-    box(steps, 0x985333, 0, (y - 0.14) / 2, z, width - 0.08, y - 0.14, depth)
+    box(steps, themed ? navy : 0x985333, 0, (y - 0.14) / 2, z, width - 0.08, y - 0.14, depth)
     box(
       steps,
-      [0xe0a065, 0xe5a86d, 0xda985b, 0xe4a769][i % 4],
+      themed ? (i % 2 ? 0xb0c0d9 : 0x97abce) : [0xe0a065, 0xe5a86d, 0xda985b, 0xe4a769][i % 4],
       0,
       y - 0.078,
       z,
@@ -251,6 +264,19 @@ export function buildVilla(scene) {
       depth + 0.045,
       0.055,
     )
+    if (themed) {
+      box(
+        steps,
+        id === 'orbit' ? 0x61ffff : 0xffbf35,
+        0,
+        y + 0.005,
+        z + depth * 0.36,
+        width - 0.15,
+        0.013,
+        0.08,
+      )
+      continue
+    }
     for (let j = 0; j < 10; j++) {
       const phase = i * 29 + j * 8.21
       box(
@@ -273,7 +299,7 @@ export function buildVilla(scene) {
     }
     box(
       steps,
-      0x995431,
+      themed ? 0xffae26 : 0x995431,
       x,
       height / 2 + 1.06,
       (top + bottom) / 2,
@@ -282,6 +308,7 @@ export function buildVilla(scene) {
       Math.hypot(run, height) + 0.18,
       0.042,
     ).rotation.x = Math.atan(slope)
+    if (themed) continue
     // Wood battens frame the opening and continue the stair finish onto the landing.
     for (let j = 0; j < 12; j++)
       box(
@@ -302,29 +329,91 @@ export function buildVilla(scene) {
   steps.updateMatrixWorld(true)
   steps.traverse((n) => (n.matrixAutoUpdate = false))
   const levels = []
+  const blockers = []
+  const tall = new Set(['tower', 'mural', 'planet', 'pod', 'foodCart', 'hoop'])
   for (const [f, [cx, cz]] of wings.entries()) {
     const level = group(scene)
     levels.push(level)
     level.position.y = f * height
+    level.updateWorldMatrix(true, false)
     const floor = new T.Mesh(
       new T.PlaneGeometry(44, f ? 32 : 50),
-      new T.MeshBasicMaterial({ map: floorMap(f), alphaTest: 0.5 }),
+      new T.MeshBasicMaterial({ map: floorMap(f, plan), alphaTest: 0.5 }),
     )
     floor.position.set(cx, 0, cz + (f ? 0 : 9))
     floor.rotation.x = -Math.PI / 2
     level.add(floor)
+    if (id === 'roofs') {
+      const art = f
+        ? [
+            [0, -21, 1, -0.17],
+            [14, -36, 2, 0.16],
+            [-15, -39, 0, -0.13],
+          ]
+        : [
+            [0, 0, 2, -0.22],
+            [14, 17, 0, 0.14],
+            [-15, -10, 2, 0.16],
+            [-3, 22, 1, -0.12],
+          ]
+      for (const [x, z, i, angle] of art) {
+        const decal = new T.Mesh(
+          new T.PlaneGeometry(6.4, 2.4),
+          new T.MeshBasicMaterial({
+            map: graffiti(i),
+            transparent: true,
+            depthWrite: false,
+          }),
+        )
+        decal.rotation.set(-Math.PI / 2, 0, angle)
+        decal.position.set(x, 0.003, z)
+        level.add(decal)
+      }
+    }
     const staticFurniture = group(level)
-    box(staticFurniture, 0xe5e3e5, cx, -2.14, cz, 44, 4.24, 32)
+    box(
+      staticFurniture,
+      themed ? navy : 0xe5e3e5,
+      cx,
+      -2.14,
+      cz + (themed && !f ? 9 : 0),
+      44,
+      4.24,
+      themed && !f ? 50 : 32,
+    )
     level.add(
       wallShell(
         walls.filter((r) => r[4] === f),
         viewer,
         f * height,
+        id,
       ),
     )
     for (const [name, x, z, width, depth, yaw] of furniture[f]) {
       const item = targets[f].find((p) => p.w && p.x === x && p.z === z)
-      const unit = group(item ? level : staticFurniture, x, z, yaw)
+      const fades = themed && tall.has(name)
+      const unit = group(item || fades ? level : staticFurniture, x, z, yaw)
+      if (themed) {
+        landmark(unit, name, width, depth, f)
+        if (fades) {
+          // Keep tall objects out of the floor batch. Fade only the one between
+          // the camera and the local player, including its signs and rings.
+          bake(unit)
+          const bounds = new T.Box3().setFromObject(unit)
+          const parts = []
+          unit.traverse((mesh) => {
+            if (!mesh.isMesh) return
+            const solid = mesh.material
+            const ghost = solid.clone()
+            ghost.onBeforeCompile = solid.onBeforeCompile
+            ghost.customProgramCacheKey = solid.customProgramCacheKey
+            ghost.transparent = true
+            parts.push({ mesh, solid, ghost })
+          })
+          blockers.push({ bounds, parts })
+        }
+        continue
+      }
       if (name === 'sofa' || name === 'bench')
         unit.scale.x = Math.max(width, depth) / (name === 'sofa' ? 5.25 : 4.45)
       if (name === 'bed') unit.scale.set(width / 4.51, 1, depth / 4.55)
@@ -414,11 +503,36 @@ export function buildVilla(scene) {
       else jolts.set(unit, age + dt)
     }
   }
-  function cullFloors(cameraZ) {
+  function cullFloors(cameraZ, pitch = 0.9) {
+    const slope = Math.tan(pitch)
+    for (const {
+      bounds: { min, max },
+      parts,
+    } of blockers) {
+      const clearance = Math.max(
+        min.x - viewer.x,
+        viewer.x - max.x,
+        viewer.z - max.z,
+        viewer.y + Math.max(0, min.z - viewer.z) * slope - max.y,
+      )
+      const opacity = 0.11 + 0.89 * T.MathUtils.smoothstep(clearance, 0, 0.65)
+      for (const { mesh, solid, ghost } of parts) {
+        ghost.opacity = opacity
+        mesh.material = opacity < 1 ? ghost : solid
+      }
+    }
     if (levels[1]) levels[1].visible = cameraZ < 7
     if (levels[0]) levels[0].visible = cameraZ > -30
   }
-  return { copies, updateWater, viewer, highlight: selection(selectable), nudge, updateJolts, cullFloors }
+  return {
+    copies,
+    updateWater,
+    viewer,
+    highlight: selection(selectable),
+    nudge,
+    updateJolts,
+    cullFloors,
+  }
 }
 
 export function propShadow(parent, kind) {
@@ -439,15 +553,15 @@ export function propShadow(parent, kind) {
 }
 
 function selection(items) {
-  const cache=new WeakMap()
-  function smooth(source){
-    if(!cache.has(source)){
-      const raw=new T.BufferGeometry()
-      raw.setAttribute('position',source.attributes.position)
+  const cache = new WeakMap()
+  function smooth(source) {
+    if (!cache.has(source)) {
+      const raw = new T.BufferGeometry()
+      raw.setAttribute('position', source.attributes.position)
       raw.setIndex(source.index)
-      const geometry=mergeVertices(raw,.0001)
+      const geometry = mergeVertices(raw, 0.0001)
       geometry.computeVertexNormals()
-      cache.set(source,geometry)
+      cache.set(source, geometry)
     }
     return cache.get(source)
   }

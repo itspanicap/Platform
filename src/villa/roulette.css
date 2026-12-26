@@ -89,3 +89,34 @@
     transform: scale(1.09);
   }
 }
+
+#game #huntHud .huntRoll.mapRoll {
+  --pitch: min(45cqw, 85cqh);
+  background: radial-gradient(ellipse, #594e8e, #19132f);
+  strong {
+    bottom: calc(50% + 2.78em);
+    font-size: 0.117em;
+  }
+  .rollStrip {
+    top: 52%;
+  }
+  .rollCard {
+    height: 0.54em;
+    margin-top: -0.27em;
+    img {
+      border-radius: 0.06em;
+      border-width: 0.015em;
+      box-shadow: 0 0.017em #15122b, 0 0.04em 0.05em #100a1d66;
+    }
+    span {
+      font-size: 0.092em;
+      line-height: 1.14;
+      padding: 0.08em 0.55em 0.13em;
+      background: #19152d;
+      border-radius: 1em;
+    }
+  }
+  &.landed .rollWinner img {
+    border-color: #ffdb42;
+  }
+}

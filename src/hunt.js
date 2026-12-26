@@ -12,6 +12,7 @@ import { clock } from './mesh.js'
 import { jumpMotion } from './jump.js'
 import { playerShadow, moveShadow } from './spring.js'
 
+import { getPlan } from './villa/layouts.js'
 import { buildVilla, propShadow } from './villa/scene.js'
 import { huntHud } from './villa/hud.js'
 import { roundRewards, RANGE } from './villa/match.js'
@@ -23,9 +24,7 @@ import {
   slope,
   onStairs,
   elevation,
-  nearestTarget,
   distance,
-  inReach,
 } from './villa/villa.js'
 
 const game = document.querySelector('#game')
@@ -33,7 +32,25 @@ const scene = new T.Scene()
 scene.matrixAutoUpdate = false
 const camera = new T.PerspectiveCamera(38, 1, 0.18, 95)
 const fx = particles(scene)
-const { copies, updateWater, viewer, highlight, nudge, updateJolts, cullFloors } = buildVilla(scene)
+const worlds = new Map()
+let world
+function loadMap(id) {
+  if (world?.plan.id === id) return
+  for (const key of actors.keys()) release(key)
+  if (world) {
+    world.highlight(null, 0)
+    world.updateJolts(1)
+    scene.remove(world.root)
+  }
+  if (!worlds.has(id)) {
+    const plan = getPlan(id)
+    const root = new T.Group()
+    worlds.set(id, { root, plan, ...buildVilla(root, plan) })
+  }
+  world = worlds.get(id)
+  scene.background = world.root.background
+  scene.add(world.root)
+}
 const actors = new Map(),
   looks = new Map(),
   pool = []
@@ -131,7 +148,7 @@ function release(id) {
 function spawn(p) {
   let actor
   if (p.kind) {
-    const object = copies[p.kind].clone()
+    const object = world.copies[p.kind].clone()
     if (p.kind !== 'grill') object.getObjectByName('contact')?.removeFromParent()
     if (p.kind === 'cat') object.getObjectByName('catModel').rotation.y = 0
     const shadow = new T.Group()
@@ -286,10 +303,10 @@ function animate(p, me, dt, reset, end) {
       if (temp.z < 1 && temp.z > -1) hud.damage((temp.x + 1) * 50, (1 - temp.y) * 50, hp)
       fx.burst(tmpPoint, [0xff2450, 0xffee45, 0xffffff], hp ? 32 : 56, 4.6)
     } else {
-      const item = nearestTarget(p)
+      const item = world.plan.nearestTarget(p)
       a.club.tip.getWorldPosition(tmpPoint)
-      if (item && inReach(p, item, RANGE)) {
-        nudge(item)
+      if (item && world.plan.inReach(p, item, RANGE)) {
+        world.nudge(item)
         tmpPoint.set(item.x, elevation(item.x, item.z) + 0.56, item.z)
       }
       fx.burst(tmpPoint, [0xffac20, 0xffee89, 0xffffff], 20, 3.95)
@@ -348,6 +365,8 @@ function simulate(dt) {
 function render(dt) {
   const me = state?.actors.find((a) => a.id === self)
   if (!me) return
+  loadMap(state.map)
+  const { updateWater, viewer, highlight, updateJolts, cullFloors } = world
   const reset = lastRound !== state.round
   game.classList.toggle('huntRolling', !!state.draw)
   if (state.draw) {
@@ -381,7 +400,7 @@ function render(dt) {
     pos.z,
   )
   marker.rotation.x = onStairs(pos.x, pos.z) ? Math.atan(slope) : 0
-  highlight(me.kind ? nearestTarget(me) : null, elapsed)
+  highlight(me.kind ? world.plan.nearestTarget(me) : null, elapsed)
   const signals = state.signals?.length || 0
   if (signals > previousSignals) audio.huntCue('shout')
   previousSignals = signals
@@ -426,7 +445,7 @@ function render(dt) {
   lastRound = state.round
   const pitch = 0.675 + zoom * 0.225
   viewer.copy(pos)
-  cullFloors(cameraZ)
+  cullFloors(cameraZ, pitch)
   if (cameraZ > 8) updateWater(elapsed)
   fx.update(dt)
   const base = elevation(cameraX, cameraZ) + 0.68

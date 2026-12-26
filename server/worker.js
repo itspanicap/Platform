@@ -1,3 +1,4 @@
+import { DRAW, HIDE, nextMap } from './hunt-maps.js'
 import http from 'node:http'
 import { randomInt } from 'node:crypto'
 import { WebSocketServer } from 'ws'
@@ -19,7 +20,7 @@ let currentBuild = process.env.CURRENT_BUILD || BUILD_ID
 
 const ROOM_CAPACITY = 20
 const CAPACITY = 8
-const HUNT_PREPARATION_MS = 14500 // 4.5s draw plus 10s for hiding
+const HUNT_PREPARATION_MS = (DRAW + HIDE) * 1000
 const TICK_MS = Math.round(1000 / 20)
 const MSG_POSE = 2
 const MSG_PEERS_POSE = 3
@@ -124,7 +125,11 @@ function drawHunter(players) {
   for (let i = 1; i <= CAPACITY - players.size; i++) candidates.push(-i)
   const fresh = candidates.filter(id => id !== previous?.winner)
   const pool = fresh.length ? fresh : candidates.length ? candidates : [...players.keys()]
-  players.draw = { round: (previous?.round ?? 0) + 1, winner: pool[randomInt(pool.length)] }
+  players.draw = {
+    round: (previous?.round ?? 0) + 1,
+    map: nextMap(previous?.map, randomInt),
+    winner: pool[randomInt(pool.length)],
+  }
   players.drawTime = Date.now()
 }
 

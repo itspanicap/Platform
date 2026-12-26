@@ -1,4 +1,5 @@
-import { walls, furniture, stairs } from './villa.js'
+import { getPlan } from './layouts.js'
+import { stairs } from './villa.js'
 import { t } from '../i18n.js'
 
 const scale = 8,
@@ -9,7 +10,7 @@ const scale = 8,
 const clamp = (v, min, max) => Math.max(min, Math.min(max, v))
 
 // Draw once in world coordinates. Pan a square window over the cached plan.
-function floorPlan() {
+function floorPlan({ id, walls, furniture }) {
   const canvas = document.createElement('canvas')
   canvas.width = width * scale
   canvas.height = full * scale
@@ -23,16 +24,25 @@ function floorPlan() {
     c.fill()
   }
   rect(0, -7, width, full, '#192337')
-  rect(0, 25, 44, 18, '#448e71', 1)
-  rect(1, 25, 17, 14, '#bf9468', 0.6)
-  rect(15, 26, 10, 14, '#bf9468', 0.6)
-  for (const [z, room, hall] of [
-    [-32, '#876ea0', '#b79abe'],
-    [0, '#526e98', '#83a6c6'],
-  ]) {
-    rect(0, z, 44, 32, room)
-    rect(0, z, 44, 4, hall)
-    rect(0, z, 12, 32, hall)
+  if (id === 'villa') {
+    rect(0, 25, 44, 18, '#448e71', 1)
+    rect(1, 25, 17, 14, '#bf9468', 0.6)
+    rect(15, 26, 10, 14, '#bf9468', 0.6)
+    for (const [z, room, hall] of [
+      [-32, '#876ea0', '#b79abe'],
+      [0, '#526e98', '#83a6c6'],
+    ]) {
+      rect(0, z, 44, 32, room)
+      rect(0, z, 44, 4, hall)
+      rect(0, z, 12, 32, hall)
+    }
+  } else {
+    const ship = id === 'orbit'
+    rect(0, -32, 44, 32, ship ? '#53669b' : '#a87595')
+    rect(0, 9, 44, 50, ship ? '#4083a5' : '#bb936e')
+    if (ship) {
+      for (const z of [-37, 7]) rect(0, z, 8, 8, '#4abedb', 4)
+    } else rect(-3, 26, 14, 14, '#35aeca')
   }
   for (const [key, x, z, w, d] of furniture.flat()) {
     if (key === 'pool') {
@@ -53,7 +63,7 @@ function floorPlan() {
   return canvas
 }
 export function minimap(button) {
-  const plan = floorPlan()
+  let plan, currentMap
   const canvas = button.firstChild
   const ctx = canvas.getContext('2d')
   let expanded = false,
@@ -70,8 +80,19 @@ export function minimap(button) {
   }
   resize(false)
   button.onclick = () => resize(!expanded)
-  function draw(me, scan, tick, signals) {
-    const frame = [Math.round(me.x * 10), Math.round(me.z * 10), Math.round(me.yaw * 10), !!scan, signals.length].join('/')
+  function draw(me, scan, tick, signals, id) {
+    if (!plan || currentMap !== id) {
+      plan = floorPlan(getPlan(id))
+      currentMap = id
+      previous = ''
+    }
+    const frame = [
+      Math.round(me.x * 10),
+      Math.round(me.z * 10),
+      Math.round(me.yaw * 10),
+      !!scan,
+      signals.length,
+    ].join('/')
     if (!scan && !signals.length && previous === frame) return
     if (previous !== '' && tick - lastTick < 0.05 && tick >= lastTick) return
     lastTick = tick

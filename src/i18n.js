@@ -1,5 +1,15 @@
 import { local as localStorage } from './storage.js'
 const en = {
+  'Карта выбрана!': 'Map selected!',
+  'Где играем?': 'Where are we playing?',
+  'Вилла': 'Villa',
+  'Звездолёт': 'Starship',
+  'Крыши': 'Rooftops',
+  'Палуба': 'Deck',
+  'Мостик': 'Bridge',
+  'Ангар': 'Hangar',
+  'Терраса': 'Terrace',
+  'Площадка': 'Court',
   'Новый раунд через': 'Next round in',
   'Новый раунд…': 'Next round…',
   'Биты': 'Bats',

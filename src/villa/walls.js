@@ -68,7 +68,7 @@ function outlines(rectangles) {
   return shapes
 }
 
-export function wallShell(rectangles, viewer, base) {
+export function wallShell(rectangles, viewer, base, id = 'villa') {
   const h = 3.25
   const geometry = new T.ExtrudeGeometry(outlines(rectangles), {
     depth: h - 0.2,
@@ -82,7 +82,7 @@ export function wallShell(rectangles, viewer, base) {
   geometry.deleteAttribute('uv')
   const smooth = mergeVertices(toCreasedNormals(geometry, Math.PI * 0.31))
   const material = paint({
-    color: 0xf7faff,
+    color: id === 'orbit' ? 0x56668d : id === 'roofs' ? 0x965668 : 0xf7faff,
     gloss: 0.065,
     declarations: 'uniform vec3 viewer; uniform float base;',
     uniforms: { viewer: { value: viewer }, base: { value: base } },
@@ -96,6 +96,27 @@ export function wallShell(rectangles, viewer, base) {
      float mask = smoothstep(.18,.72,delta.z)*(1.-smoothstep(1.45,2.65,offset));
      diffuseColor.a *= 1.-.89*mask;
      outgoingLight *= .74 + .26*smoothstep(.0,1.45,pos.y);
+     ${
+       id === 'roofs'
+         ? `
+       float row = pos.y * 2.4;
+       float brick = (pos.x + pos.z) * .91 + mod(floor(row),2.)*.5;
+       vec2 joint = abs(fract(vec2(brick,row))-.5);
+       outgoingLight *= 1. - .22*smoothstep(.45,.5,max(joint.x,joint.y));
+       if(pos.y > 3.02) outgoingLight = vec3(.71,.72,.79);
+       else if(pos.y > 2.87) outgoingLight = vec3(1.,.53,.1);
+     `
+         : id === 'orbit'
+           ? `
+       float panel = abs(fract((pos.x+pos.z)*.33)-.5);
+       outgoingLight *= 1. - .35*smoothstep(.48,.5,panel);
+       if(pos.y > 3.07) outgoingLight = vec3(.65,.81,1.);
+       else if(pos.y > 2.93 || (pos.y > .54 && pos.y < .62 && panel < .36))
+         outgoingLight = vec3(.05,1.,1.);
+       else if(pos.y < .82 || pos.y > 2.78) outgoingLight *= .52;
+     `
+           : ''
+     }
      if(pos.y<.23) outgoingLight *= vec3(.18,.105,.073);
      else if(pos.y<.27) outgoingLight *= vec3(.81,.51,.27);
    `,

@@ -260,131 +260,143 @@ for (const item of furniture[1]) {
   item[1] += wings[1][0]
   item[2] += wings[1][1]
 }
-// Decor and usable furniture share one list for hit testing and the selection outline.
-const outdoor = new Set(['palm', 'lounger', 'parasol', 'sunshade', 'grill'])
-export const targets = props.map((floor, f) => [
-  ...floor,
-  ...furniture[f]
-    .filter(([kind]) => outdoor.has(kind))
-    .map(([kind, x, z, w, d, yaw = 0]) => ({ kind, x, z, w, d, yaw, f })),
-])
-export function nearestTarget(p) {
-  let best,
-    score = 3.1
-  for (const item of targets[p.f]) {
-    const dx = p.x - item.x,
-      dz = p.z - item.z
-    const c = Math.cos(item.yaw || 0),
-      s = Math.sin(item.yaw || 0)
-    const gap = Math.hypot(
-      Math.max(0, Math.abs(dx * c - dz * s) - (item.w || 0.9) / 2),
-      Math.max(0, Math.abs(dx * s + dz * c) - (item.d || 0.9) / 2),
-    )
-    if (gap < score && inReach(p, item, 5)) {
-      best = item
-      score = gap
-    }
-  }
-  return best
-}
-const partitions = [...walls, ...rails]
-const blocks = [
-  ...partitions,
-  ...furniture.flat().map(([kind, x, z, w, d]) => {
-    const inset = ['pool', 'planter'].includes(kind) ? 0 : 0.24
-    return [x, z, w - inset, d - inset]
-  }),
-]
-// Small props use circular footprints. Keep the clearance around hard walls.
-const small = props.flat().map(({ kind, x, z }) => ({
-  x,
-  z,
-  r: kind.startsWith('carton') ? 0.72 : ['light', 'ball', 'cat', 'vacuum'].includes(kind) ? 0.41 : 0.53,
-}))
-function obstacle(x, z) {
-  for (const p of small) if ((x - p.x) ** 2 + (z - p.z) ** 2 < p.r * p.r) return p
-}
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
-const radius = 0.32
-export function clear(x, z, ignoreProps = false) {
-  const inside = Math.abs(x) < 21.42 && z >= -48 && z <= 33.35
-  return (
-    inside &&
-    !blocks.some(([cx, cz, w, d]) => {
+
+export function createPlan(id, walls, furniture, props, spawns) {
+  // Decor and usable furniture share one list for hit testing and the selection outline.
+  const outdoor = new Set(['palm', 'lounger', 'parasol', 'sunshade', 'grill'])
+  const targets = props.map((floor, f) => [
+    ...floor,
+    ...furniture[f]
+      .filter(([kind]) => outdoor.has(kind))
+      .map(([kind, x, z, w, d, yaw = 0]) => ({ kind, x, z, w, d, yaw, f })),
+  ])
+  function nearestTarget(p) {
+    let best,
+      score = 3.1
+    for (const item of targets[p.f]) {
+      const dx = p.x - item.x,
+        dz = p.z - item.z
+      const c = Math.cos(item.yaw || 0),
+        s = Math.sin(item.yaw || 0)
+      const gap = Math.hypot(
+        Math.max(0, Math.abs(dx * c - dz * s) - (item.w || 0.9) / 2),
+        Math.max(0, Math.abs(dx * s + dz * c) - (item.d || 0.9) / 2),
+      )
+      if (gap < score && inReach(p, item, 5)) {
+        best = item
+        score = gap
+      }
+    }
+    return best
+  }
+  const partitions = [...walls, ...rails]
+  const blocks = [
+    ...partitions,
+    ...furniture.flat().map(([kind, x, z, w, d]) => {
+      const inset = ['pool', 'planter'].includes(kind) ? 0 : 0.24
+      return [x, z, w - inset, d - inset]
+    }),
+  ]
+  // Small props use circular footprints. Keep the clearance around hard walls.
+  const small = props.flat().map(({ kind, x, z }) => ({
+    x,
+    z,
+    r: kind.startsWith('carton')
+      ? 0.72
+      : ['light', 'ball', 'cat', 'vacuum'].includes(kind)
+        ? 0.41
+        : 0.53,
+  }))
+  function obstacle(x, z) {
+    for (const p of small) if ((x - p.x) ** 2 + (z - p.z) ** 2 < p.r * p.r) return p
+  }
+  const radius = 0.32
+  function clear(x, z, ignoreProps = false) {
+    const inside = Math.abs(x) < 21.42 && z >= -48 && z <= 33.35
+    return (
+      inside &&
+      !blocks.some(([cx, cz, w, d]) => {
+        const a = Math.max(0, Math.abs(x - cx) - w / 2),
+          b = Math.max(0, Math.abs(z - cz) - d / 2)
+        return a * a + b * b < radius ** 2
+      }) &&
+      (ignoreProps || !obstacle(x, z))
+    )
+  }
+  function inReach(a, b, range) {
+    if (distance(a, b) > range) return false
+    // Check each partition along the segment, including the corners of doorways.
+    return !partitions.some(([x, z, w, d]) => {
+      const dx = b.x - a.x || 1e-8,
+        dz = b.z - a.z || 1e-8
+      const u = (x - a.x) / dx,
+        v = (z - a.z) / dz
+      const r = w / 2 / Math.abs(dx),
+        s = d / 2 / Math.abs(dz)
+      return Math.max(0, u - r, v - s) <= Math.min(1, u + r, v + s)
+    })
+  }
+  // Project a blocked step onto the nearest face or rounded corner.
+  // Only accept forward progress, so a tight gap cannot alternate between two contacts.
+  function slideBlock(p, x, z, dash) {
+    for (const [cx, cz, w, d] of blocks) {
       const a = Math.max(0, Math.abs(x - cx) - w / 2),
         b = Math.max(0, Math.abs(z - cz) - d / 2)
-      return a * a + b * b < radius ** 2
-    }) &&
-    (ignoreProps || !obstacle(x, z))
-  )
-}
-export function inReach(a, b, range) {
-  if (distance(a, b) > range) return false
-  // Check each partition along the segment, including the corners of doorways.
-  return !partitions.some(([x, z, w, d]) => {
-    const dx = b.x - a.x || 1e-8,
-      dz = b.z - a.z || 1e-8
-    const u = (x - a.x) / dx,
-      v = (z - a.z) / dz
-    const r = w / 2 / Math.abs(dx),
-      s = d / 2 / Math.abs(dz)
-    return Math.max(0, u - r, v - s) <= Math.min(1, u + r, v + s)
-  })
-}
-// Project a blocked step onto the nearest face or rounded corner.
-// Only accept forward progress, so a tight gap cannot alternate between two contacts.
-function slideBlock(p, x, z, dash) {
-  for (const [cx, cz, w, d] of blocks) {
-    const a = Math.max(0, Math.abs(x - cx) - w / 2),
-      b = Math.max(0, Math.abs(z - cz) - d / 2)
-    if ((!a && !b) || a * a + b * b >= radius ** 2) continue
-    const push = (radius + 1e-6) / Math.hypot(a, b) - 1
-    const u = x + Math.sign(x - cx) * a * push,
-      v = z + Math.sign(z - cz) * b * push
-    if ((u - p.x) * (x - p.x) + (v - p.z) * (z - p.z) <= 0 || !clear(u, v, dash)) continue
-    p.x = u
-    p.z = v
-    return true
+      if ((!a && !b) || a * a + b * b >= radius ** 2) continue
+      const push = (radius + 1e-6) / Math.hypot(a, b) - 1
+      const u = x + Math.sign(x - cx) * a * push,
+        v = z + Math.sign(z - cz) * b * push
+      if ((u - p.x) * (x - p.x) + (v - p.z) * (z - p.z) <= 0 || !clear(u, v, dash)) continue
+      p.x = u
+      p.z = v
+      return true
+    }
+    return false
   }
-  return false
-}
-export function walk(p, dx, dz, dt) {
-  const count = Math.ceil((Math.max(Math.abs(dx), Math.abs(dz)) * dt) / 0.13)
-  for (let i = 0; i < count; i++) {
-    const x = p.x + (dx * dt) / count,
-      z = p.z + (dz * dt) / count
-    const dash = p.boost > 0 || (p.kind && p.power > 8.4)
-    const prop = !dash && obstacle(x, z)
-    if (prop && obstacle(p.x, p.z) === prop) {
-      // Finish leaving a small prop without snapping after a dash.
-      if (clear(x, z, true)) {
+  function walk(p, dx, dz, dt) {
+    const count = Math.ceil((Math.max(Math.abs(dx), Math.abs(dz)) * dt) / 0.13)
+    for (let i = 0; i < count; i++) {
+      const x = p.x + (dx * dt) / count,
+        z = p.z + (dz * dt) / count
+      const dash = p.boost > 0 || (p.kind && p.power > 8.4)
+      const prop = !dash && obstacle(x, z)
+      if (prop && obstacle(p.x, p.z) === prop) {
+        // Finish leaving a small prop without snapping after a dash.
+        if (clear(x, z, true)) {
+          p.x = x
+          p.z = z
+        }
+      } else if (prop) {
+        // Slide around the rim even on a head-on approach, trying either free side.
+        const vx = p.x - prop.x,
+          vz = p.z - prop.z
+        const delta = Math.hypot(x - p.x, z - p.z) / prop.r
+        const angle = Math.atan2(vz, vx),
+          sign = vx * dz - vz * dx < 0 ? -1 : 1
+        for (const side of [sign, -sign]) {
+          const a = angle + side * delta
+          const u = prop.x + (prop.r + 1e-6) * Math.cos(a),
+            v = prop.z + (prop.r + 1e-6) * Math.sin(a)
+          if ((u - p.x) * dx + (v - p.z) * dz > 0 && clear(u, v)) {
+            p.x = u
+            p.z = v
+            break
+          }
+        }
+      } else if (clear(x, z, dash)) {
         p.x = x
         p.z = z
+      } else if (!slideBlock(p, x, z, dash)) {
+        if (clear(x, p.z, dash)) p.x = x
+        if (clear(p.x, z, dash)) p.z = z
       }
-    } else if (prop) {
-      // Slide around the rim even on a head-on approach, trying either free side.
-      const vx = p.x - prop.x,
-        vz = p.z - prop.z
-      const delta = Math.hypot(x - p.x, z - p.z) / prop.r
-      const angle = Math.atan2(vz, vx),
-        sign = vx * dz - vz * dx < 0 ? -1 : 1
-      for (const side of [sign, -sign]) {
-        const a = angle + side * delta
-        const u = prop.x + (prop.r + 1e-6) * Math.cos(a),
-          v = prop.z + (prop.r + 1e-6) * Math.sin(a)
-        if ((u - p.x) * dx + (v - p.z) * dz > 0 && clear(u, v)) {
-          p.x = u
-          p.z = v
-          break
-        }
-      }
-    } else if (clear(x, z, dash)) {
-      p.x = x
-      p.z = z
-    } else if (!slideBlock(p, x, z, dash)) {
-      if (clear(x, p.z, dash)) p.x = x
-      if (clear(p.x, z, dash)) p.z = z
+      p.f = Number(elevation(p.x, p.z) >= height / 2)
     }
-    p.f = Number(elevation(p.x, p.z) >= height / 2)
   }
+
+  return { id, walls, furniture, props, spawns, targets, clear, walk, inReach, nearestTarget }
 }
+
+export const villa = createPlan('villa', walls, furniture, props)
+export const { targets, clear, walk, inReach, nearestTarget } = villa

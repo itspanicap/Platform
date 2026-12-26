@@ -215,6 +215,7 @@ async function main() {
                 'db.js',
                 'auth.js',
                 'hunt-economy.js',
+                'hunt-maps.js',
               ]) {
                 await uploadFile(
                   sftp,

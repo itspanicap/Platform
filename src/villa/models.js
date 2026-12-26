@@ -56,6 +56,194 @@ export function tube(g, c, x, y, z, r, h, bottom = r) {
 export function disguise(kind) {
   const g = group()
   switch (kind) {
+    case 'alien':
+      oval(g, 0x26b995, 0, 0.35, 0, 0.4, 0.33, 0.35)
+      oval(g, 0x88fa64, 0, 0.89, 0, 0.61, 0.54, 0.52)
+      for (const s of [-1, 1]) {
+        oval(g, navy, s * 0.25, 0.96, 0.44, 0.115, 0.178, 0.065).rotation.z = -s * 0.4
+        oval(g, white, s * 0.25, 1.03, 0.496, 0.042)
+        oval(g, 0x34bf93, s * 0.3, 0.15, 0.12, 0.18, 0.14, 0.24)
+        tube(g, 0x34bf93, s * 0.28, 1.44, 0, 0.04, 0.4).rotation.z = -s * 0.48
+        oval(g, gold, s * 0.38, 1.62, 0, 0.082)
+      }
+      break
+    case 'hydro':
+      tube(g, white, 0, 0.31, 0, 0.53, 0.6, 0.35)
+      tube(g, navy, 0, 0.62, 0, 0.48, 0.09)
+      for (let i = 0; i < 7; i++) {
+        const a = group(g, 0, 0, i * 2.4)
+        oval(a, i % 2 ? 0x23cfa1 : 0x80ed7b, 0, 0.94, 0.24, 0.135, 0.48, 0.12).rotation.x = 0.57
+      }
+      oval(g, pink, 0, 1.35, 0, 0.23, 0.32, 0.23)
+      break
+    case 'flux':
+      box(g, navy, 0, 0.5, 0, 1.05, 1, 1.05, 0.15)
+      for (let i = 0; i < 4; i++) {
+        const a = group(g, 0, 0, (i * Math.PI) / 2)
+        box(a, 0x7364ec, 0, 0.5, 0.5, 0.79, 0.8, 0.08, 0.04)
+        box(a, aqua, 0, 0.5, 0.56, 0.4, 0.4, 0.07, 0.035).rotation.z = Math.PI / 4
+      }
+      tube(g, aqua, 0, 1, 0, 0.34, 0.06)
+      break
+    case 'medkit':
+      box(g, white, 0, 0.47, 0, 1.13, 0.84, 0.8, 0.13)
+      box(g, 0xf44568, 0, 0.63, 0, 1.18, 0.14, 0.83, 0.05)
+      for (const angle of [0, Math.PI / 2])
+        box(g, 0xf44568, 0, 0.91, 0, 0.5, 0.06, 0.17, 0.025).rotation.y = angle
+      box(g, navy, 0, 0.58, 0.433, 0.39, 0.24, 0.065, 0.025)
+      break
+    case 'seat':
+      tube(g, navy, 0, 0.1, 0, 0.31, 0.19, 0.49)
+      tube(g, white, 0, 0.42, 0, 0.16, 0.7)
+      oval(g, 0xff7547, 0, 0.81, 0, 0.54, 0.18, 0.54)
+      oval(g, 0xff7547, 0, 1.09, -0.36, 0.49, 0.44, 0.19).rotation.x = -0.3
+      break
+    case 'beacon':
+      tube(g, navy, 0, 0.18, 0, 0.43, 0.35, 0.51)
+      tube(g, white, 0, 0.66, 0, 0.22, 0.69, 0.35)
+      tube(g, navy, 0, 1, 0, 0.43, 0.18)
+      oval(g, 0xff4a51, 0, 1.25, 0, 0.365, 0.42, 0.365)
+      oval(g, 0xffc285, 0, 1.37, 0.335, 0.19, 0.095, 0.05)
+      break
+    case 'rover':
+      box(g, gold, 0, 0.42, 0, 0.91, 0.49, 1.14, 0.1)
+      for (const s of [-1, 1])
+        for (const z of [-0.33, 0.33]) {
+          tube(g, navy, s * 0.46, 0.28, z, 0.28, 0.23).rotation.z = 1.57
+          tube(g, white, s * 0.58, 0.28, z, 0.15, 0.04).rotation.z = 1.57
+        }
+      box(g, white, 0, 0.86, 0, 0.65, 0.42, 0.5, 0.07)
+      oval(g, navy, 0, 0.88, 0.26, 0.2)
+      oval(g, aqua, 0, 0.88, 0.42, 0.11)
+      break
+    case 'comm':
+      tube(g, navy, 0, 0.24, 0, 0.35, 0.48, 0.52)
+      tube(g, 0x5378a4, 0, 0.63, 0, 0.12, 0.67)
+      {
+        const dish = group(g)
+        dish.position.y = 1
+        dish.rotation.x = 0.59
+        tube(dish, white, 0, 0, 0, 0.62, 0.38, 0.17)
+        tube(dish, 0x4787d4, 0, 0.2, 0, 0.51, 0.03)
+        tube(dish, navy, 0, 0.4, 0, 0.04, 0.4)
+        oval(dish, gold, 0, 0.61, 0, 0.13)
+      }
+      break
+    case 'sample':
+      tube(g, 0x803de1, 0, 0.23, 0, 0.55, 0.44, 0.49)
+      for (let i = 0; i < 6; i++) {
+        const a = group(g, 0, 0, (i * Math.PI) / 3)
+        tube(a, i % 2 ? pink : aqua, 0, 0.77, 0.28, 0.13, 0.77 + i * 0.05, 0.16).rotation.x = 0.16
+      }
+      tube(g, white, 0, 0.41, 0, 0.58, 0.1)
+      break
+    case 'hoops':
+      oval(g, 0xff7021, 0, 0.5, 0, 0.51)
+      for (const angle of [0, Math.PI / 2]) {
+        const band = tube(g, navy, 0, 0.5, 0, 0.516, 0.036)
+        band.rotation.z = angle
+      }
+      tube(g, navy, 0, 0.5, 0, 0.516, 0.036).rotation.x = 1.57
+      break
+    case 'cone':
+      box(g, navy, 0, 0.09, 0, 0.91, 0.18, 0.91, 0.07)
+      tube(g, 0xff580d, 0, 0.67, 0, 0.09, 1.05, 0.39)
+      tube(g, white, 0, 0.7, 0, 0.21, 0.23, 0.28)
+      break
+    case 'paint':
+      tube(g, 0x4371ee, 0, 0.44, 0, 0.5, 0.86, 0.43)
+      for (const h of [0.1, 0.8]) tube(g, white, 0, h, 0, 0.51, 0.075)
+      tube(g, 0xffd522, 0, 0.9, 0, 0.48, 0.09)
+      for (const x of [-0.15, 0.08, 0.21])
+        oval(g, 0xffd522, x, 0.78, 0.452, 0.105, x > 0 ? 0.18 : 0.32, 0.09)
+      break
+    case 'pigeon':
+      for (const s of [-1, 1]) {
+        oval(g, 0xff9736, s * 0.15, 0.1, 0.16, 0.13, 0.09, 0.24)
+        oval(g, 0x555a81, s * 0.32, 0.46, -0.07, 0.17, 0.28, 0.46).rotation.x = 0.36
+      }
+      oval(g, 0xa2b9d2, 0, 0.48, 0, 0.39, 0.42, 0.54)
+      oval(g, 0x168e9c, 0, 0.78, 0.21, 0.32, 0.32, 0.35)
+      oval(g, 0x65759c, 0, 1.03, 0.26, 0.35)
+      for (const s of [-1, 1]) {
+        oval(g, white, s * 0.21, 1.07, 0.5, 0.114)
+        oval(g, navy, s * 0.21, 1.09, 0.58, 0.061)
+      }
+      oval(g, gold, 0, 0.97, 0.65, 0.137, 0.083, 0.18)
+      break
+    case 'boombox':
+      box(g, navy, 0, 0.48, 0, 1.34, 0.87, 0.59, 0.1)
+      box(g, 0xf82e81, 0, 0.48, 0.29, 1.27, 0.78, 0.07, 0.03)
+      for (const s of [-1, 1]) {
+        tube(g, navy, s * 0.34, 0.42, 0.35, 0.261, 0.1).rotation.x = 1.57
+        oval(g, aqua, s * 0.34, 0.42, 0.41, 0.13, 0.13, 0.05)
+        box(g, navy, s * 0.36, 1, 0, 0.1, 0.21, 0.11)
+      }
+      box(g, gold, 0, 1.12, 0, 0.81, 0.13, 0.16, 0.05)
+      break
+    case 'cactus':
+      tube(g, 0xff7645, 0, 0.31, 0, 0.43, 0.62, 0.33)
+      tube(g, 0xffcf78, 0, 0.58, 0, 0.48, 0.15)
+      oval(g, 0x13b373, 0, 1, 0, 0.28, 0.68, 0.29)
+      for (const s of [-1, 1]) {
+        oval(g, 0x52d75f, s * 0.34, 1 + s * 0.1, 0, 0.19, 0.36, 0.18).rotation.z = -s * 0.61
+        oval(g, pink, s * 0.08, 1.64, 0, 0.13)
+      }
+      break
+    case 'barrel':
+      tube(g, 0x208dae, 0, 0.68, 0, 0.51, 1.34)
+      for (const y of [0.1, 0.47, 0.9, 1.33]) tube(g, navy, 0, y, 0, 0.55, 0.09)
+      tube(g, gold, 0.23, 1.37, 0, 0.12, 0.06)
+      break
+    case 'tire':
+      for (const y of [0.25, 0.72]) {
+        part(g, new T.TorusGeometry(0.41, 0.22, 8, 24), 0x24223a, 0, y, 0).rotation.x = 1.57
+        for (let i = 0; i < 14; i++)
+          box(group(g, 0, 0, (i * Math.PI) / 7), 0x413956, 0, y, 0.59, 0.17, 0.26, 0.08, 0.03)
+      }
+      break
+    case 'crate':
+      box(g, 0x902c58, 0, 0.4, 0, 1.02, 0.8, 0.88, 0.09)
+      for (const y of [0.16, 0.49, 0.77]) box(g, 0xff5242, 0, y, 0, 1.12, 0.17, 0.99, 0.05)
+      for (const x of [-0.3, 0, 0.3])
+        for (const z of [-0.21, 0.21]) {
+          tube(g, 0x19c587, x, 0.87, z, 0.089, 0.31, 0.128)
+          tube(g, white, x, 1.06, z, 0.092, 0.06)
+        }
+      break
+    case 'toolbox':
+      box(g, 0xe5363b, 0, 0.38, 0, 1.1, 0.75, 0.74, 0.09)
+      box(g, navy, 0, 0.58, 0, 1.14, 0.12, 0.77, 0.04)
+      for (const x of [-0.32, 0.32]) box(g, white, x, 0.59, 0.4, 0.13, 0.23, 0.06, 0.03)
+      box(g, gold, 0, 0.83, 0, 0.56, 0.21, 0.17, 0.065)
+      break
+    case 'bot':
+      tube(g, navy, 0, 0.19, 0, 0.38, 0.34)
+      box(g, white, 0, 0.67, 0, 1.1, 0.91, 0.88, 0.24)
+      box(g, navy, 0, 0.71, 0.39, 0.9, 0.55, 0.22, 0.1)
+      for (const side of [-1, 1]) {
+        oval(g, aqua, side * 0.21, 0.73, 0.51, 0.077, 0.14, 0.04)
+        oval(g, gold, side * 0.55, 0.72, 0, 0.12, 0.24, 0.21)
+      }
+      tube(g, navy, 0, 1.19, 0, 0.035, 0.25)
+      oval(g, pink, 0, 1.34, 0, 0.105)
+      break
+    case 'tank':
+      tube(g, navy, 0, 0.69, 0, 0.38, 1.32)
+      tube(g, aqua, 0, 0.66, 0, 0.39, 0.88)
+      for (const y of [0.17, 1.15]) tube(g, white, 0, y, 0, 0.445, 0.15)
+      for (const side of [-1, 1]) box(g, navy, side * 0.35, 0.67, 0, 0.12, 1, 0.44, 0.05)
+      tube(g, gold, 0, 1.39, 0, 0.25, 0.12)
+      break
+    case 'spray':
+      tube(g, navy, 0, 0.6, 0, 0.37, 1.16)
+      tube(g, pink, 0, 0.6, 0, 0.38, 1)
+      tube(g, white, 0, 1.23, 0, 0.2, 0.17, 0.36)
+      tube(g, navy, 0, 1.4, 0, 0.15, 0.2)
+      oval(g, gold, 0, 1.41, 0.145, 0.055)
+      for (const z of [-0.36, 0.36])
+        box(g, gold, 0, 0.62, z, 0.33, 0.33, 0.09, 0.04).rotation.z = 0.78
+      break
     case 'cooler':
       box(g, 0xf55054, 0, 0.4, 0, 1.2, 0.78, 0.87, 0.1)
       box(g, white, 0, 0.8, 0, 1.27, 0.21, 0.96, 0.09)

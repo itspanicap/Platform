@@ -1,23 +1,13 @@
 import { RESPAWN } from './transform.js'
 import { moveAvatar } from '../movement.js'
-import {
-  targets,
-  nearestTarget,
-  props,
-  clear,
-  inReach,
-  distance,
-  walk,
-  onStairs,
-  wings,
-} from './villa.js'
-
+import { distance, onStairs, wings } from './villa.js'
+import { getPlan } from './layouts.js'
+import { DRAW, HIDE } from '../../server/hunt-maps.js'
+export { DRAW, HIDE }
 export const STEP = 0.05
 export const RANGE = 2.25
 export const CAPACITY = 8
-export const DRAW = 4.5
 export const REVEAL = 1.3
-export const HIDE = 10
 export const SEEK = 150
 const SILENCE = 60
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)]
@@ -47,96 +37,106 @@ const spawnSites = [
     [0, -44],
   ],
 ]
-const kinds = [...new Set(props.flat().map((p) => p.kind))]
-const allowed = new Set(targets.flat().map((p) => p.kind))
+const routes = new Map()
+function navigation(plan) {
+  if (routes.has(plan)) return routes.get(plan)
+  const { props, targets, clear, inReach } = plan
+  const kinds = [...new Set(props.flat().map((p) => p.kind))]
+  const allowed = new Set(targets.flat().map((p) => p.kind))
 
-// A one-metre navigation grid. The search uses the same obstacles as human movement.
-function navigationGrid() {
-  const nodes = new Map()
-  for (let x = -22; x <= 22; x++)
-    for (let z = -48; z <= 34; z++) {
-      if (clear(x, z)) nodes.set(x * 100 + z, { x, z })
-    }
-  for (const [key, n] of nodes)
-    n.edges = [100, -100, 1, -1]
-      .map((d) => nodes.get(key + d))
-      .filter((m) => m && clear((n.x + m.x) / 2, (n.z + m.z) / 2))
-  // Exclude isolated cells behind furniture, even if their centres are clear.
-  const reachable = new Set([nodes.get(0)])
-  for (const n of reachable) for (const edge of n.edges) reachable.add(edge)
-  return [...reachable]
-}
-const graph = navigationGrid()
-const accessible = new Set(graph.map(({ x, z }) => x * 100 + z))
-
-// Pair a disguise with a free grid cell beside a real object of the same kind.
-// Leave room for the model itself and avoid doorways, stairs and open corridors.
-const cover = props.map((floor) => {
-  const spots = []
-  for (const prop of floor) {
-    const { x, z, kind } = prop
-    for (const [dx, dz] of [
-      [1.6, 0],
-      [-1.6, 0],
-      [0, 1.6],
-      [0, -1.6],
-    ]) {
-      const spot = { x: Math.round(x + dx), z: Math.round(z + dz), kind }
-      if (!accessible.has(spot.x * 100 + spot.z)) continue
-      if (onStairs(spot.x, spot.z) || !inReach(spot, prop, 2.2)) continue
-      if (floor.some((item) => distance(item, spot) < 1.24)) continue
-      if (![-0.36, 0.36].every((d) => clear(spot.x + d, spot.z) && clear(spot.x, spot.z + d)))
-        continue
-      if (Math.abs(spot.z - wings[prop.f][1]) < 2.5 || Math.abs(spot.x) < 2.5) continue
-      spots.push(spot)
-    }
+  // A one-metre navigation grid. The search uses the same obstacles as human movement.
+  function navigationGrid() {
+    const nodes = new Map()
+    for (let x = -22; x <= 22; x++)
+      for (let z = -48; z <= 34; z++) {
+        if (clear(x, z)) nodes.set(x * 100 + z, { x, z })
+      }
+    for (const [key, n] of nodes)
+      n.edges = [100, -100, 1, -1]
+        .map((d) => nodes.get(key + d))
+        .filter((m) => m && clear((n.x + m.x) / 2, (n.z + m.z) / 2))
+    // Exclude isolated cells behind furniture, even if their centres are clear.
+    const reachable = new Set([nodes.get(0)])
+    for (const n of reachable) for (const edge of n.edges) reachable.add(edge)
+    return [...reachable]
   }
-  return spots
-})
+  const graph = navigationGrid()
+  const accessible = new Set(graph.map(({ x, z }) => x * 100 + z))
 
-function escapeSpot(p, threat) {
-  let best,
-    score = -Infinity
-  for (const spot of cover[p.f]) {
-    const travel = distance(p, spot)
-    if (travel < 5 || travel > 14) continue
-    // Prefer breaking line of sight and returning to a plausible hiding place.
-    const value =
-      distance(spot, threat) -
-      0.5 * travel +
-      (inReach(spot, threat, 20) ? 0 : 5) +
-      (spot.kind === p.kind ? 4 : 0)
-    if (value > score) {
-      score = value
-      best = spot
+  // Pair a disguise with a free grid cell beside a real object of the same kind.
+  // Leave room for the model itself and avoid doorways, stairs and open corridors.
+  const cover = props.map((floor) => {
+    const spots = []
+    for (const prop of floor) {
+      const { x, z, kind } = prop
+      for (const [dx, dz] of [
+        [1.6, 0],
+        [-1.6, 0],
+        [0, 1.6],
+        [0, -1.6],
+      ]) {
+        const spot = { x: Math.round(x + dx), z: Math.round(z + dz), kind }
+        if (!accessible.has(spot.x * 100 + spot.z)) continue
+        if (onStairs(spot.x, spot.z) || !inReach(spot, prop, 2.2)) continue
+        if (floor.some((item) => distance(item, spot) < 1.24)) continue
+        if (![-0.36, 0.36].every((d) => clear(spot.x + d, spot.z) && clear(spot.x, spot.z + d)))
+          continue
+        if (Math.abs(spot.z - wings[prop.f][1]) < 2.5 || Math.abs(spot.x) < 2.5) continue
+        spots.push(spot)
+      }
     }
-  }
-  return best || pick(props[p.f])
-}
+    return spots
+  })
 
-function route(bot, goal) {
-  const nearest = (p) => graph.reduce((a, b) => (distance(a, p) < distance(b, p) ? a : b))
-  const start = nearest(bot),
-    end = nearest(goal)
-  const queue = [start],
-    parent = new Map([[start, null]])
-  for (const node of queue) {
-    if (node === end) break
-    for (const n of node.edges) {
-      if (parent.has(n)) continue
-
-      parent.set(n, node)
-      queue.push(n)
+  function escapeSpot(p, threat) {
+    let best,
+      score = -Infinity
+    for (const spot of cover[p.f]) {
+      const travel = distance(p, spot)
+      if (travel < 5 || travel > 14) continue
+      // Prefer breaking line of sight and returning to a plausible hiding place.
+      const value =
+        distance(spot, threat) -
+        0.5 * travel +
+        (inReach(spot, threat, 20) ? 0 : 5) +
+        (spot.kind === p.kind ? 4 : 0)
+      if (value > score) {
+        score = value
+        best = spot
+      }
     }
+    return best || pick(props[p.f])
   }
-  const path = []
-  if (parent.has(end)) for (let n = end; n !== start; n = parent.get(n)) path.push(n)
-  // Join the grid before turning around furniture from a fractional spawn.
-  if (path.length && active(bot) && distance(bot, start) > 0.34) path.push(start)
-  return path
+
+  function route(bot, goal) {
+    const nearest = (p) => graph.reduce((a, b) => (distance(a, p) < distance(b, p) ? a : b))
+    const start = nearest(bot),
+      end = nearest(goal)
+    const queue = [start],
+      parent = new Map([[start, null]])
+    for (const node of queue) {
+      if (node === end) break
+      for (const n of node.edges) {
+        if (parent.has(n)) continue
+
+        parent.set(n, node)
+        queue.push(n)
+      }
+    }
+    const path = []
+    if (parent.has(end)) for (let n = end; n !== start; n = parent.get(n)) path.push(n)
+    // Join the grid before turning around furniture from a fractional spawn.
+    if (path.length && active(bot) && distance(bot, start) > 0.34) path.push(start)
+    return path
+  }
+
+  const nav = { ...plan, kinds, allowed, cover, escapeSpot, route }
+  routes.set(plan, nav)
+  return nav
 }
 
 export function huntMatch({ frameDriven = false, capacity = 4, networked = false } = {}) {
+  let nav
   const players = new Map()
   let phase,
     time,
@@ -147,10 +147,11 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
   const human = () => list().filter((p) => p.id > 0)
   function setup(p, hunter, slot) {
     const f = slot % 3 === 2 ? 1 : 0
-    const sites = spawnSites[slot % 3].filter(
+    const candidates = (nav.spawns || spawnSites)[slot % 3]
+    const sites = candidates.filter(
       ([x, z]) => !list().some((q) => q !== p && q.f === f && distance(q, { x, z }) < 1),
     )
-    const [x, z] = hunter ? [0, 0.4] : pick(sites.length ? sites : spawnSites[slot % 3])
+    const [x, z] = hunter ? [0, 0.4] : pick(sites.length ? sites : candidates)
     Object.assign(p, {
       x,
       z,
@@ -158,7 +159,7 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
       hunter,
       caught: false,
       respawn: 0,
-      kind: hunter ? '' : pick(kinds),
+      kind: hunter ? '' : pick(nav.kinds),
       speed: 0,
       vx: 0,
       vz: 0,
@@ -182,7 +183,7 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
       cover: -1,
     })
     if (p.id < 0 && !hunter) {
-      const spots = cover[f]
+      const spots = nav.cover[f]
       const taken = list().filter((q) => q !== p && q.f === f && spots[q.cover])
       const options = spots.filter((spot) => {
         const d = distance(p, spot)
@@ -197,6 +198,7 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
   }
   function begin(draw) {
     if (networked && !draw) return
+    nav = navigation(getPlan(draw?.map))
     const previous = list().find((p) => p.hunter)?.id
     for (const p of list()) p.f = -1
     for (const id of players.keys()) if (id < 0) players.delete(id)
@@ -289,7 +291,7 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
   }
   function inspect(p) {
     p.strike++
-    const target = hiding().find((q) => !(q.shield > 0) && inReach(p, q, RANGE))
+    const target = hiding().find((q) => !(q.shield > 0) && nav.inReach(p, q, RANGE))
     p.impact = target ? [round2(target.x), round2(target.z), target.hp - 1] : null
     p.cool = target ? 0.45 : 1.75
     if (!target) return notify(p, 'miss')
@@ -340,7 +342,7 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
         p.power = 24
       }
     } else if (key === 'use' && !p.cool) {
-      const nearest = nearestTarget(p)
+      const nearest = nav.nearestTarget(p)
       if (nearest) {
         p.kind = nearest.kind
         p.cool = 0.6
@@ -374,7 +376,7 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
     const nearby = list()
       .filter((q) => active(q) !== active(p) && !q.respawn)
       .sort((a, b) => distance(a, p) - distance(b, p))
-    const threat = nearby.find((q) => inReach(p, q, 5))
+    const threat = nearby.find((q) => nav.inReach(p, q, 5))
     brain.plan -= STEP
     brain.focus -= STEP
     if (brain.last && distance(p, brain.last) < 0.025 && (p.dx || p.dz)) brain.stuck += STEP
@@ -390,7 +392,7 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
       let prey = nearby.find((q) => q.id === brain.lock)
       const seen =
         nearby.find(
-          (q) => inReach(p, q, 8) && (q.speed > 0.1 || q.boost || distance(p, q) < 2.6),
+          (q) => nav.inReach(p, q, 8) && (q.speed > 0.1 || q.boost || distance(p, q) < 2.6),
         ) || nearby.find((q) => q.signal)
       if (!prey || brain.focus <= 0) {
         prey = seen || (time < 35 ? nearby[0] : null)
@@ -400,12 +402,12 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
           brain.plan = 0
         }
       }
-      if (prey && inReach(p, prey, 1.95) && !p.cool && !prey.shield) inspect(p)
+      if (prey && nav.inReach(p, prey, 1.95) && !p.cool && !prey.shield) inspect(p)
       // Sample scenery during patrol, using the same reach and miss penalty as players.
       brain.check = (brain.check || 0) - STEP
       if (!prey && !p.cool && brain.check <= 0) {
-        const item = nearestTarget(p)
-        if (item && item !== brain.checked && inReach(p, item, RANGE)) {
+        const item = nav.nearestTarget(p)
+        if (item && item !== brain.checked && nav.inReach(p, item, RANGE)) {
           brain.checked = item
           brain.check = 0.8 + Math.random() * 2.2
           if (Math.random() < 0.65) {
@@ -423,15 +425,15 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
       }
       if (brain.plan <= 0 || (!prey && !brain.path.length)) {
         const floor = nearby.some((q) => q.f === p.f) ? p.f : 1 - p.f
-        const goal = prey || pick(props[floor])
-        brain.path = route(p, goal)
+        const goal = prey || pick(nav.props[floor])
+        brain.path = nav.route(p, goal)
         brain.plan = prey ? 0.55 : floor === p.f ? 6 : 14
       }
       if (
         prey &&
         active(prey) &&
-        inReach(p, prey, 2.4) &&
-        clear((p.x + prey.x) / 2, (p.z + prey.z) / 2)
+        nav.inReach(p, prey, 2.4) &&
+        nav.clear((p.x + prey.x) / 2, (p.z + prey.z) / 2)
       ) {
         brain.path = [prey]
       }
@@ -442,11 +444,11 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
       const flee = phase === 'seek' && threat && (runner || exposed)
       if (flee && (!brain.flee || brain.plan <= 0)) {
         if (!p.power) p.power = 10
-        brain.path = route(p, escapeSpot(p, threat))
+        brain.path = nav.route(p, nav.escapeSpot(p, threat))
         brain.plan = 1.6
       } else if (phase === 'hide' && brain.plan <= 0) {
-        const spot = Number.isInteger(p.cover) && cover[p.f][p.cover]
-        brain.path = route(p, spot || pick(props[p.f]))
+        const spot = Number.isInteger(p.cover) && nav.cover[p.f][p.cover]
+        brain.path = nav.route(p, spot || pick(nav.props[p.f]))
         brain.plan = Infinity
       }
       brain.flee = !!flee
@@ -508,7 +510,7 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
     if (p.respawn) return
     const burst = active(p) ? Math.max(p.boost / 1.65, (p.power - 8.4) / 1.6, 0) : 0
     const speed = (p.id < 0 ? 4.65 : 5.928) * (1 + Math.min(1, burst * 3) * 0.63)
-    moveAvatar(p, p.dx, p.dz, dt, walk, speed)
+    moveAvatar(p, p.dx, p.dz, dt, nav.walk, speed)
   }
   function frame(id, dt, owns = () => true) {
     const p = players.get(id)
@@ -539,6 +541,7 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
       }))
     return {
       type: 'hunt',
+      map: nav.id,
       draw:
         phase === 'draw'
           ? {
@@ -577,6 +580,7 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
       round,
       time,
       phase,
+      map: nav.id,
       rows: list().map((p) => fields.map((k) => (typeof p[k] === 'number' ? round2(p[k]) : p[k]))),
     }
   }
@@ -591,11 +595,17 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
       !['draw', 'hide', 'seek', 'hunters', 'props'].includes(data.phase)
     )
       return false
+    const incoming = navigation(getPlan(draw?.map))
+    if ((data.map ?? 'villa') !== incoming.id) return false
     const rows = []
     for (const row of data.rows) {
       if (!Array.isArray(row) || row.length !== fields.length) return false
       const p = Object.fromEntries(fields.map((k, i) => [k, row[i]]))
-      if (!Number.isInteger(p.id) || !validPose(p) || (p.kind !== '' && !allowed.has(p.kind)))
+      if (
+        !Number.isInteger(p.id) ||
+        !validPose(p) ||
+        (p.kind !== '' && !incoming.allowed.has(p.kind))
+      )
         return false
       const old = players.get(p.id)
       if (old && old.caught === p.caught && round === data.round && keep(p.id)) {
@@ -610,6 +620,7 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
       (networked && (draw?.round !== data.round || hunters[0].id !== draw.winner))
     )
       return false
+    nav = incoming
     if (round !== data.round) brains.clear()
     players.clear()
     for (const p of rows) players.set(p.id, p)

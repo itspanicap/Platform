@@ -4,6 +4,11 @@ import { minimap } from './minimap.js'
 import { onStairs } from './villa.js'
 import './hud.css'
 
+const areas = {
+  orbit: ['Палуба', 'Мостик', 'Ангар'],
+  roofs: ['Крыши', 'Терраса', 'Площадка'],
+  villa: ['1 этаж', '2 этаж', 'Двор'],
+}
 const notes = {
   hit: 'Попадание! Ещё один удар',
   hurt: 'Ранен! Ускорение!',
@@ -102,10 +107,8 @@ export function huntHud(action) {
     text(timer, pad(Math.floor(seconds / 60)) + ':' + pad(seconds % 60))
     timer.classList.toggle('urgent', seconds <= 10)
     text(count, String(s.left))
-    text(
-      map.lastChild,
-      t(me.z > 16 ? 'Двор' : onStairs(me.x, me.z) ? 'Лестница' : me.f ? '2 этаж' : '1 этаж'),
-    )
+    const area = areas[s.map][me.z > 16 ? 2 : me.f]
+    text(map.lastChild, t(onStairs(me.x, me.z) ? 'Лестница' : area))
     const pins = s.signals || []
     hearts.hidden = !hide
     hearts.classList.toggle('hurt', me.hp === 1)
@@ -121,7 +124,7 @@ export function huntHud(action) {
         el.style.top = point[1] + '%'
       }
     })
-    if (!wait) plan.draw(me, s.scan, tick, pins)
+    if (!wait) plan.draw(me, s.scan, tick, pins, s.map)
     signal.hidden = !hide || s.phase !== 'seek' || s.silence == null
     signal.disabled = s.signalling != null ? !!s.signalling : !!pins.length
     const signalDeg = Math.round((s.silence ?? 0) * 6)
@@ -156,10 +159,7 @@ export function huntHud(action) {
     if (end) {
       result.classList.toggle('hunters', s.phase === 'hunters')
       result.classList.toggle('props', s.phase === 'props')
-      text(
-        winner,
-        t(s.phase === 'hunters' ? 'Охотники победили!' : 'Предметы победили!'),
-      )
+      text(winner, t(s.phase === 'hunters' ? 'Охотники победили!' : 'Предметы победили!'))
       prize.hidden = !earned
       text(prize.lastChild, '+' + winTokens + ' ' + t('жетонов'))
       text(nextRound, t(seconds ? 'Новый раунд через' : 'Новый раунд…'))
@@ -167,10 +167,10 @@ export function huntHud(action) {
       if (remaining.textContent !== String(seconds)) {
         text(remaining, String(seconds))
         if (motion.matches && seconds)
-          remaining.animate(
-            [{ scale: '0.76' }, { scale: '1.13', offset: 0.38 }, { scale: '1' }],
-            { duration: 320, easing: 'ease-out' },
-          )
+          remaining.animate([{ scale: '0.76' }, { scale: '1.13', offset: 0.38 }, { scale: '1' }], {
+            duration: 320,
+            easing: 'ease-out',
+          })
       }
     }
   }
@@ -188,5 +188,12 @@ export function huntHud(action) {
     root.append(label)
     setTimeout(() => label.remove(), 800)
   }
-  return { root, update, damage, resetResult, toggleMap: () => map.click(), collapseMap: plan.collapse }
+  return {
+    root,
+    update,
+    damage,
+    resetResult,
+    toggleMap: () => map.click(),
+    collapseMap: plan.collapse,
+  }
 }
