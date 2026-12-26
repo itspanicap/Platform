@@ -456,3 +456,26 @@ test('joining mid-round during hide or seek assigns the player as a seeker', (t)
   assert.equal(m.players.get(3).x, 0)
   assert.equal(m.players.get(3).z, 0.4)
 })
+
+test('a patrolling bot can strike empty furniture and pays the usual miss cooldown', (t) => {
+  t.mock.method(Math, 'random', () => 0.2)
+  const m = huntMatch({ networked: true, capacity: 2 })
+  m.startNetworkRound({ round: 1, winner: -1 }, [1])
+  tick(m, DRAW + HIDE - STEP)
+  const seeker = m.players.get(-1)
+  const hider = m.players.get(1)
+  Object.assign(hider, { x: 0, z: 30, f: 0 })
+  const spot = props[0].flatMap(({ x, z }) =>
+    [-1.5, 1.5].map((dx) => ({ x: x + dx, z, f: 0 })),
+  ).find((p) => clear(p.x, p.z) && distance(p, hider) > 10 &&
+    nearestTarget(p) && inReach(p, nearestTarget(p), 2.25))
+  assert.ok(spot)
+  Object.assign(seeker, spot)
+  m.step()
+  assert.equal(seeker.strike, 1)
+  assert.equal(seeker.impact, null)
+  assert.equal(seeker.cool, 1.75)
+  assert.equal(hider.hp, 2)
+  tick(m, 1)
+  assert.equal(seeker.strike, 1)
+})

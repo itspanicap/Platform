@@ -3,17 +3,6 @@ import { portraitCanvas } from '../portrait.js'
 import { DRAW, REVEAL } from './match.js'
 import './roulette.css'
 
-const palette = [
-  '#26baff',
-  '#9764ff',
-  '#f05698',
-  '#19cda2',
-  '#ff8832',
-  '#637ffa',
-  '#ad50ed',
-  '#25bccd',
-]
-
 export function roulette(root, renderer, audio, profile) {
   const panel = document.createElement('div')
   panel.className = 'huntRoll'
@@ -27,10 +16,9 @@ export function roulette(root, renderer, audio, profile) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)')
   let signature, round, age, stopped
   function build({ ids, winner }, self) {
-    const faces = ids.map((id, index) => {
+    const faces = ids.map((id) => {
       const card = document.createElement('div')
       card.className = 'rollCard'
-      card.style.setProperty('--tint', palette[index])
       const { name, outfit } = profile(id)
       const label = document.createElement('span')
       label.textContent =

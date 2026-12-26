@@ -2,7 +2,11 @@
 export const bats = [
   { id: 'classic', name: 'Классика', price: 0 },
   { id: 'frost', name: 'Ледник', price: 50 },
+  { id: 'cactus', name: 'Кактус', price: 75 },
+  { id: 'honey', name: 'Мёд', price: 100 },
   { id: 'candy', name: 'Карамель', price: 125 },
+  { id: 'neon', name: 'Неон', price: 150 },
+  { id: 'rocket', name: 'Ракета', price: 200 },
   { id: 'nova', name: 'Сверхновая', price: 250 },
 ]
 export const winTokens = 25

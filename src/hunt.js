@@ -1,3 +1,4 @@
+import { advancePresence, presenceScale, presenceLift } from './player-presence.js'
 import { bats } from '../server/hunt-economy.js'
 import { createBatStore } from './villa/store.js'
 import { roulette } from './villa/roulette.js'
@@ -63,7 +64,7 @@ let state,
   session = 0,
   last,
   elapsed
-let cameraX, cameraZ, zoom, targetZoom, lastRound, previousNote, previousNoteTime = 0, previousPhase
+let cameraX, cameraZ, zoom, targetZoom, lastRound, previousNote, previousNoteEnd = 0, previousPhase
 const actions = []
 
 function ring(color, r, thickness) {
@@ -160,6 +161,9 @@ function spawn(p) {
     scene.add(actor.shadow)
   }
   actor.object.position.set(p.x, 0, p.z)
+  // Revealing the hiding team with an entrance animation would give away their spots.
+  actor.fade = p.id === self || (p.kind && state.phase === 'seek') ? 1 : 0
+  actor.leaving = false
   actor.floor = p.f
   actor.object.visible = true
   actor.wasJumping = false
@@ -170,6 +174,7 @@ function spawn(p) {
 }
 function animate(p, me, dt, reset, end) {
   let a = actors.get(p.id)
+  const fade = a?.fade
   const remaining = respawnTime(reset ? 0 : a?.remaining, p.respawn, dt)
   if (a?.kind && remaining > 1 && !reset) {
     a.remaining = remaining
@@ -180,12 +185,16 @@ function animate(p, me, dt, reset, end) {
     a.shadow.scale.setScalar(exit.shadow)
     return
   }
-  if (a?.kind && p.respawn) fx.burst(a.object.position, [0xff5858, 0xffdb46, 0xffffff], 36, 3)
   if (a && (a.kind || '') !== p.kind) {
     release(p.id)
     a = null
   }
-  a ||= spawn(p)
+  if (!a) {
+    a = spawn(p)
+    if (fade != null) a.fade = fade
+  }
+  a.leaving = false
+  advancePresence(a, dt)
   a.remaining = remaining
   const { object, chibi } = a,
     pos = object.position
@@ -263,7 +272,10 @@ function animate(p, me, dt, reset, end) {
     const blend = T.MathUtils.smoothstep(step - edge, edge === 0 ? 0 : -0.39, 0.35)
     lift = Math.min(stairs.height, (edge + blend) * rise)
   }
-  pos.set(x, height + lift, z)
+  if (!chibi) object.scale.copy(a.baseScale)
+  object.scale.multiplyScalar(presenceScale(a))
+  a.shadow.scale.multiplyScalar(a.fade)
+  pos.set(x, height + lift + presenceLift(a), z)
   a.shadow.position.y += lift
   a.shadow.rotation.x = onStairs(x, z) ? Math.atan(slope) : 0
   if (impact) {
@@ -321,7 +333,6 @@ const handlers = {
     names.delete(id)
     looks.delete(id)
     peerBats.delete(id)
-    release(id)
   },
 }
 function simulate(dt) {
@@ -347,7 +358,18 @@ function render(dt) {
   needsFrame = false
 
   const end = state.phase === 'hunters' || state.phase === 'props'
-  for (const id of actors.keys()) if (!state.actors.some((p) => p.id === id)) release(id)
+  for (const [id, actor] of actors) {
+    if (state.actors.some((p) => p.id === id)) continue
+    actor.leaving = true
+    const lift = presenceLift(actor)
+    if (reset || !advancePresence(actor, dt)) {
+      release(id)
+      continue
+    }
+    actor.object.scale.copy(actor.baseScale).multiplyScalar(presenceScale(actor))
+    actor.object.position.y += presenceLift(actor) - lift
+    actor.shadow.scale.setScalar(actor.fade)
+  }
   updateJolts(reset ? 1 : dt)
   for (const p of state.actors) animate(p, me, dt, reset, end)
   const pos = actors.get(self).object.position
@@ -363,14 +385,20 @@ function render(dt) {
   const signals = state.signals?.length || 0
   if (signals > previousSignals) audio.huntCue('shout')
   previousSignals = signals
-  const freshNote = state.note && (state.note !== previousNote || state.noteTime > previousNoteTime + 0.01)
+  // Both countdowns move together on a clock correction. Only a new action
+  // changes the expiry within a phase.
+  const noteEnd = Math.round((state.time - state.noteTime) * 100)
+  const freshNote =
+    state.note &&
+    (state.note !== previousNote ||
+      (!end && previousPhase === state.phase && noteEnd < previousNoteEnd))
   if (freshNote) {
-    if (!['miss', 'dash', 'hurt'].includes(state.note)) {
+    if (['copy', 'scan'].includes(state.note)) {
       tmpPoint.set(pos.x, pos.y + 0.8, pos.z)
       fx.burst(
         tmpPoint,
         state.note === 'scan' ? [0x42ffdb, 0x32ddff] : [0xff449d, 0xffcc00, 0x94ff27, 0x7482ff],
-        state.note === 'found' ? 68 : 24,
+        24,
         4,
       )
     }
@@ -379,14 +407,14 @@ function render(dt) {
       : 0.56
     pulse.position.set(me.x, elevation(me.x, me.z) + 0.052, me.z)
     pulse.material.color.setHex(0x5effee)
-    if (state.note !== 'miss')
-      audio.huntCue(['found', 'copy'].includes(state.note) ? 'pickup' : 'send')
+    if (!['miss', 'hit', 'found'].includes(state.note))
+      audio.huntCue(state.note === 'copy' ? 'pickup' : 'send')
   }
   if (previousPhase !== state.phase && ['hunters', 'props'].includes(state.phase))
     audio.huntCue('chime')
   previousPhase = state.phase
   previousNote = state.note
-  previousNoteTime = state.note ? state.noteTime || 0 : 0
+  previousNoteEnd = noteEnd
   ripple = Math.max(0, ripple - dt)
   pulse.visible = ripple > 0
   pulse.material.opacity = ripple * 1.6
@@ -505,7 +533,7 @@ export async function setPlaying(active) {
     return false
   }
   lastRound = previousPhase = previousNote = null
-  previousNoteTime = 0
+  previousNoteEnd = 0
   actions.length = 0
   presses.clear()
   zoom = targetZoom = 1

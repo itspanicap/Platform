@@ -1,3 +1,4 @@
+import { advancePresence, presenceScale, presenceLift } from './player-presence.js'
 import { moveAvatar, pushPose, interpolatePose } from './movement.js'
 import { setUpMarket } from './collection/park.js'
 import { jumpMotion } from './jump.js'
@@ -70,11 +71,6 @@ const updateMarket = setUpMarket(scene, obstacles)
 const updateDisks = batchDisks(scene, shadow)
 updateDisks()
 const { damp, clamp } = T.MathUtils
-
-function easeOutBack(x) {
-  const t = clamp(x, 0, 1) - 1
-  return 1 + 2.15 * t * t * t + 1.15 * t * t
-}
 
 const bubbleProj = vec()
 function updateBubble(container, state, targetPos, dt) {
@@ -223,14 +219,9 @@ function createPeers() {
       if (!samples.length && !peer.leaving) continue
 
       // Smooth fade-in on join, smooth fade-out on leave
-      if (peer.leaving) {
-        peer.fade = Math.max(0, peer.fade - dt / 0.24)
-        if (peer.fade <= 0.001) {
-          toDestroy.push(id)
-          continue
-        }
-      } else {
-        peer.fade = Math.min(1, peer.fade + dt / 0.28)
+      if (!advancePresence(peer, dt)) {
+        toDestroy.push(id)
+        continue
       }
 
       interpolatePose(peer, now, dt)
@@ -271,12 +262,8 @@ function createPeers() {
           ground: animHeight > 0 ? 0 : 1,
         },
       )
-      const popScale = peer.leaving
-        ? 0.25 + 0.75 * peer.fade * peer.fade
-        : Math.max(0.01, easeOutBack(peer.fade))
-      const popLift = (1 - peer.fade) * -0.14
-      body.scale.setScalar(popScale)
-      pos.set(sm.x, sm.y + popLift, sm.z)
+      body.scale.setScalar(presenceScale(peer))
+      pos.set(sm.x, sm.y + presenceLift(peer), sm.z)
       body.rotation.y = sm.yaw
       body.visible = true
       peer.label.style.opacity = peer.fade.toFixed(2)

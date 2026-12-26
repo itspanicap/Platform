@@ -401,6 +401,26 @@ export function huntMatch({ frameDriven = false, capacity = 4, networked = false
         }
       }
       if (prey && inReach(p, prey, 1.95) && !p.cool && !prey.shield) inspect(p)
+      // Sample scenery during patrol, using the same reach and miss penalty as players.
+      brain.check = (brain.check || 0) - STEP
+      if (!prey && !p.cool && brain.check <= 0) {
+        const item = nearestTarget(p)
+        if (item && item !== brain.checked && inReach(p, item, RANGE)) {
+          brain.checked = item
+          brain.check = 0.8 + Math.random() * 2.2
+          if (Math.random() < 0.65) {
+            inspect(p)
+            brain.pause = 0.35
+            p.vx = p.vz = 0
+            p.yaw = Math.atan2(item.x - p.x, item.z - p.z)
+          }
+        }
+      }
+      if (brain.pause > 0) {
+        brain.pause -= STEP
+        p.dx = p.dz = 0
+        return
+      }
       if (brain.plan <= 0 || (!prey && !brain.path.length)) {
         const floor = nearby.some((q) => q.f === p.f) ? p.f : 1 - p.f
         const goal = prey || pick(props[floor])

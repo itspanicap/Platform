@@ -5,6 +5,10 @@ const trailsByBat = {
   classic: [0xff9226, 0xfff7ad, 0xffffff],
   frost: [0x168fff, 0x55ffff, 0xffffff],
   candy: [0xff317b, 0xffb6dc, 0xffffff],
+  cactus: [0x149862, 0x91f867, 0xff579d],
+  honey: [0x9e4822, 0xffae12, 0xffef88],
+  neon: [0x35216d, 0x00ffd9, 0xff45ec],
+  rocket: [0xe53049, 0x56caff, 0xf4f9ff],
   nova: [0x8d42ff, 0xffbf28, 0xfff4bc],
 }
 const models = new Map()
@@ -22,13 +26,48 @@ function buildClub(id) {
     oval(g, accent, 0, -0.27, 0, 0.14, 0.08, 0.14)
     tube(g, accent, 0, 0.43, 0, 0.17, 0.12)
     if (id === 'frost') {
-      tube(g, base, 0, 0.88, 0, 0.24, 0.81, 0.13)
+      tube(g, base, 0, 0.96, 0, 0.255, 1, 0.125)
+      tube(g, light, 0, 1.58, 0, 0.015, 0.28, 0.255)
       for (let i = 0; i < 6; i++) {
         const crystal = group(g, 0, 0, i * Math.PI / 3)
-        box(crystal, i % 2 ? light : accent, 0, 1.1, 0.21, 0.17, 0.91, 0.17, 0.04)
-          .rotation.set(0.18, Math.PI / 4, 0)
+        const y = i % 2 ? 1.22 : 1.38
+        tube(crystal, accent, 0, (y + 0.65) / 2, 0.19, 0.115, y - 0.65, 0.045).rotation.x = 0.12
+        tube(crystal, light, 0, y + 0.1, 0.25, 0.005, 0.22, 0.115).rotation.x = 0.12
       }
-      oval(g, base, 0, 1.47, 0, 0.27, 0.2, 0.27)
+    } else if (id === 'cactus') {
+      oval(g, base, 0, 1, 0, 0.26, 0.61, 0.26)
+      for (const side of [-1, 1]) {
+        const y = side > 0 ? 0.84 : 1.02
+        box(g, base, side * 0.26, y, 0, 0.41, 0.2, 0.2, 0.095)
+        oval(g, base, side * 0.365, y + 0.13, 0, 0.1, 0.21, 0.1)
+        for (const h of [0.81, 1.03, 1.25]) oval(g, accent, side * 0.1, h, 0.216, 0.037)
+      }
+      for (let i = 0; i < 5; i++)
+        oval(group(g, 0, 0, i * 2 * Math.PI / 5), light, 0, 1.56, 0.1, 0.085, 0.105, 0.085)
+      oval(g, 0xffdc42, 0, 1.63, 0, 0.083)
+    } else if (id === 'honey') {
+      tube(g, base, 0, 0.95, 0, 0.21, 1, 0.12)
+      for (let i = 0; i < 5; i++) {
+        const r = 0.3 - 0.022 * (i - 2) ** 2
+        oval(g, accent, 0, 0.77 + i * 0.18, 0, r, 0.11, r)
+      }
+      for (const x of [-0.12, 0.1])
+        oval(g, light, x, 1.34, 0.25, 0.055, x < 0 ? 0.22 : 0.14, 0.05)
+    } else if (id === 'neon') {
+      tube(g, base, 0, 1, 0, 0.25, 1.08, 0.145)
+      for (let i = 0; i < 7; i++) {
+        const r = 0.18 + i * 0.016
+        tube(g, i % 2 ? light : accent, 0, 0.6 + i * 0.14, 0, r, 0.066).rotation.z = 0.2
+      }
+      oval(g, accent, 0, 1.54, 0, 0.25, 0.1, 0.25)
+    } else if (id === 'rocket') {
+      tube(g, light, 0, 1, 0, 0.26, 0.78, 0.2)
+      tube(g, base, 0, 1.55, 0, 0.025, 0.34, 0.27)
+      for (const side of [-1, 1]) {
+        box(g, base, side * 0.26, 0.74, 0, 0.15, 0.39, 0.13, 0.05).rotation.z = side * 0.44
+        oval(g, 0x23304c, 0, 1.11, side * 0.21, 0.15, 0.15, 0.055)
+        oval(g, accent, 0, 1.11, side * 0.24, 0.11, 0.11, 0.04)
+      }
     } else if (id === 'candy') {
       tube(g, light, 0, 0.92, 0, 0.25, 0.92, 0.12)
       for (let i = 0; i < 5; i++) {

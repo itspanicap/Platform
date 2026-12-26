@@ -1,3 +1,4 @@
+import { scrollPane } from '../scroll.js'
 import * as T from 'three'
 import { adTokens, bats, tokenPacks } from '../../server/hunt-economy.js'
 import { t, number } from '../i18n.js'
@@ -164,7 +165,6 @@ export function createBatStore(root, renderer) {
       </div>
       <div class="tokenGrid">
         <div class="tokenItem adCard" data-pack="ad">
-          <div class="adFlame" aria-hidden="true"></div>
           <div class="tokenCardBody">
             <div class="tokenName"></div>
             <div class="tokenArt"><img src="${packArt.ad}" alt="" draggable="false"></div>
@@ -194,6 +194,7 @@ export function createBatStore(root, renderer) {
     </div>`
 
   root.append(wallet, balance, batModal, tokenModal)
+  const resetScroll = scrollPane(batModal.querySelector('.batGrid'))
 
   const balanceValue = balance.querySelector('.huntBalanceValue')
   const hudAddBtn = balance.querySelector('.huntAddBtn')
@@ -230,6 +231,7 @@ export function createBatStore(root, renderer) {
     adTimer = null
     const labelEl = tokenAdBtn.querySelector('.glossLabel')
     const seconds = shop.waitSeconds
+    tokenAdBtn.disabled = seconds > 0
     if (seconds > 0) {
       const mm = Math.floor(seconds / 60)
       const ss = String(seconds % 60).padStart(2, '0')
@@ -320,6 +322,7 @@ export function createBatStore(root, renderer) {
   function showModal(next) {
     if (next) hooks.closeChat?.()
     const prev = activeModal
+    resetScroll()
     activeModal = next
     setModalState(batModal, next === 'bats')
     setModalState(tokenModal, next === 'tokens')

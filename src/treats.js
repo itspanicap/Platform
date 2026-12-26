@@ -1,3 +1,4 @@
+import { advancePresence, presenceScale, presenceLift } from './player-presence.js'
 import { moveAvatar, pushPose, interpolatePose } from './movement.js'
 import { jumpMotion } from './jump.js'
 import { canvas, world, speech, audio, sdk, renderer, input } from './game-runtime.js'
@@ -54,11 +55,6 @@ const smoothstep = (v) => {
 const easeInOutQuad = (v) => {
   const u = clamp01(v)
   return u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2
-}
-
-function easeOutBack(u) {
-  const k = clamp(u, 0, 1) - 1
-  return 1 + 2.15 * k * k * k + 1.15 * k * k
 }
 
 const bubbleProj = vec()
@@ -206,14 +202,9 @@ function createPeers() {
       const { hero: chibi, shadow: pShadow, samples } = peer
       if (!samples.length && !peer.leaving) continue
 
-      if (peer.leaving) {
-        peer.fade = Math.max(0, peer.fade - dt / 0.24)
-        if (peer.fade <= 0.001) {
-          toDestroy.push(id)
-          continue
-        }
-      } else {
-        peer.fade = Math.min(1, peer.fade + dt / 0.28)
+      if (!advancePresence(peer, dt)) {
+        toDestroy.push(id)
+        continue
       }
 
       interpolatePose(peer, now, dt)
@@ -247,12 +238,8 @@ function createPeers() {
           ground: animHeight > 0 ? 0 : 1,
         },
       )
-      const popScale = peer.leaving
-        ? 0.25 + 0.75 * peer.fade * peer.fade
-        : Math.max(0.01, easeOutBack(peer.fade))
-      const popLift = (1 - peer.fade) * -0.14
-      body.scale.setScalar(popScale)
-      pos.set(sm.x, sm.y + popLift, sm.z)
+      body.scale.setScalar(presenceScale(peer))
+      pos.set(sm.x, sm.y + presenceLift(peer), sm.z)
       body.rotation.y = sm.yaw
       body.visible = !hideOthers
       pShadow.visible = !hideOthers
