@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { group, box, tube, oval, bake } from './models.js'
-import { graffiti } from './paintwork.js'
+import { graffiti, streets } from './paintwork.js'
 
 const dark = 0x242747,
   steel = 0x525d87,
@@ -54,6 +54,10 @@ export function landmark(g, name, w, d, f) {
       box(g, yellow, 0, 1.25, d / 2, 1.37, 0.55, 0.12)
       break
     case 'pallet':
+      for (const s of [-1, 1]) {
+        box(g, 0x8136bd, s * (w / 2 - 0.12), 1.04, 0.06, 0.37, 0.71, 1.42, 0.13)
+        box(g, 0xffcb44, s * 0.71, 1.61, -0.36, 0.19, 0.19, 0.09, 0.03)
+      }
       for (let j = 0; j < 2; j++)
         for (let i = -2; i <= 2; i++)
           box(g, 0xb56236, (i * w) / 5, 0.18 + j * 0.26, 0, w / 5 - 0.06, 0.21, d, 0.04)
@@ -107,11 +111,17 @@ export function landmark(g, name, w, d, f) {
       for (let i = -4; i <= 4; i++)
         box(g, i % 2 ? yellow : coral, i * 0.46, 2.85, -0.58, 0.47, 0.24, 1.84, 0.1).rotation.x =
           0.2
+      for (let i = -4; i <= 4; i++)
+        box(g, i % 2 ? yellow : coral, i * 0.46, 2.55, 0.29, 0.46, 0.35, 0.11, 0.04)
+      box(g, yellow, 0, 0.79, 1.265, 2.36, 0.65, 0.08, 0.04)
+      for (let j = -2; j <= 2; j++)
+        box(g, coral, 0.39 * j, 0.8, 1.32, 0.17, 0.49, 0.07).rotation.z = -0.43
       for (let i = -2; i <= 2; i++) {
         oval(g, 0xffbe56, i * 0.56, 1.72, 0.5, 0.24, 0.18, 0.48)
         oval(g, 0xca4833, i * 0.56, 1.85, 0.5, 0.1, 0.1, 0.5)
       }
       break
+    case 'projector':
     case 'planet': {
       tube(g, dark, 0, 0.27, 0, 2, 0.53, 2.18)
       tube(g, cyan, 0, 0.54, 0, 1.95, 0.12)
@@ -122,6 +132,7 @@ export function landmark(g, name, w, d, f) {
         const panel = group(g, 0, 0, (i * Math.PI) / 6)
         box(panel, i % 3 ? white : yellow, 0, 0.76, 1.75, 0.61, 0.14, 0.35, 0.05)
       }
+      if (name === 'projector') break
       const globe = group(g)
       globe.position.y = 2.38
       planet(globe)
@@ -210,6 +221,12 @@ export function landmark(g, name, w, d, f) {
         )
       for (const y of [1, 2.7, 3.1]) tube(g, dark, 0, y, 0, 1.86, 0.14)
       tube(g, 0x258caa, 0, 3.62, 0, 0.22, 0.86, 2.01)
+      for (const x of [-0.38, 0.38]) box(g, steel, x, 1.65, 1.9, 0.097, 3.3, 0.12)
+      for (let i = 0; i < 9; i++) box(g, white, 0, 0.28 + 0.36 * i, 1.94, 0.83, 0.082, 0.1)
+      for (let i = 0; i < 8; i++) {
+        const seam = group(g, 0, 0, (Math.PI * i) / 4)
+        box(seam, 0x56bace, 0, 3.65, 1.1, 0.065, 0.084, 1.81).rotation.x = 0.41
+      }
       tube(g, cyan, 0, 4.07, 0, 0.25, 0.15)
       break
     case 'solar':
@@ -269,13 +286,28 @@ export function landmark(g, name, w, d, f) {
       break
     case 'mural': {
       box(g, dark, 0, 2.08, 0, w, 4.16, d, 0.11)
+      for (const s of [-1, 1]) {
+        box(g, s > 0 ? cyan : 0xff479a, s * (w / 2 - 0.09), 2.1, 0.47, 0.11, 3.96, 0.05)
+        for (let j = 0; j < 5; j++)
+          box(
+            g,
+            j % 2 ? cyan : 0xff479a,
+            s * (w / 2 - 0.21),
+            0.48 + j * 0.79,
+            0.5,
+            0.21,
+            0.16,
+            0.05,
+          )
+      }
       const art = new T.Mesh(
-        new T.PlaneGeometry(9.7, 3.88),
+        new T.PlaneGeometry(w - 0.3, Math.min(3.88, w * 0.46)),
         new T.MeshBasicMaterial({ map: graffiti(f ? 0 : 1), transparent: true, depthWrite: false }),
       )
       art.position.set(0, 2.1, 0.46)
       g.add(art)
-      for (const x of [-4, 0, 4]) box(g, yellow, x, 4.22, 0.33, 1.25, 0.16, 0.38, 0.04)
+      for (const x of [-w * 0.39, 0, w * 0.39])
+        box(g, yellow, x, 4.22, 0.33, 1.25, 0.16, 0.38, 0.04)
       break
     }
     default:
@@ -347,23 +379,35 @@ export function surroundings(parent, id) {
           )
     }
     box(sky, 0x7673aa, 0, -16, 0, 130, 1, 180)
-    for (let i = -6; i <= 6; i++)
+    const roads = new T.Mesh(
+      new T.PlaneGeometry(64, 96),
+      new T.MeshBasicMaterial({ map: streets() }),
+    )
+    roads.rotation.x = -Math.PI / 2
+    roads.position.set(0, -15.46, -7)
+    parent.add(roads)
+    const districts = new Map()
+    for (let i = -5; i <= 5; i++)
       for (let j = -8; j <= 5; j++) {
         if (Math.abs(i) < 3 && j >= -5 && j <= 3) continue
         const x = i * 9.8,
           z = j * 9.8,
           h = 8 + 6 * Math.sin(i * 7 + j * 2.6)
+        const key = Math.floor((i + 1) / 3) * 10 + Math.floor((j + 1) / 4)
+        if (!districts.has(key)) districts.set(key, group(parent))
+        const district = districts.get(key)
         const color = [0x7083bd, 0x9796cd, 0x6070a0, 0xc68baf][Math.abs(i + j) % 4]
-        box(sky, color, x, h / 2 - 16, z, 8, h, 8)
-        box(sky, 0xcab8d9, x, h - 16, z, 8.3, 0.45, 8.3)
-        box(sky, color, x + 1, h - 15.2, z, 3, 1.5, 4)
+        box(district, color, x, h / 2 - 16, z, 8, h, 8)
+        box(district, 0xcab8d9, x, h - 16, z, 8.3, 0.45, 8.3)
+        box(district, color, x + 1, h - 15.2, z, 3, 1.5, 4)
         for (let y = 2; y < h - 1; y += 2)
           for (let k = -2; k <= 2; k += 2) {
             const c = Math.sin(i * j + k + y) > 0.45 ? 0xffcd75 : 0x48437d
-            box(sky, c, x + k, y - 16, z + 4, 1.22, 1, 0.06)
-            box(sky, c, x - 4 * Math.sign(i), y - 16, z + k, 0.06, 1, 1.22)
+            box(district, c, x + k, y - 16, z + 4, 1.22, 1, 0.06)
+            box(district, c, x - 4 * Math.sign(i), y - 16, z + k, 0.06, 1, 1.22)
           }
       }
+    for (const d of districts.values()) bake(d)
   }
   bake(sky)
 }

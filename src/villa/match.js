@@ -1,6 +1,6 @@
 import { RESPAWN } from './transform.js'
 import { moveAvatar } from '../movement.js'
-import { distance, onStairs, wings } from './villa.js'
+import { distance, wings } from './villa.js'
 import { getPlan } from './layouts.js'
 import { DRAW, HIDE } from '../../server/hunt-maps.js'
 export { DRAW, HIDE }
@@ -40,7 +40,7 @@ const spawnSites = [
 const routes = new Map()
 function navigation(plan) {
   if (routes.has(plan)) return routes.get(plan)
-  const { props, targets, clear, inReach } = plan
+  const { props, targets, clear, inReach, onStairs } = plan
   const kinds = [...new Set(props.flat().map((p) => p.kind))]
   const allowed = new Set(targets.flat().map((p) => p.kind))
 

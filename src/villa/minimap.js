@@ -1,3 +1,4 @@
+import { roofs, bridges, outline } from './terrain.js'
 import { getPlan } from './layouts.js'
 import { stairs } from './villa.js'
 import { t } from '../i18n.js'
@@ -36,13 +37,37 @@ function floorPlan({ id, walls, furniture }) {
       rect(0, z, 44, 4, hall)
       rect(0, z, 12, 32, hall)
     }
+  } else if (id === 'roofs') {
+    for (const { left, right, top, bottom, y } of roofs) {
+      rect(
+        (left + right) / 2,
+        (top + bottom) / 2,
+        right - left,
+        bottom - top,
+        `hsl(${204 + y * 13} 37% ${40 + y * 6}%)`,
+        0.2,
+      )
+    }
+    for (const b of bridges) {
+      const { x, z, horizontal, run, width } = b
+      c.save()
+      c.translate(x, z)
+      if (horizontal) c.rotate(Math.PI / 2)
+      rect(0, 0, width, run, '#824d31')
+      for (let i = 0; i < run; i++) rect(0, i - run / 2 + 0.5, width, 0.79, '#ffda52')
+      c.restore()
+    }
+    rect(-1, 26, 13, 14, '#35aeca')
   } else {
-    const ship = id === 'orbit'
-    rect(0, -32, 44, 32, ship ? '#53669b' : '#a87595')
-    rect(0, 9, 44, 50, ship ? '#4083a5' : '#bb936e')
-    if (ship) {
-      for (const z of [-37, 7]) rect(0, z, 8, 8, '#4abedb', 4)
-    } else rect(-3, 26, 14, 14, '#35aeca')
+    c.beginPath()
+    for (const [x, z] of outline) c.lineTo(x, z)
+    c.closePath()
+    c.fillStyle = '#416693'
+    c.fill()
+    c.strokeStyle = '#7ffeff'
+    c.lineWidth = 0.36
+    c.stroke()
+    for (const z of [-37, 6]) rect(0, z, 8, 8, '#4abedb', 4)
   }
   for (const [key, x, z, w, d] of furniture.flat()) {
     if (key === 'pool') {
@@ -56,6 +81,7 @@ function floorPlan({ id, walls, furniture }) {
   }
   for (const [x, z, w, d] of walls)
     rect(x, z, Math.max(w, 0.69), Math.max(d, 0.69), '#faf7ed', 0.13)
+  if (id === 'roofs') return canvas
   const half = stairs.halfWidth
   rect(0, (stairs.top + stairs.bottom) / 2, half * 2, stairs.bottom - stairs.top, '#784429')
   for (let z = stairs.top; z < stairs.bottom; z += 1.2)

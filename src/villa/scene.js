@@ -1,3 +1,5 @@
+import { buildDeck } from './architecture.js'
+import { hologram } from './hologram.js'
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
 import { wallShell } from './walls.js'
 import * as T from 'three'
@@ -154,7 +156,12 @@ function floorMap(f, { id, furniture, props, walls }) {
   }
   c.shadowColor = 'transparent'
   for (const { x, z, kind } of props[f])
-    if (kind === 'light') {
+    if (id !== 'villa') {
+      const shade = c.createRadialGradient(x, z, 0, x, z, 0.91)
+      shade.addColorStop(0, '#21143f95')
+      shade.addColorStop(1, '#21143f00')
+      rect(x, z, 2, 2, 0, shade)
+    } else if (kind === 'light') {
       const glow = c.createRadialGradient(x, z, 0, x, z, 1.62)
       glow.addColorStop(0, '#fff09be6')
       glow.addColorStop(1, '#ffb31c00')
@@ -243,118 +250,124 @@ export function buildVilla(scene, plan = villa) {
     gardenDecor(scene, place)
   }
   let updateWater = () => {}
-  const steps = group(scene)
+  let animate
   const { height, top, bottom, count, halfWidth } = stairs
-  const run = bottom - top,
-    depth = run / count,
-    rise = height / count
-  for (let i = 0; i < count; i++) {
-    const z = bottom - (i + 0.5) * depth,
-      y = rise * (i + 1)
-    const width = halfWidth * 2 + (i === 0 ? 0.52 : i === 1 ? 0.26 : 0)
-    box(steps, themed ? navy : 0x985333, 0, (y - 0.14) / 2, z, width - 0.08, y - 0.14, depth)
-    box(
-      steps,
-      themed ? (i % 2 ? 0xb0c0d9 : 0x97abce) : [0xe0a065, 0xe5a86d, 0xda985b, 0xe4a769][i % 4],
-      0,
-      y - 0.078,
-      z,
-      width,
-      0.156,
-      depth + 0.045,
-      0.055,
-    )
-    if (themed) {
+  if (id !== 'roofs') {
+    const steps = group(scene)
+    const run = bottom - top,
+      depth = run / count,
+      rise = height / count
+    for (let i = 0; i < count; i++) {
+      const z = bottom - (i + 0.5) * depth,
+        y = rise * (i + 1)
+      const width = halfWidth * 2 + (i === 0 ? 0.52 : i === 1 ? 0.26 : 0)
+      box(steps, themed ? navy : 0x985333, 0, (y - 0.14) / 2, z, width - 0.08, y - 0.14, depth)
       box(
         steps,
-        id === 'orbit' ? 0x61ffff : 0xffbf35,
+        themed ? (i % 2 ? 0xb0c0d9 : 0x97abce) : [0xe0a065, 0xe5a86d, 0xda985b, 0xe4a769][i % 4],
         0,
-        y + 0.005,
-        z + depth * 0.36,
-        width - 0.15,
-        0.013,
-        0.08,
+        y - 0.078,
+        z,
+        width,
+        0.156,
+        depth + 0.045,
+        0.055,
       )
-      continue
+      if (themed) {
+        box(
+          steps,
+          id === 'orbit' ? 0x61ffff : 0xffbf35,
+          0,
+          y + 0.005,
+          z + depth * 0.36,
+          width - 0.15,
+          0.013,
+          0.08,
+        )
+        continue
+      }
+      for (let j = 0; j < 10; j++) {
+        const phase = i * 29 + j * 8.21
+        box(
+          steps,
+          j % 2 ? 0xca854e : 0xf1ba80,
+          1.81 * Math.sin(phase),
+          y + 0.001,
+          z + depth * (j - 4.5) * 0.09,
+          0.92 + 0.43 * Math.cos(phase),
+          0.002,
+          0.012,
+        )
+      }
     }
-    for (let j = 0; j < 10; j++) {
-      const phase = i * 29 + j * 8.21
+    for (const side of [-1, 1]) {
+      const x = side * halfWidth
+      for (let i = 0; i <= 3; i++) {
+        const t = i / 3
+        box(steps, navy, x, t * height + 0.5, bottom - t * run, 0.105, 1.08, 0.105)
+      }
       box(
         steps,
-        j % 2 ? 0xca854e : 0xf1ba80,
-        1.81 * Math.sin(phase),
-        y + 0.001,
-        z + depth * (j - 4.5) * 0.09,
-        0.92 + 0.43 * Math.cos(phase),
-        0.002,
-        0.012,
-      )
-    }
-  }
-  for (const side of [-1, 1]) {
-    const x = side * halfWidth
-    for (let i = 0; i <= 3; i++) {
-      const t = i / 3
-      box(steps, navy, x, t * height + 0.5, bottom - t * run, 0.105, 1.08, 0.105)
-    }
-    box(
-      steps,
-      themed ? 0xffae26 : 0x995431,
-      x,
-      height / 2 + 1.06,
-      (top + bottom) / 2,
-      0.23,
-      0.15,
-      Math.hypot(run, height) + 0.18,
-      0.042,
-    ).rotation.x = Math.atan(slope)
-    if (themed) continue
-    // Wood battens frame the opening and continue the stair finish onto the landing.
-    for (let j = 0; j < 12; j++)
-      box(
-        steps,
-        j % 2 ? oak : 0xbc7747,
-        side * (halfWidth + 0.18 + j * 0.236),
-        height / 2,
-        -15.93,
+        themed ? 0xffae26 : 0x995431,
+        x,
+        height / 2 + 1.06,
+        (top + bottom) / 2,
+        0.23,
         0.15,
-        height,
-        0.17,
-        0.024,
-      )
-    box(steps, navy, side * 4.12, 2.23, -15.76, 0.29, 1.78, 0.18, 0.055)
-    box(steps, 0xffe2a2, side * 4.12, 2.23, -15.66, 0.16, 1.56, 0.06, 0.028)
+        Math.hypot(run, height) + 0.18,
+        0.042,
+      ).rotation.x = Math.atan(slope)
+      if (themed) continue
+      // Wood battens frame the opening and continue the stair finish onto the landing.
+      for (let j = 0; j < 12; j++)
+        box(
+          steps,
+          j % 2 ? oak : 0xbc7747,
+          side * (halfWidth + 0.18 + j * 0.236),
+          height / 2,
+          -15.93,
+          0.15,
+          height,
+          0.17,
+          0.024,
+        )
+      box(steps, navy, side * 4.12, 2.23, -15.76, 0.29, 1.78, 0.18, 0.055)
+      box(steps, 0xffe2a2, side * 4.12, 2.23, -15.66, 0.16, 1.56, 0.06, 0.028)
+    }
+    bake(steps)
+    steps.updateMatrixWorld(true)
+    steps.traverse((n) => (n.matrixAutoUpdate = false))
   }
-  bake(steps)
-  steps.updateMatrixWorld(true)
-  steps.traverse((n) => (n.matrixAutoUpdate = false))
   const levels = []
   const blockers = []
   const tall = new Set(['tower', 'mural', 'planet', 'pod', 'foodCart', 'hoop'])
   for (const [f, [cx, cz]] of wings.entries()) {
     const level = group(scene)
     levels.push(level)
-    level.position.y = f * height
+    level.position.y = id === 'roofs' ? 0 : f * height
     level.updateWorldMatrix(true, false)
-    const floor = new T.Mesh(
-      new T.PlaneGeometry(44, f ? 32 : 50),
-      new T.MeshBasicMaterial({ map: floorMap(f, plan), alphaTest: 0.5 }),
-    )
-    floor.position.set(cx, 0, cz + (f ? 0 : 9))
-    floor.rotation.x = -Math.PI / 2
-    level.add(floor)
+    if (themed) buildDeck(level, plan, f, floorMap(f, plan))
+    else {
+      const floor = new T.Mesh(
+        new T.PlaneGeometry(44, f ? 32 : 50),
+        new T.MeshBasicMaterial({ map: floorMap(f, plan), alphaTest: 0.5 }),
+      )
+      floor.position.set(cx, 0, cz + (f ? 0 : 9))
+      floor.rotation.x = -Math.PI / 2
+      level.add(floor)
+    }
     if (id === 'roofs') {
       const art = f
         ? [
-            [0, -21, 1, -0.17],
-            [14, -36, 2, 0.16],
-            [-15, -39, 0, -0.13],
+            [0, -19, 1, -0.17],
+            [16, -37, 2, 0.16],
+            [-16, -38, 0, -0.13],
           ]
         : [
             [0, 0, 2, -0.22],
-            [14, 17, 0, 0.14],
-            [-15, -10, 2, 0.16],
-            [-3, 22, 1, -0.12],
+            [17, 23.5, 0, 0.14],
+            [-17, -3, 2, 0.16],
+            [-1, 22, 1, -0.12],
           ]
       for (const [x, z, i, angle] of art) {
         const decal = new T.Mesh(
@@ -366,34 +379,35 @@ export function buildVilla(scene, plan = villa) {
           }),
         )
         decal.rotation.set(-Math.PI / 2, 0, angle)
-        decal.position.set(x, 0.003, z)
+        decal.position.set(x, plan.elevation(x, z) + 0.008, z)
         level.add(decal)
       }
     }
     const staticFurniture = group(level)
-    box(
-      staticFurniture,
-      themed ? navy : 0xe5e3e5,
-      cx,
-      -2.14,
-      cz + (themed && !f ? 9 : 0),
-      44,
-      4.24,
-      themed && !f ? 50 : 32,
-    )
-    level.add(
-      wallShell(
-        walls.filter((r) => r[4] === f),
-        viewer,
-        f * height,
-        id,
-      ),
-    )
+    const clusters = new Map()
+    function cluster(x, z) {
+      if (!themed) return staticFurniture
+      const key = Math.floor((x + 6) / 12) + 8 * Math.floor((z + 6) / 12)
+      if (!clusters.has(key)) clusters.set(key, group(level))
+      return clusters.get(key)
+    }
+    if (!themed) box(staticFurniture, 0xe5e3e5, cx, -2.14, cz, 44, 4.24, 32)
+    if (walls.length)
+      level.add(
+        wallShell(
+          walls.filter((r) => r[4] === f),
+          viewer,
+          f * height,
+          id,
+        ),
+      )
     for (const [name, x, z, width, depth, yaw] of furniture[f]) {
       const item = targets[f].find((p) => p.w && p.x === x && p.z === z)
       const fades = themed && tall.has(name)
-      const unit = group(item || fades ? level : staticFurniture, x, z, yaw)
+      const unit = group(item || fades ? level : cluster(x, z), x, z, yaw)
       if (themed) {
+        if (id === 'roofs') unit.position.y = plan.elevation(x, z)
+        if (name === 'projector') animate = hologram(scene, x, z)
         landmark(unit, name, width, depth, f)
         if (fades) {
           // Keep tall objects out of the floor batch. Fade only the one between
@@ -469,7 +483,8 @@ export function buildVilla(scene, plan = villa) {
         }
       }
     }
-    bake(staticFurniture)
+    if (!themed) bake(staticFurniture)
+    for (const g of clusters.values()) bake(g)
     for (const p of props[f]) {
       const { kind, x, z } = p
       const unit = group(
@@ -478,6 +493,8 @@ export function buildVilla(scene, plan = villa) {
         z,
         Math.sin(x * 13 + z * 7) * (kind === 'cat' || kind === 'ball' ? 1.5 : 0.33),
       )
+      if (id === 'roofs') unit.position.y = plan.elevation(x, z)
+      unit.userData.baseY = unit.position.y
       unit.add(copies[kind].clone())
       selectable.set(p, unit)
     }
@@ -485,7 +502,8 @@ export function buildVilla(scene, plan = villa) {
     for (const item of targets[f]) {
       const unit = selectable.get(item)
       const contact = unit.getObjectByName('contact')
-      if (contact && item.kind !== 'grill') level.attach(contact)
+      if (contact && themed) contact.removeFromParent()
+      else if (contact && item.kind !== 'grill') level.attach(contact)
     }
     level.updateMatrixWorld(true)
     level.traverse((n) => (n.matrixAutoUpdate = false))
@@ -497,7 +515,7 @@ export function buildVilla(scene, plan = villa) {
   function updateJolts(dt) {
     for (const [unit, age] of jolts) {
       const t = Math.min(1, (age + dt) / 0.32)
-      unit.position.y = 0.96 * t * (1 - t)
+      unit.position.y = (unit.userData.baseY || 0) + 0.96 * t * (1 - t)
       unit.updateMatrix()
       if (t === 1) jolts.delete(unit)
       else jolts.set(unit, age + dt)
@@ -526,6 +544,7 @@ export function buildVilla(scene, plan = villa) {
   }
   return {
     copies,
+    animate,
     updateWater,
     viewer,
     highlight: selection(selectable),

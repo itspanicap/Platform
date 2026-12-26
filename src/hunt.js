@@ -19,13 +19,7 @@ import { roundRewards, RANGE } from './villa/match.js'
 import { clientRoom } from './villa/room.js'
 import { disguiseExit, hunterRise, respawnTime } from './villa/transform.js'
 import { equip, particles } from './villa/club.js'
-import {
-  stairs,
-  slope,
-  onStairs,
-  elevation,
-  distance,
-} from './villa/villa.js'
+import { stairs, slope, distance } from './villa/villa.js'
 
 const game = document.querySelector('#game')
 const scene = new T.Scene()
@@ -81,7 +75,14 @@ let state,
   session = 0,
   last,
   elapsed
-let cameraX, cameraZ, zoom, targetZoom, lastRound, previousNote, previousNoteEnd = 0, previousPhase
+let cameraX,
+  cameraZ,
+  zoom,
+  targetZoom,
+  lastRound,
+  previousNote,
+  previousNoteEnd = 0,
+  previousPhase
 const actions = []
 
 function ring(color, r, thickness) {
@@ -190,6 +191,7 @@ function spawn(p) {
   return actor
 }
 function animate(p, me, dt, reset, end) {
+  const { elevation, onStairs, ramp } = world.plan
   let a = actors.get(p.id)
   const fade = a?.fade
   const remaining = respawnTime(reset ? 0 : a?.remaining, p.respawn, dt)
@@ -282,7 +284,19 @@ function animate(p, me, dt, reset, end) {
   a.floor = p.f
   // Blend across each nosing while the camera follows the continuous slope.
   let lift = elevation(x, z)
-  if (onStairs(x, z)) {
+  const bridge = ramp?.(x, z)
+  if (bridge) {
+    const step = ((lift - bridge.y) * bridge.count) / bridge.rise
+    const edge = Math.round(step)
+    lift =
+      bridge.y +
+      ((edge - 0.5 + T.MathUtils.smoothstep(step - edge, -0.46, 0.46)) * bridge.rise) / bridge.count
+    lift = T.MathUtils.clamp(
+      lift,
+      Math.min(bridge.y, bridge.y + bridge.rise),
+      Math.max(bridge.y, bridge.y + bridge.rise),
+    )
+  } else if (onStairs(x, z)) {
     const rise = stairs.height / stairs.count
     const step = lift / rise
     const edge = Math.round(step)
@@ -294,7 +308,7 @@ function animate(p, me, dt, reset, end) {
   a.shadow.scale.multiplyScalar(a.fade)
   pos.set(x, height + lift + presenceLift(a), z)
   a.shadow.position.y += lift
-  a.shadow.rotation.x = onStairs(x, z) ? Math.atan(slope) : 0
+  tiltOnSteps(a.shadow, x, z)
   if (impact) {
     if (Array.isArray(p.impact) && p.impact.length === 3 && p.impact.every(Number.isFinite)) {
       const [hx, hz, hp] = p.impact
@@ -362,10 +376,23 @@ function simulate(dt) {
     state = room.update(dt, packet) || state
   }
 }
+function tiltOnSteps(mesh, x, z) {
+  const b = world.plan.ramp?.(x, z)
+  const angle = b ? Math.atan(b.rise / b.run) : 0
+  mesh.rotation.x = b
+    ? b.horizontal
+      ? 0
+      : -angle
+    : world.plan.onStairs(x, z)
+      ? Math.atan(slope)
+      : 0
+  mesh.rotation.z = b?.horizontal ? angle : 0
+}
 function render(dt) {
   const me = state?.actors.find((a) => a.id === self)
   if (!me) return
   loadMap(state.map)
+  const { elevation, onStairs } = world.plan
   const { updateWater, viewer, highlight, updateJolts, cullFloors } = world
   const reset = lastRound !== state.round
   game.classList.toggle('huntRolling', !!state.draw)
@@ -399,7 +426,7 @@ function render(dt) {
       elevation(pos.x, pos.z),
     pos.z,
   )
-  marker.rotation.x = onStairs(pos.x, pos.z) ? Math.atan(slope) : 0
+  tiltOnSteps(marker, pos.x, pos.z)
   highlight(me.kind ? world.plan.nearestTarget(me) : null, elapsed)
   const signals = state.signals?.length || 0
   if (signals > previousSignals) audio.huntCue('shout')
@@ -447,8 +474,9 @@ function render(dt) {
   viewer.copy(pos)
   cullFloors(cameraZ, pitch)
   if (cameraZ > 8) updateWater(elapsed)
+  world.animate?.(elapsed)
   fx.update(dt)
-  const base = elevation(cameraX, cameraZ) + 0.68
+  const base = (world.plan.ramp ? elevation(me.x, me.z) : elevation(cameraX, cameraZ)) + 0.68
   const d = (10.4 + zoom * 4.65) * Math.max(1, (1.52 / camera.aspect) ** 0.58)
   camera.position.set(cameraX, base + d * Math.sin(pitch), cameraZ + d * Math.cos(pitch))
   camera.lookAt(cameraX, base, cameraZ)

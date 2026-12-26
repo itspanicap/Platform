@@ -1,7 +1,7 @@
 import { winTokens } from '../../server/hunt-economy.js'
 import { t } from '../i18n.js'
 import { minimap } from './minimap.js'
-import { onStairs } from './villa.js'
+import { getPlan } from './layouts.js'
 import './hud.css'
 
 const areas = {
@@ -108,7 +108,7 @@ export function huntHud(action) {
     timer.classList.toggle('urgent', seconds <= 10)
     text(count, String(s.left))
     const area = areas[s.map][me.z > 16 ? 2 : me.f]
-    text(map.lastChild, t(onStairs(me.x, me.z) ? 'Лестница' : area))
+    text(map.lastChild, t(getPlan(s.map).onStairs(me.x, me.z) ? 'Лестница' : area))
     const pins = s.signals || []
     hearts.hidden = !hide
     hearts.classList.toggle('hurt', me.hp === 1)
@@ -136,7 +136,7 @@ export function huntHud(action) {
     button(use, hide ? 'Копировать' : 'Удар', hide ? 'wand' : 'club', s.cool, wait || end)
     button(power, hide ? 'Рывок' : 'Радар', hide ? 'dash' : 'radar', s.power, wait || end)
     let msg = notes[s.note] || (!hide && pins.length ? 'Сигнал на карте' : '')
-    if (s.scan && s.scan.f !== me.f)
+    if (s.scan && s.map !== 'roofs' && s.scan.f !== me.f)
       msg = s.scan.f ? 'Цель наверху · Иди к лестнице' : 'Цель внизу · Иди к лестнице'
     if (!msg)
       msg = wait

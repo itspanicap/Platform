@@ -20,8 +20,8 @@ try {
   )
   await page.goto(server.resolvedUrls.local[0] + 'capture.html')
   const views = {
-    orbit: [0, -38, 6, 9, 12],
-    roofs: [0, -42, -5, 7, 12],
+    orbit: [0, 5, 6, 8, 11],
+    roofs: [-4, -40, -10, 10, 14],
     villa: [2, 25, 9, 11, 14],
   }
   for (const [id, view] of Object.entries(views)) {
@@ -35,13 +35,14 @@ try {
         const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true })
         const world = buildVilla(scene, getPlan(id))
         const [x, z, dx, dy, dz] = view
-        const h = z < -16 ? 4 : 0
+        const h = getPlan(id).elevation(x, z)
         const camera = new T.PerspectiveCamera(40, 16 / 9, 0.18, 130)
         renderer.setSize(1280, 720)
         camera.position.set(x + dx, h + dy, z + dz)
         camera.lookAt(x, h + 1, z)
         world.viewer.set(0, -100, 0)
         world.updateWater(1)
+        world.animate?.(1.3)
         renderer.render(scene, camera)
         const full = renderer.domElement.toDataURL()
         const thumb = document.createElement('canvas')

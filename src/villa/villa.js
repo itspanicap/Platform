@@ -262,7 +262,7 @@ for (const item of furniture[1]) {
 }
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 
-export function createPlan(id, walls, furniture, props, spawns) {
+export function createPlan(id, walls, furniture, props, spawns, terrain = {}) {
   // Decor and usable furniture share one list for hit testing and the selection outline.
   const outdoor = new Set(['palm', 'lounger', 'parasol', 'sunshade', 'grill'])
   const targets = props.map((floor, f) => [
@@ -290,7 +290,7 @@ export function createPlan(id, walls, furniture, props, spawns) {
     }
     return best
   }
-  const partitions = [...walls, ...rails]
+  const partitions = terrain.ramp ? walls : [...walls, ...rails]
   const blocks = [
     ...partitions,
     ...furniture.flat().map(([kind, x, z, w, d]) => {
@@ -313,7 +313,9 @@ export function createPlan(id, walls, furniture, props, spawns) {
   }
   const radius = 0.32
   function clear(x, z, ignoreProps = false) {
-    const inside = Math.abs(x) < 21.42 && z >= -48 && z <= 33.35
+    const inside = terrain.contains
+      ? terrain.contains(x, z)
+      : Math.abs(x) < 21.42 && z >= -48 && z <= 33.35
     return (
       inside &&
       !blocks.some(([cx, cz, w, d]) => {
@@ -326,6 +328,13 @@ export function createPlan(id, walls, furniture, props, spawns) {
   }
   function inReach(a, b, range) {
     if (distance(a, b) > range) return false
+    if (terrain.contains) {
+      const steps = Math.ceil(distance(a, b) * 2)
+      for (let i = 1; i < steps; i++) {
+        if (!terrain.contains(a.x + ((b.x - a.x) * i) / steps, a.z + ((b.z - a.z) * i) / steps, 0))
+          return false
+      }
+    }
     // Check each partition along the segment, including the corners of doorways.
     return !partitions.some(([x, z, w, d]) => {
       const dx = b.x - a.x || 1e-8,
@@ -391,11 +400,26 @@ export function createPlan(id, walls, furniture, props, spawns) {
         if (clear(x, p.z, dash)) p.x = x
         if (clear(p.x, z, dash)) p.z = z
       }
-      p.f = Number(elevation(p.x, p.z) >= height / 2)
+      // The roof map retains two network sectors independent of local terrace height.
+      p.f = Number(terrain.ramp ? p.z <= (top + bottom) / 2 : elevation(p.x, p.z) >= height / 2)
     }
   }
 
-  return { id, walls, furniture, props, spawns, targets, clear, walk, inReach, nearestTarget }
+  return {
+    id,
+    walls,
+    furniture,
+    props,
+    spawns,
+    targets,
+    clear,
+    walk,
+    inReach,
+    nearestTarget,
+    elevation: terrain.elevation || elevation,
+    ramp: terrain.ramp,
+    onStairs: terrain.ramp || onStairs,
+  }
 }
 
 export const villa = createPlan('villa', walls, furniture, props)

@@ -97,6 +97,11 @@ export function disguise(kind) {
       tube(g, white, 0, 0.42, 0, 0.16, 0.7)
       oval(g, 0xff7547, 0, 0.81, 0, 0.54, 0.18, 0.54)
       oval(g, 0xff7547, 0, 1.09, -0.36, 0.49, 0.44, 0.19).rotation.x = -0.3
+      for (const s of [-1, 1]) {
+        box(g, navy, s * 0.48, 0.92, 0, 0.077, 0.39, 0.135)
+        box(g, white, s * 0.48, 1.086, 0, 0.146, 0.106, 0.526, 0.043)
+      }
+      box(g, navy, 0, 1.21, -0.55, 0.45, 0.12, 0.107, 0.04).rotation.x = -0.3
       break
     case 'beacon':
       tube(g, navy, 0, 0.18, 0, 0.43, 0.35, 0.51)
@@ -115,6 +120,10 @@ export function disguise(kind) {
       box(g, white, 0, 0.86, 0, 0.65, 0.42, 0.5, 0.07)
       oval(g, navy, 0, 0.88, 0.26, 0.2)
       oval(g, aqua, 0, 0.88, 0.42, 0.11)
+      tube(g, navy, -0.29, 1.03, -0.39, 0.026, 0.87)
+      box(g, 0xff4e40, -0.106, 1.39, -0.39, 0.361, 0.224, 0.05)
+      for (let j = -1; j <= 1; j++) box(g, navy, j * 0.14, 0.4, 0.58, 0.062, 0.21, 0.037)
+      for (const s of [-1, 1]) box(g, white, s * 0.313, 0.48, 0.58, 0.14, 0.12, 0.06)
       break
     case 'comm':
       tube(g, navy, 0, 0.24, 0, 0.35, 0.48, 0.52)
@@ -170,6 +179,11 @@ export function disguise(kind) {
         oval(g, navy, s * 0.21, 1.09, 0.58, 0.061)
       }
       oval(g, gold, 0, 0.97, 0.65, 0.137, 0.083, 0.18)
+      oval(g, 0xed3158, 0, 1.26, 0.2, 0.353, 0.218, 0.338)
+      oval(g, 0xc62454, 0.065, 1.25, -0.1, 0.339, 0.045, 0.345)
+      oval(g, gold, 0, 1.48, 0.19, 0.055)
+      for (const x of [-0.09, 0.09])
+        box(g, white, x, 1.32, 0.503, 0.05, 0.13, 0.046).rotation.z = -0.4
       break
     case 'boombox':
       box(g, navy, 0, 0.48, 0, 1.34, 0.87, 0.59, 0.1)
@@ -180,6 +194,11 @@ export function disguise(kind) {
         box(g, navy, s * 0.36, 1, 0, 0.1, 0.21, 0.11)
       }
       box(g, gold, 0, 1.12, 0, 0.81, 0.13, 0.16, 0.05)
+      for (let i = -2; i <= 2; i++)
+        box(g, i > 0 ? pink : aqua, i * 0.115, 0.93, 0.18, 0.078, 0.046, 0.15)
+      box(g, white, 0, 0.754, 0.335, 0.42, 0.085, 0.04)
+      tube(g, white, -0.52, 1.17, -0.13, 0.024, 0.72).rotation.z = 0.34
+      for (const s of [-1, 1]) tube(g, navy, s * 0.34, 0.42, 0.46, 0.081, 0.04).rotation.x = 1.57
       break
     case 'cactus':
       tube(g, 0xff7645, 0, 0.31, 0, 0.43, 0.62, 0.33)
@@ -194,12 +213,17 @@ export function disguise(kind) {
       tube(g, 0x208dae, 0, 0.68, 0, 0.51, 1.34)
       for (const y of [0.1, 0.47, 0.9, 1.33]) tube(g, navy, 0, y, 0, 0.55, 0.09)
       tube(g, gold, 0.23, 1.37, 0, 0.12, 0.06)
+      for (const s of [-1, 1]) {
+        box(g, white, 0, 0.69, s * 0.509, 0.27, 0.27, 0.06).rotation.z = 0.78
+        box(g, gold, 0, 0.69, s * 0.55, 0.15, 0.15, 0.037).rotation.z = 0.78
+      }
+      for (let j = -2; j <= 2; j++) box(g, 0x14698f, 0.158 * j, 1.366, 0, 0.048, 0.019, 0.57)
       break
     case 'tire':
       for (const y of [0.25, 0.72]) {
         part(g, new T.TorusGeometry(0.41, 0.22, 8, 24), 0x24223a, 0, y, 0).rotation.x = 1.57
         for (let i = 0; i < 14; i++)
-          box(group(g, 0, 0, (i * Math.PI) / 7), 0x413956, 0, y, 0.59, 0.17, 0.26, 0.08, 0.03)
+          box(group(g, 0, 0, (i * Math.PI) / 7), 0x413956, 0, y, 0.59, 0.17, 0.26, 0.08)
       }
       break
     case 'crate':
@@ -227,6 +251,8 @@ export function disguise(kind) {
       }
       tube(g, navy, 0, 1.19, 0, 0.035, 0.25)
       oval(g, pink, 0, 1.34, 0, 0.105)
+      for (let i = -1; i <= 1; i++) box(g, navy, 0.122 * i, 1.13, -0.17, 0.05, 0.03, 0.17)
+      box(g, pink, 0, 0.55, 0.509, 0.163, 0.047, 0.04)
       break
     case 'tank':
       tube(g, navy, 0, 0.69, 0, 0.38, 1.32)
@@ -234,6 +260,10 @@ export function disguise(kind) {
       for (const y of [0.17, 1.15]) tube(g, white, 0, y, 0, 0.445, 0.15)
       for (const side of [-1, 1]) box(g, navy, side * 0.35, 0.67, 0, 0.12, 1, 0.44, 0.05)
       tube(g, gold, 0, 1.39, 0, 0.25, 0.12)
+      for (let i = 0; i < 4; i++)
+        box(g, navy, 0, 0.43 + i * 0.14, 0.393, i === 3 ? 0.26 : 0.15, 0.049, 0.03)
+      tube(g, navy, 0, 1.5, 0, 0.105, 0.15)
+      box(g, 0xff473e, 0, 1.62, 0, 0.56, 0.092, 0.115, 0.031)
       break
     case 'spray':
       tube(g, navy, 0, 0.6, 0, 0.37, 1.16)
@@ -243,6 +273,9 @@ export function disguise(kind) {
       oval(g, gold, 0, 1.41, 0.145, 0.055)
       for (const z of [-0.36, 0.36])
         box(g, gold, 0, 0.62, z, 0.33, 0.33, 0.09, 0.04).rotation.z = 0.78
+      for (const y of [0.15, 1.11]) tube(g, 0xffdb55, 0, y, 0, 0.395, 0.064)
+      for (let i = -1; i <= 1; i++)
+        box(g, white, 0.098 * i, 0.67, 0.419, 0.056, 0.125 + i * 0.056, 0.023).rotation.z = -0.23
       break
     case 'cooler':
       box(g, 0xf55054, 0, 0.4, 0, 1.2, 0.78, 0.87, 0.1)

@@ -1,3 +1,4 @@
+import { bridges } from '../src/villa/terrain.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { Box3 } from 'three'
@@ -116,4 +117,43 @@ test('map changes propagate to both clients and a stale checkpoint is ignored', 
   guest.receive(1, packets.at(-1))
   guest.receive(1, stale)
   assert.equal(guest.update(STEP, input).map, 'roofs')
+})
+
+test('all rooftop staircases connect flush to both landings in either direction', () => {
+  const { clear, walk, elevation } = getPlan('roofs')
+  for (const b of bridges) {
+    const point = (t) => (b.horizontal ? [t, b.center] : [b.center, t])
+    for (const dir of [-1, 1]) {
+      const start = dir > 0 ? b.start - 0.55 : b.end + 0.55
+      const [x, z] = point(start)
+      const p = { x, z }
+      assert.ok(clear(x, z), String([x, z]))
+      for (let i = 1; i <= 50; i++) {
+        const dt = (b.run + 1.1) / 50
+        walk(p, b.horizontal ? dir : 0, b.horizontal ? 0 : dir, dt)
+        const t = start + dir * i * dt
+        const [a, c] = point(t)
+        assert.ok(Math.hypot(p.x - a, p.z - c) < 1e-6, String([x, z, t]))
+        const y = b.y + b.rise * Math.max(0, Math.min(1, (t - b.start) / b.run))
+        assert.ok(Math.abs(y - elevation(p.x, p.z)) < 1e-6)
+      }
+    }
+  }
+})
+
+test('invisible edges stop a dash and prevent hits across the street or the engine bays', () => {
+  for (const [map, x, z, to] of [
+    ['roofs', 7, -1, 13],
+    ['orbit', 4, 27, 10],
+  ]) {
+    const plan = getPlan(map)
+    assert.ok(plan.clear(x, z, true) && plan.clear(to, z, true))
+    assert.equal(plan.inReach({ x, z }, { x: to, z }, 8), false)
+    const p = { x, z, boost: 1 }
+    plan.walk(p, 14, 0, 0.5)
+    assert.ok(p.x < x + 1 && p.x >= x)
+  }
+  const orbit = getPlan('orbit')
+  assert.ok(!orbit.clear(10, -43) && !orbit.clear(-10, -43))
+  assert.ok(orbit.clear(20, 10, true) && orbit.clear(-20, 10, true))
 })
